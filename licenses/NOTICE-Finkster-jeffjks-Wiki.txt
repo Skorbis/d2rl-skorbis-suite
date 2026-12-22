@@ -1,0 +1,17 @@
+Skorbis Ingame Wiki (D2RMM data mod) - third-party work
+
+1. Finkster - "Runewords Info UI Panel for D2RMM" 2.3
+   https://www.nexusmods.com/diablo2resurrected/mods/417
+   Used: the runeword list generator and its affix formatter (formatAffixes, reorderAffixes), embedded UNCHANGED in
+   Skorbis Ingame Wiki's mod.js (source: suite/ingame-wiki/src/vendor/finkster/mod.js); the scrollbar notch shape.
+   Permission (Nexus page, re-checked 2026-12-09): upload with credit, modification without asking, assets free to use.
+   Credited anyway.
+
+2. jeffjks - "Item Dictionary for D2RMM" 2.12
+   https://www.nexusmods.com/diablo2resurrected/mods/582
+   Used: the Normal / Exceptional / Elite base layout, item frame sprites, the item-code -> picture list, unique
+   pictures + their recolouring (suite/ingame-wiki/data/item_images.json, unique_images.json).
+   Permission (Nexus page, re-checked 2026-12-09): upload, modification and asset use allowed with credit.
+
+These parts stay the work of their authors. The Skorbis bundles' MIT licence covers only Skorbis' own code; ask the
+authors for any other use of their work. Full credits: CREDITS.md.

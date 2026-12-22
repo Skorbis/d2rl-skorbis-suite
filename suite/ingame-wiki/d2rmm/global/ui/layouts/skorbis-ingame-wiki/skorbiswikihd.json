@@ -1,0 +1,115 @@
+{
+ "type": "SettingsPanel",
+ "name": "skorbis-ingame-wiki/SkorbisWiki",
+ "fields": {
+  "priority": 9002,
+  "fitToParent": true
+ },
+ "children": [
+  {
+   "type": "RectangleWidget",
+   "name": "Background",
+   "fields": {
+    "fitToScreen": true,
+    "color": [
+     0.0,
+     0.0,
+     0.0,
+     0.85
+    ]
+   },
+   "children": [
+    {
+     "type": "ClickCatcherWidget",
+     "name": "catcher",
+     "fields": {
+      "fitToParent": true
+     }
+    }
+   ]
+  },
+  {
+   "type": "TabBarWidget",
+   "name": "OptionsTabs",
+   "fields": {
+    "anchor": {
+     "x": 0.5
+    },
+    "rect": {
+     "x": -920,
+     "y": -3000,
+     "width": 1840,
+     "height": 100
+    },
+    "tabCount": 1,
+    "tabSize": {
+     "x": 440,
+     "y": 100
+    },
+    "tabPadding": {
+     "x": 20,
+     "y": 0
+    },
+    "unavailableTabsLeaveGaps": false,
+    "tabSizingMethod": "fixedCenter",
+    "filename": "d2rloader\\skorbis-ingame-wiki\\wiki\\TopTab",
+    "inactiveFrames": [
+     1
+    ],
+    "activeFrames": [
+     1
+    ],
+    "activeTextColor": "$FontColorGold",
+    "inactiveTextColor": "$FontColorGrey",
+    "tabTextOffset": {
+     "x": 0,
+     "y": -6
+    },
+    "textStyle": {
+     "pointSize": "$LargeFontSize",
+     "alignment": {
+      "h": "center",
+      "v": "center"
+     },
+     "options": {
+      "lineWrap": false
+     }
+    },
+    "textStrings": [
+     ""
+    ],
+    "tabMessages": [
+     "SettingsPanelMessage:CheckChanges:skorbis-ingame-wiki/SkorbisWikiItWeaponBases"
+    ]
+   }
+  },
+  {
+   "type": "Widget",
+   "name": "TopRight",
+   "fields": {
+    "anchor": {
+     "x": 1.0
+    }
+   },
+   "children": [
+    {
+     "type": "ButtonWidget",
+     "name": "CloseButton",
+     "fields": {
+      "rect": {
+       "x": -135,
+       "y": 30
+      },
+      "filename": "PANEL\\closebtn_4x",
+      "hoveredFrame": 3,
+      "onClickMessage": "PanelManager:ClosePanel:skorbis-ingame-wiki/SkorbisWiki",
+      "tooltipString": "@d2r:strClose",
+      "sound": "cursor_close_window_hd",
+      "acceptsEscKeyEverywhere": true,
+      "action": "back"
+     }
+    }
+   ]
+  }
+ ]
+}

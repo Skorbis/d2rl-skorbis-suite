@@ -1,0 +1,25 @@
+# Build output
+build/
+build-local/
+out/
+.vs/
+*.user
+
+# Game data and art never go into git (Blizzard files / big binaries)
+*.sprite
+*.mpq
+*.casc
+*.dc6
+*.dds
+vanilla/
+casc/
+
+# Packages and logs
+packages/
+*.zip
+*.log
+
+# Private
+private_terms.txt
+*.env
+.env*

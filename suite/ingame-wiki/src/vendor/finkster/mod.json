@@ -1,0 +1,28 @@
+{
+  "name": "Runewords Panel",
+  "description": "Replaces original Help screen with Runewords information",
+  "author": "Finkster",
+  "website": "https://www.nexusmods.com/diablo2resurrected/mods/417",
+  "version": "2.3",
+  "config": [
+    {
+      "id": "simple",
+      "type": "checkbox",
+      "name": "Simplified Mode",
+      "description": "Do not display the affixes for each Runeword",
+      "defaultValue": false
+    },
+    {
+      "id": "level",
+      "name": "Sort Runewords by Level Requirement",
+      "description": "",
+      "type": "select",
+      "defaultValue": "dis",
+      "options": [
+          { "description": "", "label": "Disable",    "value": "dis" },
+          { "description": "", "label": "Ascending",  "value": "asc" },
+          { "description": "", "label": "Descending", "value": "des" }
+      ]
+    }
+  ]
+}

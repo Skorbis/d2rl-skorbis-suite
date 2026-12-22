@@ -1,0 +1,8 @@
+{
+  "name": "Skorbis Ingame Wiki",
+  "description": "The in-game Wiki: a \"Wiki\" button in both pause menus (Esc; D2RLoader's \"Recreate Game\" button stays) opens 99 pages - Items, Recipes, Characters with Mercenaries, Affixes, World - written from the game tables AFTER every other mod, so the Wiki shows your game, including what your other mods changed. Put it at the BOTTOM of the mod list, below every other mod. Works alone: no plugin needed. Needs D2RLoader 1.4.2 or newer. A property another mod adds without a tooltip text shows as a grey 'code: value' line. Credits: the Runewords list uses Finkster's Runewords Info UI Panel for D2RMM; the Bases, Uniques and Sets layout and pictures come from jeffjks' Item Dictionary for D2RMM (see CREDITS.md).",
+  "author": "Skorbis",
+  "website": "https://github.com/Skorbis/d2rl-skorbis-suite",
+  "version": "0.2.0",
+  "config": []
+}

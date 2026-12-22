@@ -1,0 +1,16 @@
+{
+  "name": "Skorbis Safeguards Bundle",
+  "description": "Data part of the Skorbis Safeguards Bundle: the window of the vault (items the game can not keep after you removed a mod), stand-in mercenaries, so a character with one of the Skorbis Merc Bundle's own mercenaries still loads without that bundle, and the \"Extensions\" tab in the game's Options window, where you set every plugin. Use together with the d2rl-skorbis-safeguards-bundle plugin entry (Plugins tab: Plugin Settings Guard + Safeguards: vault and Options > Extensions). Needs D2RLoader 1.4.2 or newer. Works without the other Skorbis bundles. Mod list order: Skorbis Safeguards Bundle, Skorbis UI Bundle, Skorbis Merc Bundle, your other mods, Skorbis Ingame Wiki last.",
+  "author": "Skorbis",
+  "website": "https://github.com/Skorbis/d2rl-skorbis-suite",
+  "version": "0.3.0",
+  "config": [
+    {
+      "id": "extensionsTab",
+      "type": "checkbox",
+      "name": "Extensions tab in Options",
+      "description": "A 5th tab \"Extensions\" in the game's Options window (next to Video / Audio / Gameplay / Controls) with the settings of every plugin: overview per bundle (bundle on/off, module on/off, \"Settings >\"), settings view with search and tree, other plugins from their own settings file, profiles (kept in Saved Games), Apply / Default / Discard and the game's \"Settings have changed\" box. Needs the d2rl-skorbis-safeguards-bundle plugin.",
+      "defaultValue": true
+    }
+  ]
+}

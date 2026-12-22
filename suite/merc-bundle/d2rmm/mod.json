@@ -1,0 +1,58 @@
+{
+  "name": "Skorbis Merc Bundle",
+  "description": "Data part of the Skorbis Merc Bundle: extra gear slots for your mercenary - gloves, belt and boots, and as an option amulet and both rings - one option per slot. More weapon types for the mercenaries of Act 1, 3 and 5. Plus a mercenary for Act 4, a Necromancer (on at first, the switch is in the plugin's settings) and the windows for several mercenaries at the same time (on at first, up to five, also in the plugin's settings). Works alone: it makes the mercenary window taller for the new slots. With the Skorbis UI Bundle you also get tooltips and the Physical Resistance value in that window and the skill levels on the icons; put this mod below it. Use together with the d2rl-skorbis-merc-bundle plugin (Plugins tab). Needs D2RLoader 1.4.2 or newer. Removing this bundle is safe with the Skorbis Safeguards Bundle installed (enter the game once with every character first): what the game can not keep goes into its vault. Without it: first dismiss or replace all your mercenaries by ones of the normal game, or the game deletes gear, and a character with the Act 4 mercenary, the Rogue with Strafe or the Barbarian who throws can not enter the game. Back up your saves first, always all files of a character together.",
+  "author": "Skorbis",
+  "website": "https://github.com/Skorbis/d2rl-skorbis-suite",
+  "version": "0.9.0",
+  "config": [
+    {
+      "id": "mercGloves",
+      "type": "checkbox",
+      "name": "Gloves slot",
+      "description": "Gloves for your mercenary (bottom left, as in your own inventory). Still worn when you switch this off? Then it goes back into your inventory.",
+      "defaultValue": true
+    },
+    {
+      "id": "mercBelt",
+      "type": "checkbox",
+      "name": "Belt slot",
+      "description": "Belt for your mercenary (under the armor). Its stats count, but it holds no potions. Still worn when you switch this off? Then it goes back into your inventory.",
+      "defaultValue": true
+    },
+    {
+      "id": "mercBoots",
+      "type": "checkbox",
+      "name": "Boots slot",
+      "description": "Boots for your mercenary (bottom right). Still worn when you switch this off? Then it goes back into your inventory.",
+      "defaultValue": true
+    },
+    {
+      "id": "mercAmulet",
+      "type": "checkbox",
+      "name": "Amulet slot",
+      "description": "Amulet for your mercenary (right of the helm). Still worn when you switch this off? Then it goes back into your inventory.",
+      "defaultValue": false
+    },
+    {
+      "id": "mercRightRing",
+      "type": "checkbox",
+      "name": "Right ring slot",
+      "description": "Ring for your mercenary (left of the belt). Still worn when you switch this off? Then it goes back into your inventory.",
+      "defaultValue": false
+    },
+    {
+      "id": "mercLeftRing",
+      "type": "checkbox",
+      "name": "Left ring slot",
+      "description": "Second ring for your mercenary (right of the belt). Still worn when you switch this off? Then it goes back into your inventory.",
+      "defaultValue": false
+    },
+    {
+      "id": "mercSkills",
+      "type": "checkbox",
+      "name": "Reworked mercenaries",
+      "description": "One switch for the skills of the mercenaries of Act 1, 2, 3 and 5. Off: the skills of the normal game. On: new skills, and two new types for hire. It changes nothing else: what they may wear, auras at once and keep distance are the same either way. Act 1: Pierce from mercenary level 36, and a Rogue with Magic Arrow, Slow Missiles and Strafe. Act 2: Fend. Act 3: Meteor instead of Fire Bolt, Frozen Orb instead of Ice Blast, Nova instead of Charged Bolt, and from level 49 his own mastery. Act 5: the one with Bash shouts Battle Orders and War Cry and whirls, the one with Frenzy gets Berserk, and a new one throws axes, knives and javelins. Mercenaries you already have change too, and change back when you switch this off: the two new types become a Rogue with Fire Arrow and a Barbarian with Frenzy. They keep all their gear, whichever way you switch.",
+      "defaultValue": true
+    }
+  ]
+}

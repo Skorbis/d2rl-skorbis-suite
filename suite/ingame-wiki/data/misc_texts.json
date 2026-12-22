@@ -1,0 +1,483 @@
+{
+ "materials_path": "items/misc/",
+ "materials": [
+  [
+   "Keys",
+   [
+    [
+     "pk1",
+     "key/mephisto_key",
+     [
+      "Dropped by The Countess (Nightmare, Hell)",
+      "Cube the 3 different keys in Act 5 Hell for an Uber portal"
+     ]
+    ],
+    [
+     "pk2",
+     "key/mephisto_key",
+     [
+      "Dropped by The Summoner (Nightmare, Hell)",
+      "Cube the 3 different keys in Act 5 Hell for an Uber portal"
+     ]
+    ],
+    [
+     "pk3",
+     "key/mephisto_key",
+     [
+      "Dropped by Nihlathak (Nightmare, Hell)",
+      "Cube the 3 different keys in Act 5 Hell for an Uber portal"
+     ]
+    ]
+   ]
+  ],
+  [
+   "Organs",
+   [
+    [
+     "dhn",
+     "body_part/horn",
+     [
+      "Dropped by Lilith (Matron's Den)",
+      "Cube the 3 organs in Act 5 Hell for Uber Tristram"
+     ]
+    ],
+    [
+     "bey",
+     "body_part/eye",
+     [
+      "Dropped by Uber Duriel (Forgotten Sands)",
+      "Cube the 3 organs in Act 5 Hell for Uber Tristram"
+     ]
+    ],
+    [
+     "mbr",
+     "body_part/brain",
+     [
+      "Dropped by Uber Izual (Furnace of Pain)",
+      "Cube the 3 organs in Act 5 Hell for Uber Tristram"
+     ]
+    ],
+    [
+     "std",
+     "body_part/flag",
+     [
+      "Trophy from Uber Tristram"
+     ]
+    ]
+   ]
+  ],
+  [
+   "Essences",
+   [
+    [
+     "tes",
+     "quest/twisted_essence_of_suffering",
+     [
+      "Dropped by Andariel or Duriel",
+      "Cube all 4 essences for a Token of Absolution"
+     ]
+    ],
+    [
+     "ceh",
+     "quest/charged_essense_of_hatred",
+     [
+      "Dropped by Mephisto",
+      "Cube all 4 essences for a Token of Absolution"
+     ]
+    ],
+    [
+     "bet",
+     "quest/burning_essence_of_terror",
+     [
+      "Dropped by Diablo",
+      "Cube all 4 essences for a Token of Absolution"
+     ]
+    ],
+    [
+     "fed",
+     "quest/festering_essence_of_destruction",
+     [
+      "Dropped by Baal",
+      "Cube all 4 essences for a Token of Absolution"
+     ]
+    ],
+    [
+     "toa",
+     "quest/token_of_absolution",
+     [
+      "Right-click it to reset your skill and stat points"
+     ]
+    ]
+   ]
+  ],
+  [
+   "Colossal Ancient Statues",
+   [
+    [
+     "ua1",
+     "shard/talics_anguish",
+     [
+      "Dropped by Andariel in a Terrorized zone",
+      "Cube all 5 statues for a portal to the Colossal Ancients"
+     ]
+    ],
+    [
+     "ua2",
+     "shard/korlics_pain",
+     [
+      "Dropped by Duriel in a Terrorized zone",
+      "Cube all 5 statues for a portal to the Colossal Ancients"
+     ]
+    ],
+    [
+     "ua3",
+     "shard/madawcs_ire",
+     [
+      "Dropped by Mephisto in a Terrorized zone",
+      "Cube all 5 statues for a portal to the Colossal Ancients"
+     ]
+    ],
+    [
+     "ua4",
+     "shard/bulkathos_nightmare",
+     [
+      "Dropped by Diablo in a Terrorized zone",
+      "Cube all 5 statues for a portal to the Colossal Ancients"
+     ]
+    ],
+    [
+     "ua5",
+     "shard/worusks_end",
+     [
+      "Dropped by Baal in a Terrorized zone",
+      "Cube all 5 statues for a portal to the Colossal Ancients"
+     ]
+    ]
+   ]
+  ],
+  [
+   "Worldstone Shards",
+   [
+    [
+     "xa1",
+     "shard/mote_of_anguish",
+     [
+      "Rare drop from monsters in Terror Zones",
+      "Terrorizes all of Act 1 for one game",
+      "Also used to craft Renewed Sunder Charms"
+     ]
+    ],
+    [
+     "xa2",
+     "shard/mote_of_pain",
+     [
+      "Rare drop from monsters in Terror Zones",
+      "Terrorizes all of Act 2 for one game",
+      "Also used to craft Renewed Sunder Charms"
+     ]
+    ],
+    [
+     "xa3",
+     "shard/mote_of_hatred",
+     [
+      "Rare drop from monsters in Terror Zones",
+      "Terrorizes all of Act 3 for one game",
+      "Also used to craft Renewed Sunder Charms"
+     ]
+    ],
+    [
+     "xa4",
+     "shard/mote_of_terror",
+     [
+      "Rare drop from monsters in Terror Zones",
+      "Terrorizes all of Act 4 for one game",
+      "Also used to craft Renewed Sunder Charms"
+     ]
+    ],
+    [
+     "xa5",
+     "shard/mote_of_destruction",
+     [
+      "Rare drop from monsters in Terror Zones",
+      "Terrorizes all of Act 5 for one game",
+      "Also used to craft Renewed Sunder Charms"
+     ]
+    ]
+   ]
+  ]
+ ],
+ "potion_pictures": {
+  "hp1": "lesser_healing_potion",
+  "hp2": "light_healing_potion",
+  "hp3": "healing_potion",
+  "hp4": "greater_healing_potion",
+  "hp5": "strong_healing_potion",
+  "mp1": "lesser_mana_potion",
+  "mp2": "light_mana_potion",
+  "mp3": "mana_potion",
+  "mp4": "greater_mana_potion",
+  "mp5": "strong_mana_potion",
+  "rvs": "rejuv_potion",
+  "rvl": "full_rejuv_potion",
+  "yps": "antidote_potion",
+  "wms": "thawing_potion",
+  "vps": "stamina_potion"
+ },
+ "potion_sections": [
+  [
+   "Healing Potions",
+   [
+    "hp1",
+    "hp2",
+    "hp3",
+    "hp4",
+    "hp5"
+   ]
+  ],
+  [
+   "Mana Potions",
+   [
+    "mp1",
+    "mp2",
+    "mp3",
+    "mp4",
+    "mp5"
+   ]
+  ],
+  [
+   "Rejuvenation Potions",
+   [
+    "rvs",
+    "rvl"
+   ]
+  ],
+  [
+   "Other Potions",
+   [
+    "yps",
+    "wms",
+    "vps"
+   ]
+  ]
+ ],
+ "quests": [
+  [
+   "Act I",
+   [
+    [
+     "bks",
+     "misc/quest/bark_scroll",
+     [
+      "Found at the Tree of Inifuss (Dark Wood)",
+      "Take it to Akara to decipher it"
+     ]
+    ],
+    [
+     "bkd",
+     "misc/scroll/deciphered_bark_scroll",
+     [
+      "Deciphered by Akara",
+      "Touch the Cairn Stones in this order to open Tristram"
+     ]
+    ],
+    [
+     "leg",
+     "weapon/club/wirts_leg",
+     [
+      "Found on Wirt's body in Tristram",
+      "Cube it with a Tome of Town Portal in the Rogue Encampment",
+      "to open the Secret Cow Level (Baal must be dead)"
+     ]
+    ],
+    [
+     "hdm",
+     "weapon/hammer/horadric_malus",
+     [
+      "Dropped by The Smith (Barracks)",
+      "Return it to Charsi to imbue an item"
+     ]
+    ]
+   ]
+  ],
+  [
+   "Act II",
+   [
+    [
+     "ass",
+     "misc/quest/book_of_skill",
+     [
+      "Dropped by Radament (Radament's Lair)",
+      "Read it for +1 skill point"
+     ]
+    ],
+    [
+     "tr1",
+     "misc/quest/scroll_of_horadric_quest_info",
+     [
+      "Dropped by Radament (Radament's Lair)",
+      "Tells the story of the Horadric Staff"
+     ]
+    ],
+    [
+     "box",
+     "misc/quest/horadric_cube",
+     [
+      "Found in the Halls of the Dead (Dry Hills)",
+      "Transmutes items – see the Recipes tab"
+     ]
+    ],
+    [
+     "msf",
+     "weapon/staff/staff_of_the_kings",
+     [
+      "Found in the Maggot Lair (Far Oasis)",
+      "Cube it with the Top of the Horadric Staff"
+     ]
+    ],
+    [
+     "vip",
+     "misc/amulet/viper_amulet",
+     [
+      "Found in the Claw Viper Temple (Valley of Snakes)",
+      "Cube it with the Shaft of the Horadric Staff"
+     ]
+    ],
+    [
+     "hst",
+     "weapon/staff/horadric_staff",
+     [
+      "Shaft + Top in the Horadric Cube",
+      "Place it in the Orifice to open Tal Rasha's Tomb"
+     ]
+    ]
+   ]
+  ],
+  [
+   "Act III",
+   [
+    [
+     "j34",
+     "misc/quest/jade_figurine",
+     [
+      "Dropped by a unique monster in Act III",
+      "Give it to Meshif for The Golden Bird"
+     ]
+    ],
+    [
+     "g34",
+     "misc/quest/gold_bird",
+     [
+      "From Meshif",
+      "Give it to Alkor for the Potion of Life"
+     ]
+    ],
+    [
+     "xyz",
+     "misc/potion/elixir",
+     [
+      "From Alkor",
+      "Drink it for +20 Life"
+     ]
+    ],
+    [
+     "bbb",
+     "misc/quest/lam_esens_tome",
+     [
+      "Found in the Ruined Temple (Kurast Bazaar)",
+      "Give it to Alkor for 5 attribute points"
+     ]
+    ],
+    [
+     "qey",
+     "misc/body_part/eye",
+     [
+      "Found in the Spider Cavern (Spider Forest)",
+      "Cube Khalim's Eye, Heart, Brain and Flail"
+     ]
+    ],
+    [
+     "qhr",
+     "misc/body_part/heart",
+     [
+      "Found in the Sewers (Kurast Bazaar)",
+      "Cube Khalim's Eye, Heart, Brain and Flail"
+     ]
+    ],
+    [
+     "qbr",
+     "misc/body_part/brain",
+     [
+      "Found in the Flayer Dungeon (level 3)",
+      "Cube Khalim's Eye, Heart, Brain and Flail"
+     ]
+    ],
+    [
+     "qf1",
+     "weapon/mace/khalim_flail",
+     [
+      "Dropped by a member of the High Council (Travincal)",
+      "Cube Khalim's Eye, Heart, Brain and Flail"
+     ]
+    ],
+    [
+     "qf2",
+     "weapon/mace/super_khalim_flail",
+     [
+      "Cube Khalim's Eye, Heart, Brain and Flail",
+      "Smash the Compelling Orb in Travincal with it"
+     ]
+    ],
+    [
+     "g33",
+     "weapon/knife/gidbinn",
+     [
+      "Found in the Flayer Jungle",
+      "Return it to Ormus for a magic ring"
+     ]
+    ]
+   ]
+  ],
+  [
+   "Act IV",
+   [
+    [
+     "mss",
+     "misc/quest/mephisto_soul_stone",
+     [
+      "Dropped by Mephisto",
+      "Smash it on the Hellforge with the Hell Forge Hammer"
+     ]
+    ],
+    [
+     "hfh",
+     "weapon/hammer/hellforge_hammer",
+     [
+      "Dropped by Hephasto the Armorer (River of Flame)",
+      "Smash the Soulstone on the Hellforge with it"
+     ]
+    ]
+   ]
+  ],
+  [
+   "Act V",
+   [
+    [
+     "ice",
+     "misc/potion/elixir",
+     [
+      "From Malah after you find Anya",
+      "Use it to free Anya in the Frozen River"
+     ]
+    ],
+    [
+     "tr2",
+     "misc/quest/bark_scroll",
+     [
+      "From Malah after Anya is freed",
+      "Read it for +10 All Resistances"
+     ]
+    ]
+   ]
+  ]
+ ]
+}

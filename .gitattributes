@@ -1,0 +1,3 @@
+# Byte-checked files keep LF on every checkout (Windows autocrlf would turn them into CRLF).
+suite/ui-bundle/d2rmm/global/** text eol=lf
+suite/ingame-wiki/d2rmm/mod.js text eol=lf

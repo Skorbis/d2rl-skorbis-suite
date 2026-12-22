@@ -1,0 +1,13 @@
+Skorbis UI Bundle - floating numbers on every monster
+
+Parts of the floating numbers module (suite/ui-bundle/plugin/src/float_native.cpp: the server-side monster HP snapshot,
+the critical-strike marker of the combat packet, the projection through the game's pick function, and their
+addresses and expected bytes) are based on PyreFly's "Floating Damage" plugin:
+
+    Floating Damage 1.3.1+rev.13 - Copyright (c) 2026 PyreFly - https://github.com/Pyre-Flies
+    (repository D2R-Mods, plugins/floating-damage)
+
+The original is "All rights reserved". PyreFly gave written permission (Discord, thread "Floating Damage Numbers",
+2026-11-29) to change it to fit the Skorbis floating numbers and to share it on GitHub and as a D2RMM mod with the
+bundle, with a credit and a link to his repository. That permission covers this bundle only; it does not put
+PyreFly's code under the bundle's MIT licence for reuse elsewhere - ask PyreFly for any other use.

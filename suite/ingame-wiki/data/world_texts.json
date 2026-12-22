@@ -1,0 +1,294 @@
+{
+ "superunique_locations": {
+  "Bishibosh": [
+   1,
+   "Cold Plains"
+  ],
+  "Bonebreak": [
+   1,
+   "Crypt"
+  ],
+  "Coldcrow": [
+   1,
+   "Cave Level 1"
+  ],
+  "Rakanishu": [
+   1,
+   "Stony Field"
+  ],
+  "Treehead WoodFist": [
+   1,
+   "Dark Wood"
+  ],
+  "Griswold": [
+   1,
+   "Tristram"
+  ],
+  "The Countess": [
+   1,
+   "Tower Cellar Level 5"
+  ],
+  "Pitspawn Fouldog": [
+   1,
+   "Jail Level 2"
+  ],
+  "Boneash": [
+   1,
+   "Cathedral"
+  ],
+  "Radament": [
+   2,
+   "Sewers Level 3 (Radament's Lair)"
+  ],
+  "Bloodwitch the Wild": [
+   2,
+   "Halls of the Dead Level 3"
+  ],
+  "Fangskin": [
+   2,
+   "Claw Viper Temple Level 2"
+  ],
+  "Beetleburst": [
+   2,
+   "Far Oasis"
+  ],
+  "Leatherarm": [
+   2,
+   "Stony Tomb Level 2"
+  ],
+  "Coldworm the Burrower": [
+   2,
+   "Maggot Lair Level 3"
+  ],
+  "Fire Eye": [
+   2,
+   "Palace Cellar Level 3"
+  ],
+  "Dark Elder": [
+   2,
+   "Lost City"
+  ],
+  "The Summoner": [
+   2,
+   "Arcane Sanctuary"
+  ],
+  "Ancient Kaa the Soulless": [
+   2,
+   "Tal Rasha's Tomb (the false one)"
+  ],
+  "The Smith": [
+   1,
+   "Barracks"
+  ],
+  "Web Mage the Burning": [
+   3,
+   "Spider Cavern"
+  ],
+  "Witch Doctor Endugu": [
+   3,
+   "Flayer Dungeon Level 3"
+  ],
+  "Stormtree": [
+   3,
+   "Flayer Jungle"
+  ],
+  "Sarina the Battlemaid": [
+   3,
+   "Ruined Temple"
+  ],
+  "Icehawk Riftwing": [
+   3,
+   "Sewers Level 1"
+  ],
+  "Ismail Vilehand": [
+   3,
+   "Travincal"
+  ],
+  "Geleb Flamefinger": [
+   3,
+   "Travincal"
+  ],
+  "Bremm Sparkfist": [
+   3,
+   "Durance of Hate Level 3"
+  ],
+  "Toorc Icefist": [
+   3,
+   "Travincal"
+  ],
+  "Wyand Voidfinger": [
+   3,
+   "Durance of Hate Level 3"
+  ],
+  "Maffer Dragonhand": [
+   3,
+   "Durance of Hate Level 3"
+  ],
+  "Infector of Souls": [
+   4,
+   "Chaos Sanctuary"
+  ],
+  "Lord De Seis": [
+   4,
+   "Chaos Sanctuary"
+  ],
+  "Grand Vizier of Chaos": [
+   4,
+   "Chaos Sanctuary"
+  ],
+  "The Cow King": [
+   1,
+   "The Secret Cow Level"
+  ],
+  "Corpsefire": [
+   1,
+   "Den of Evil"
+  ],
+  "The Feature Creep": [
+   4,
+   "River of Flame"
+  ],
+  "Siege Boss": [
+   5,
+   "Bloody Foothills"
+  ],
+  "Ancient Barbarian 1": [
+   5,
+   "Arreat Summit"
+  ],
+  "Ancient Barbarian 2": [
+   5,
+   "Arreat Summit"
+  ],
+  "Ancient Barbarian 3": [
+   5,
+   "Arreat Summit"
+  ],
+  "Bonesaw Breaker": [
+   5,
+   "Glacial Trail"
+  ],
+  "Dac Farren": [
+   5,
+   "Bloody Foothills"
+  ],
+  "Megaflow Rectifier": [
+   5,
+   "Frigid Highlands"
+  ],
+  "Eyeback Unleashed": [
+   5,
+   "Frigid Highlands"
+  ],
+  "Threash Socket": [
+   5,
+   "Arreat Plateau"
+  ],
+  "Pindleskin": [
+   5,
+   "Nihlathak's Temple"
+  ],
+  "Snapchip Shatter": [
+   5,
+   "Icy Cellar"
+  ],
+  "Sharp Tooth Sayer": [
+   5,
+   "Frigid Highlands"
+  ],
+  "Frozenstein": [
+   5,
+   "Frozen River"
+  ],
+  "Nihlathak Boss": [
+   5,
+   "Halls of Vaught"
+  ],
+  "Baal Subject 1": [
+   5,
+   "Throne of Destruction"
+  ],
+  "Baal Subject 2": [
+   5,
+   "Throne of Destruction"
+  ],
+  "Baal Subject 3": [
+   5,
+   "Throne of Destruction"
+  ],
+  "Baal Subject 4": [
+   5,
+   "Throne of Destruction"
+  ],
+  "Baal Subject 5": [
+   5,
+   "Throne of Destruction"
+  ]
+ },
+ "superunique_unused": [
+  "Flamespike the Crawler",
+  "Winged Death",
+  "The Tormentor",
+  "Taintbreeder",
+  "Riftwraith the Cannibal",
+  "Axe Dweller",
+  "Anodized Elite",
+  "Vinvear Molech",
+  "Magma Torquer",
+  "Blaze Ripper"
+ ],
+ "monster_modifiers": [
+  [
+   "Extra Strong",
+   "Deals a lot more damage"
+  ],
+  [
+   "Extra Fast",
+   "Moves and attacks faster"
+  ],
+  [
+   "Cursed",
+   "Casts Amplify Damage on you when it hits"
+  ],
+  [
+   "Magic Resistant",
+   "Higher Fire, Cold and Lightning resistance"
+  ],
+  [
+   "Fire Enchanted",
+   "Adds fire damage and resistance, explodes in fire when it dies"
+  ],
+  [
+   "Lightning Enchanted",
+   "Adds lightning damage and resistance, sends out charged bolts when hit"
+  ],
+  [
+   "Cold Enchanted",
+   "Adds cold damage and resistance, a frost nova when it dies"
+  ],
+  [
+   "Mana Burn",
+   "Its hits drain your mana, higher magic resistance"
+  ],
+  [
+   "Spectral Hit",
+   "Its hits add random fire, cold or lightning damage"
+  ],
+  [
+   "Stone Skin",
+   "Much higher defense and physical resistance"
+  ],
+  [
+   "Teleportation",
+   "Teleports away and heals when it is hurt"
+  ],
+  [
+   "Multiple Shots",
+   "Ranged attacks fire extra missiles"
+  ],
+  [
+   "Aura Enchanted",
+   "Has a Paladin aura (Might, Holy Fire, Holy Freeze, Holy Shock, Fanaticism, Conviction ...)"
+  ]
+ ]
+}

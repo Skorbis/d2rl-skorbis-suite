@@ -1,0 +1,36 @@
+name: Bug or idea
+description: Report a bug or suggest an idea. Rough is fine.
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What
+      description: What happened (and what you expected), or your idea - as rough as you like.
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions (for a bug)
+      description: Suite, D2R and D2RLoader version, e.g. "Skorbis Suite 0.1.0, D2R 3.4.95032, D2RLoader 1.4.2". Which other mods and plugins do you use?
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs (for a bug)
+      description: Drag the files in here - d2rloader.log (game folder, d2rloader\logs) and the bundle's own log (mods\<your mod>\d2rloader\logs), copied before you start the game again. They contain folder names of your PC, look through them first.
+  - type: textarea
+    id: done
+    attributes:
+      label: Done when (optional)
+      description: How we know it is fixed or finished.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - safeguards
+        - ui
+        - merc
+        - ingame wiki
+        - other
+        - not sure

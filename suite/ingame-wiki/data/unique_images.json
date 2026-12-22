@@ -1,0 +1,6734 @@
+{
+"Biggin's Bonnet": {
+"filename": "items/armor/helmet/war_bonnet"
+},
+"Tarnhelm": {
+"filename": "items/armor/helmet/skull_cap",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.05,
+0.06
+],
+"saturation": [
+0.5,
+0.501
+],
+"value": [
+0.585,
+0.415
+]
+},
+"hsvTransform": [
+0.04,
+0.3,
+0.0,
+0.0
+],
+"tintTransform": [
+1.0,
+0.25,
+0.0,
+0.42
+]
+},
+"Coif of Glory": {
+"filename": "items/armor/helmet/coif_of_glory"
+},
+"Duskdeep": {
+"filename": "items/armor/helmet/duskdeep"
+},
+"Wormskull": {
+"filename": "items/armor/helmet/wormskull"
+},
+"The Face of Horror": {
+"filename": "items/armor/helmet/mask",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.0,
+0.501
+],
+"saturation": [
+0.14,
+0.14
+],
+"value": [
+0.425,
+0.54
+]
+},
+"hsvTransform": [
+-0.47,
+0.2,
+0.6,
+0.0
+],
+"tintTransform": [
+0.595,
+0.96,
+0.98,
+0.4
+]
+},
+"Howltusk": {
+"filename": "items/armor/helmet/great_helm",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0,
+0.5
+],
+"saturation": [
+0,
+0.501
+],
+"value": [
+0,
+0.501
+]
+},
+"hsvTransform": [
+0.0,
+-0.6,
+-0.5,
+0.0
+],
+"tintTransform": [
+0.0,
+0.0,
+0.0,
+0.0
+]
+},
+"Undead Crown": {
+"filename": "items/armor/helmet/crown",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.035,
+0.042
+],
+"saturation": [
+0,
+0.501
+],
+"value": [
+0,
+0.501
+]
+},
+"hsvTransform": [
+0.0,
+-0.65,
+-0.65,
+0.0
+],
+"tintTransform": [
+0.0,
+0.0,
+0.0,
+0.0
+]
+},
+"Peasant Crown": {
+"filename": "items/armor/helmet/cap_hat"
+},
+"Rockstopper": {
+"filename": "items/armor/helmet/rockstopper"
+},
+"Stealskull": {
+"filename": "items/armor/helmet/coif_of_glory"
+},
+"Darksight Helm": {
+"filename": "items/armor/helmet/duskdeep",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.05,
+0.06
+],
+"saturation": [
+0.5,
+0.501
+],
+"value": [
+0.585,
+0.415
+]
+},
+"hsvTransform": [
+0.0,
+-0.65,
+-0.65,
+0.0
+],
+"tintTransform": [
+0.0,
+0.0,
+0.0,
+0.0
+]
+},
+"Blackhorn's Face": {
+"filename": "items/armor/helmet/wormskull",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0,
+0.5
+],
+"saturation": [
+0.63,
+0.37
+],
+"value": [
+0,
+0.5
+]
+},
+"hsvTransform": [
+0.25,
+1.0,
+0.3,
+0.0
+],
+"tintTransform": [
+0.0,
+1.0,
+0.0,
+0.3
+]
+},
+"Vampire Gaze": {
+"filename": "items/armor/helmet/mask",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.0,
+0.501
+],
+"saturation": [
+0.14,
+0.14
+],
+"value": [
+0.425,
+0.54
+]
+},
+"hsvTransform": [
+0.0,
+-0.65,
+-0.65,
+0.0
+],
+"tintTransform": [
+0.0,
+0.0,
+0.0,
+0.0
+]
+},
+"Hellwarden's Will": {
+"filename": "items/armor/helmet/unique_warlock_helm"
+},
+"Valkyrie Wing": {
+"filename": "items/armor/helmet/great_helm"
+},
+"Crown of Thieves": {
+"filename": "items/armor/helmet/crown_of_thieves",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.05,
+0.06
+],
+"saturation": [
+0.5,
+0.501
+],
+"value": [
+0.585,
+0.415
+]
+},
+"hsvTransform": [
+0.0,
+0.0,
+0.5,
+0.0
+],
+"tintTransform": [
+0.686275,
+0.403922,
+0.011765,
+0.6
+]
+},
+"Harlequin Crest": {
+"filename": "items/armor/helmet/cap_hat",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0,
+0.5
+],
+"saturation": [
+0,
+0.501
+],
+"value": [
+0,
+0.5
+]
+},
+"hsvTransform": [
+0.25,
+1.0,
+0.3,
+0.0
+],
+"tintTransform": [
+0.0,
+1.0,
+0.0,
+0.3
+]
+},
+"Steel Shade": {
+"filename": "items/armor/helmet/coif_of_glory",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.55,
+0.45
+],
+"saturation": [
+0,
+0.501
+],
+"value": [
+0.28,
+0.28
+]
+},
+"hsvTransform": [
+0.0,
+-0.65,
+-0.65,
+0.0
+],
+"tintTransform": [
+0.0,
+0.0,
+0.0,
+0.0
+]
+},
+"Giant Skull": {
+"filename": "items/armor/helmet/bone_helm",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0,
+0.5
+],
+"saturation": [
+0,
+0.501
+],
+"value": [
+0,
+0.501
+]
+},
+"hsvTransform": [
+0.0,
+-0.55,
+-0.35,
+0.0
+],
+"tintTransform": [
+0.0,
+0.0,
+0.0,
+0.0
+]
+},
+"Andariel's Visage": {
+"filename": "items/armor/helmet/mask",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.0,
+0.501
+],
+"saturation": [
+0.14,
+0.14
+],
+"value": [
+0.425,
+0.54
+]
+},
+"hsvTransform": [
+0.0,
+0.75,
+-0.35,
+0.0
+],
+"tintTransform": [
+1.0,
+0.0,
+0.0,
+0.5
+]
+},
+"Nightwing's Veil": {
+"filename": "items/armor/helmet/great_helm",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0,
+0.5
+],
+"saturation": [
+0,
+0.501
+],
+"value": [
+0,
+0.501
+]
+},
+"hsvTransform": [
+0.58,
+0.2,
+0.5,
+0.0
+],
+"tintTransform": [
+0.427,
+0.698,
+0.728,
+0.5
+]
+},
+"Veil of Steel": {
+"filename": "items/armor/helmet/great_helm",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0,
+0.5
+],
+"saturation": [
+0,
+0.501
+],
+"value": [
+0,
+0.501
+]
+},
+"hsvTransform": [
+0.0,
+-0.55,
+-0.35,
+0.0
+],
+"tintTransform": [
+0.0,
+0.0,
+0.0,
+0.0
+]
+},
+"Crown of Ages": {
+"filename": "items/armor/helmet/crown",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.035,
+0.042
+],
+"saturation": [
+0,
+0.501
+],
+"value": [
+0,
+0.501
+]
+},
+"hsvTransform": [
+0.0,
+0.0,
+0.5,
+0.0
+],
+"tintTransform": [
+0.686275,
+0.403922,
+0.011765,
+0.6
+]
+},
+"Kira's Guardian": {
+"filename": "items/armor/circlet/tiara",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.0,
+0.501
+],
+"saturation": [
+0.14,
+0.14
+],
+"value": [
+0.425,
+0.54
+]
+},
+"hsvTransform": [
+0.0,
+-0.65,
+-0.65,
+0.0
+],
+"tintTransform": [
+0.0,
+0.0,
+0.0,
+0.0
+]
+},
+"Griffon's Eye": {
+"filename": "items/armor/circlet/diadem"
+},
+"Arreat's Face": {
+"filename": "items/armor/helmet/avenger_guard"
+},
+"Wolfhowl": {
+"filename": "items/armor/helmet/fanged_helm"
+},
+"Demonhorn's Edge": {
+"filename": "items/armor/helmet/horned_helm"
+},
+"Halaberd's Reign": {
+"filename": "items/armor/helmet/assault_helmet"
+},
+"Jalal's Mane": {
+"filename": "items/armor/pelt/spirit_mask"
+},
+"Cerebus' Bite": {
+"filename": "items/armor/pelt/wolf_head",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0,
+0.5
+],
+"saturation": [
+0.54,
+0.46
+],
+"value": [
+0,
+0.5
+]
+},
+"hsvTransform": [
+0.0,
+-0.5,
+1.05,
+0.0
+],
+"tintTransform": [
+0.0,
+0.0,
+0.0,
+0.0
+]
+},
+"Spirit Keeper": {
+"filename": "items/armor/pelt/antlers"
+},
+"Ravenlore": {
+"filename": "items/armor/pelt/falcon_mask",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.11,
+0.055
+],
+"saturation": [
+0,
+0.501
+],
+"value": [
+0,
+0.501
+]
+},
+"hsvTransform": [
+0.0,
+0.0,
+0.5,
+0.0
+],
+"tintTransform": [
+0.686275,
+0.403922,
+0.011765,
+0.6
+]
+},
+"Greyform": {
+"filename": "items/armor/armor/quilted_armor",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.05,
+0.08
+],
+"saturation": [
+0,
+0.501
+],
+"value": [
+0,
+0.501
+]
+},
+"hsvTransform": [
+0.0,
+-0.55,
+-0.35,
+0.0
+],
+"tintTransform": [
+0.0,
+0.0,
+0.0,
+0.0
+]
+},
+"Blinkbat's Form": {
+"filename": "items/armor/armor/leather_armor",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0,
+0.501
+],
+"saturation": [
+0,
+0.501
+],
+"value": [
+0,
+0.501
+]
+},
+"hsvTransform": [
+0.0,
+0.75,
+-0.35,
+0.0
+],
+"tintTransform": [
+1.0,
+0.0,
+0.0,
+0.5
+]
+},
+"The Centurion": {
+"filename": "items/armor/armor/hard_leather_armor",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.05,
+0.15
+],
+"saturation": [
+0,
+0.501
+],
+"value": [
+0,
+0.501
+]
+},
+"hsvTransform": [
+0.0,
+1.0,
+0.5,
+0.0
+],
+"tintTransform": [
+0.9,
+0.1,
+0.0,
+0.7
+]
+},
+"Twitchthroe": {
+"filename": "items/armor/armor/studded_leather",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0,
+0.501
+],
+"saturation": [
+0,
+0.501
+],
+"value": [
+0,
+0.501
+]
+},
+"hsvTransform": [
+0.25,
+0.25,
+-0.1,
+0.0
+],
+"tintTransform": [
+0.0,
+1.0,
+0.0,
+0.3
+]
+},
+"Darkglow": {
+"filename": "items/armor/armor/ring_mail",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0,
+0.501
+],
+"saturation": [
+0,
+0.501
+],
+"value": [
+0,
+0.5
+]
+},
+"hsvTransform": [
+0.25,
+0.0,
+-0.3,
+0.0
+],
+"tintTransform": [
+0.0,
+0.8,
+0.0,
+0.3
+]
+},
+"Hawkmail": {
+"filename": "items/armor/armor/scale_mail",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0,
+0.501
+],
+"saturation": [
+0,
+0.501
+],
+"value": [
+0,
+0.5
+]
+},
+"hsvTransform": [
+0.25,
+1.0,
+0.3,
+0.0
+],
+"tintTransform": [
+0.0,
+1.0,
+0.0,
+0.3
+]
+},
+"Sparking Mail": {
+"filename": "items/armor/armor/chain_mail",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0,
+0.501
+],
+"saturation": [
+0,
+0.501
+],
+"value": [
+0,
+0.5
+]
+},
+"hsvTransform": [
+0.065,
+0.4,
+0.4,
+0.0
+],
+"tintTransform": [
+0.8,
+0.68,
+0.25,
+0.8
+]
+},
+"Venom Ward": {
+"filename": "items/armor/armor/breast_plate",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.0,
+0.501
+],
+"saturation": [
+0.14,
+0.14
+],
+"value": [
+0.425,
+0.54
+]
+},
+"hsvTransform": [
+0.05,
+0.4,
+-0.2,
+0.0
+],
+"tintTransform": [
+0.57,
+0.49,
+0.28,
+0.7
+]
+},
+"Iceblink": {
+"filename": "items/armor/armor/splint_mail",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0,
+0.501
+],
+"saturation": [
+0,
+0.501
+],
+"value": [
+0,
+0.5
+]
+},
+"hsvTransform": [
+0.04,
+0.0,
+0.5,
+0.0
+],
+"tintTransform": [
+0.882,
+0.813,
+0.71,
+0.6
+]
+},
+"Boneflesh": {
+"filename": "items/armor/armor/plate_mail",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.05,
+0.06
+],
+"saturation": [
+0.5,
+0.501
+],
+"value": [
+0.585,
+0.415
+]
+},
+"hsvTransform": [
+0.0,
+0.0,
+0.5,
+0.0
+],
+"tintTransform": [
+0.686275,
+0.403922,
+0.011765,
+0.6
+]
+},
+"Rockfleece": {
+"filename": "items/armor/armor/field_plate",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0,
+0.51
+],
+"saturation": [
+0.2,
+0.2
+],
+"value": [
+0,
+0.501
+]
+},
+"hsvTransform": [
+0.0,
+-0.6,
+-0.5,
+0.0
+],
+"tintTransform": [
+0.0,
+0.0,
+0.0,
+0.0
+]
+},
+"Rattlecage": {
+"filename": "items/armor/armor/gothic_plate",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.65,
+0.39
+],
+"saturation": [
+0.5,
+0.501
+],
+"value": [
+0.5,
+0.501
+]
+},
+"hsvTransform": [
+-0.16,
+0.35,
+-0.25,
+0.0
+],
+"tintTransform": [
+0.553,
+0.137,
+0.51,
+0.75
+]
+},
+"Heavenly Garb": {
+"filename": "items/armor/armor/light_plate",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0,
+0.51
+],
+"saturation": [
+0.24,
+0.24
+],
+"value": [
+0,
+0.501
+]
+},
+"hsvTransform": [
+0.58,
+0.2,
+0.5,
+0.0
+],
+"tintTransform": [
+0.427,
+0.698,
+0.728,
+0.5
+]
+},
+"Goldskin": {
+"filename": "items/armor/armor/goldskin"
+},
+"Silks of the Victor": {
+"filename": "items/armor/armor/victors_silk"
+},
+"The Spirit Shroud": {
+"filename": "items/armor/armor/quilted_armor"
+},
+"Skin of the Vipermagi": {
+"filename": "items/armor/armor/leather_armor",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0,
+0.501
+],
+"saturation": [
+0,
+0.501
+],
+"value": [
+0,
+0.501
+]
+},
+"hsvTransform": [
+-0.46,
+0.25,
+0.2,
+0.0
+],
+"tintTransform": [
+0.473,
+0.77,
+0.788,
+0.6
+]
+},
+"Skin of Flayed One": {
+"filename": "items/armor/armor/hard_leather_armor",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.05,
+0.15
+],
+"saturation": [
+0,
+0.501
+],
+"value": [
+0,
+0.501
+]
+},
+"hsvTransform": [
+0.0,
+0.25,
+0.55,
+0.0
+],
+"tintTransform": [
+1.0,
+0.0,
+0.0,
+0.5
+]
+},
+"Iron Pelt": {
+"filename": "items/armor/armor/ironpelt",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0,
+0.5
+],
+"saturation": [
+0,
+0.5
+],
+"value": [
+0,
+0.5
+]
+},
+"hsvTransform": [
+0.0,
+-0.6,
+-0.5,
+0.0
+],
+"tintTransform": [
+0.0,
+0.0,
+0.0,
+0.0
+]
+},
+"Spirit Forge": {
+"filename": "items/armor/armor/ring_mail"
+},
+"Crow Caw": {
+"filename": "items/armor/armor/scale_mail"
+},
+"Shaftstop": {
+"filename": "items/armor/armor/chain_mail"
+},
+"Duriel's Shell": {
+"filename": "items/armor/armor/breast_plate",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.0,
+0.501
+],
+"saturation": [
+0.14,
+0.14
+],
+"value": [
+0.425,
+0.54
+]
+},
+"hsvTransform": [
+0.04,
+0.3,
+0.0,
+0.0
+],
+"tintTransform": [
+1.0,
+0.25,
+0.0,
+0.42
+]
+},
+"Skullder's Ire": {
+"filename": "items/armor/armor/splint_mail"
+},
+"Guardian Angel": {
+"filename": "items/armor/armor/plate_mail",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.05,
+0.06
+],
+"saturation": [
+0.5,
+0.501
+],
+"value": [
+0.585,
+0.415
+]
+},
+"hsvTransform": [
+0.0,
+-0.55,
+-0.35,
+0.0
+],
+"tintTransform": [
+0.0,
+0.0,
+0.0,
+0.0
+]
+},
+"Toothrow": {
+"filename": "items/armor/armor/field_plate",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0,
+0.51
+],
+"saturation": [
+0.2,
+0.2
+],
+"value": [
+0,
+0.501
+]
+},
+"hsvTransform": [
+0.0,
+-0.5,
+0.5,
+0.0
+],
+"tintTransform": [
+0.0,
+0.0,
+0.0,
+0.0
+]
+},
+"Atma's Wail": {
+"filename": "items/armor/armor/gothic_plate"
+},
+"Que-Hegan's Wisdom": {
+"filename": "items/armor/armor/light_plate"
+},
+"Black Hades": {
+"filename": "items/armor/armor/full_plate_mail"
+},
+"Corpsemourn": {
+"filename": "items/armor/armor/corpsemourn",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.05,
+0.06
+],
+"saturation": [
+0.5,
+0.501
+],
+"value": [
+0.585,
+0.415
+]
+},
+"hsvTransform": [
+0.0,
+-0.65,
+-0.65,
+0.0
+],
+"tintTransform": [
+0.0,
+0.0,
+0.0,
+0.0
+]
+},
+"Ormus' Robe": {
+"filename": "items/armor/armor/quilted_armor",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.05,
+0.08
+],
+"saturation": [
+0,
+0.501
+],
+"value": [
+0,
+0.501
+]
+},
+"hsvTransform": [
+0.0,
+-0.65,
+-0.65,
+0.0
+],
+"tintTransform": [
+0.0,
+0.0,
+0.0,
+0.0
+]
+},
+"The Gladiator's Bane": {
+"filename": "items/armor/armor/studded_leather",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0,
+0.501
+],
+"saturation": [
+0,
+0.501
+],
+"value": [
+0,
+0.501
+]
+},
+"hsvTransform": [
+0.0,
+-0.55,
+-0.35,
+0.0
+],
+"tintTransform": [
+0.0,
+0.0,
+0.0,
+0.0
+]
+},
+"Arkaine's Valor": {
+"filename": "items/armor/armor/splint_mail",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0,
+0.501
+],
+"saturation": [
+0,
+0.501
+],
+"value": [
+0,
+0.5
+]
+},
+"hsvTransform": [
+0.0,
+0.25,
+0.55,
+0.0
+],
+"tintTransform": [
+1.0,
+0.0,
+0.0,
+0.5
+]
+},
+"Leviathan": {
+"filename": "items/armor/armor/field_plate",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0,
+0.51
+],
+"saturation": [
+0.2,
+0.2
+],
+"value": [
+0,
+0.501
+]
+},
+"hsvTransform": [
+0.25,
+1.0,
+0.3,
+0.0
+],
+"tintTransform": [
+0.0,
+1.0,
+0.0,
+0.3
+]
+},
+"Steel Carapace": {
+"filename": "items/armor/armor/full_plate_mail",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0,
+0.51
+],
+"saturation": [
+0.2,
+0.2
+],
+"value": [
+0,
+0.501
+]
+},
+"hsvTransform": [
+0.0,
+-0.6,
+-0.5,
+0.0
+],
+"tintTransform": [
+0.0,
+0.0,
+0.0,
+0.0
+]
+},
+"Templar's Might": {
+"filename": "items/armor/armor/victors_silk",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0,
+0.5
+],
+"saturation": [
+0,
+0.5
+],
+"value": [
+0,
+0.5
+]
+},
+"hsvTransform": [
+0.25,
+1.0,
+0.3,
+0.0
+],
+"tintTransform": [
+0.0,
+1.0,
+0.0,
+0.3
+]
+},
+"Tyrael's Might": {
+"filename": "items/armor/armor/victors_silk",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0,
+0.5
+],
+"saturation": [
+0,
+0.5
+],
+"value": [
+0,
+0.5
+]
+},
+"hsvTransform": [
+-0.46,
+0.25,
+0.2,
+0.0
+],
+"tintTransform": [
+0.473,
+0.77,
+0.788,
+0.6
+]
+},
+"Pelta Lunata": {
+"filename": "items/armor/shield/pelta_lunata"
+},
+"Umbral Disk": {
+"filename": "items/armor/shield/umbral_disk"
+},
+"Stormguild": {
+"filename": "items/armor/shield/stormguild"
+},
+"Steelclash": {
+"filename": "items/armor/shield/steelclash"
+},
+"Swordback Hold": {
+"filename": "items/armor/shield/swordback_hold"
+},
+"Bverrit Keep": {
+"filename": "items/armor/shield/bverrit_keep"
+},
+"Wall of the Eyeless": {
+"filename": "items/armor/shield/wall_of_the_eyeless"
+},
+"The Ward": {
+"filename": "items/armor/shield/the_ward"
+},
+"Viscerataunt": {
+"filename": "items/armor/shield/pelta_lunata"
+},
+"Moser's Blessed Circle": {
+"filename": "items/armor/shield/mosers_blessed_circle"
+},
+"Stormchaser": {
+"filename": "items/armor/shield/stormchaser",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.0,
+0.501
+],
+"saturation": [
+0.14,
+0.14
+],
+"value": [
+0.425,
+0.54
+]
+},
+"hsvTransform": [
+0.58,
+0.2,
+0.5,
+0.0
+],
+"tintTransform": [
+0.427,
+0.698,
+0.728,
+0.5
+]
+},
+"Tiamat's Rebuke": {
+"filename": "items/armor/shield/steelclash",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.0,
+0.501
+],
+"saturation": [
+0.14,
+0.14
+],
+"value": [
+0.425,
+0.54
+]
+},
+"hsvTransform": [
+0.0,
+-0.55,
+-0.35,
+0.0
+],
+"tintTransform": [
+0.0,
+0.0,
+0.0,
+0.0
+]
+},
+"Lance Guard": {
+"filename": "items/armor/shield/lance_guard"
+},
+"Gerke's Sanctuary": {
+"filename": "items/armor/shield/bverrit_keep",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.01,
+0.04
+],
+"saturation": [
+0,
+0.5
+],
+"value": [
+0,
+0.5
+]
+},
+"hsvTransform": [
+0.25,
+0.25,
+-0.1,
+0.0
+],
+"tintTransform": [
+0.0,
+1.0,
+0.0,
+0.3
+]
+},
+"Lidless Wall": {
+"filename": "items/armor/shield/lidless_wall",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.05,
+0.06
+],
+"saturation": [
+0.5,
+0.501
+],
+"value": [
+0.585,
+0.415
+]
+},
+"hsvTransform": [
+0.0,
+0.0,
+0.5,
+0.0
+],
+"tintTransform": [
+0.686275,
+0.403922,
+0.011765,
+0.6
+]
+},
+"Radament's Sphere": {
+"filename": "items/armor/shield/the_ward"
+},
+"Blackoak Shield": {
+"filename": "items/armor/shield/umbral_disk"
+},
+"Stormshield": {
+"filename": "items/armor/shield/steelclash"
+},
+"Spike Thorn": {
+"filename": "items/armor/shield/swordback_hold",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.05,
+0.06
+],
+"saturation": [
+0.5,
+0.501
+],
+"value": [
+0.585,
+0.415
+]
+},
+"hsvTransform": [
+0.05,
+0.4,
+-0.2,
+0.0
+],
+"tintTransform": [
+0.57,
+0.49,
+0.28,
+0.7
+]
+},
+"Medusa's Gaze": {
+"filename": "items/armor/shield/bverrit_keep",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.01,
+0.04
+],
+"saturation": [
+0,
+0.5
+],
+"value": [
+0,
+0.5
+]
+},
+"hsvTransform": [
+0.0,
+0.25,
+0.55,
+0.0
+],
+"tintTransform": [
+1.0,
+0.0,
+0.0,
+0.5
+]
+},
+"Head Hunter's Glory": {
+"filename": "items/armor/shield/wall_of_the_eyeless"
+},
+"Spirit Ward": {
+"filename": "items/armor/shield/the_ward",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.0,
+0.501
+],
+"saturation": [
+0.14,
+0.14
+],
+"value": [
+0.425,
+0.54
+]
+},
+"hsvTransform": [
+-0.46,
+0.25,
+0.2,
+0.0
+],
+"tintTransform": [
+0.473,
+0.77,
+0.788,
+0.6
+]
+},
+"Herald of Zakarum": {
+"filename": "items/armor/shield/aerin_shield"
+},
+"Alma Negra": {
+"filename": "items/armor/shield/rondache"
+},
+"Dragonscale": {
+"filename": "items/armor/shield/aerin_shield"
+},
+"Homunculus": {
+"filename": "items/armor/voodoo_head/demon_head"
+},
+"Boneflame": {
+"filename": "items/armor/voodoo_head/gargoyle_head"
+},
+"Darkforce Spawn": {
+"filename": "items/armor/voodoo_head/demon_head"
+},
+"Measured Wrath": {
+"filename": "items/armor/grimoires/measured_wrath"
+},
+"Ars Dul'Mephistos": {
+"filename": "items/armor/grimoires/ars_aldiablolos",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.05,
+0.06
+],
+"saturation": [
+0.5,
+0.501
+],
+"value": [
+0.585,
+0.415
+]
+},
+"hsvTransform": [
+0.58,
+0.2,
+0.5,
+0.0
+],
+"tintTransform": [
+0.427,
+0.698,
+0.728,
+0.5
+]
+},
+"Ars Tor'Baalos": {
+"filename": "items/armor/grimoires/ars_aldiablolos"
+},
+"Ars Al'Diabolos": {
+"filename": "items/armor/grimoires/ars_aldiablolos",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.05,
+0.06
+],
+"saturation": [
+0.5,
+0.501
+],
+"value": [
+0.585,
+0.415
+]
+},
+"hsvTransform": [
+0.0,
+1.0,
+0.5,
+0.0
+],
+"tintTransform": [
+0.9,
+0.1,
+0.0,
+0.7
+]
+},
+"The Hand of Broc": {
+"filename": "items/armor/glove/gloves_l",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.05,
+0.06
+],
+"saturation": [
+0.5,
+0.501
+],
+"value": [
+0.585,
+0.415
+]
+},
+"hsvTransform": [
+0.58,
+0.2,
+0.5,
+0.0
+],
+"tintTransform": [
+0.427,
+0.698,
+0.728,
+0.5
+]
+},
+"Bloodfist": {
+"filename": "items/armor/glove/heavy_gloves",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0,
+0.5
+],
+"saturation": [
+0,
+0.5
+],
+"value": [
+0,
+0.5
+]
+},
+"hsvTransform": [
+0.04,
+0.3,
+0.0,
+0.0
+],
+"tintTransform": [
+1.0,
+0.25,
+0.0,
+0.42
+]
+},
+"Chance Guards": {
+"filename": "items/armor/glove/bracers_m",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.05,
+0.06
+],
+"saturation": [
+0.5,
+0.501
+],
+"value": [
+0.585,
+0.415
+]
+},
+"hsvTransform": [
+0.0,
+0.25,
+0.55,
+0.0
+],
+"tintTransform": [
+1.0,
+0.0,
+0.0,
+0.5
+]
+},
+"Magefist": {
+"filename": "items/armor/glove/light_gauntlets",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.15,
+0.25
+],
+"saturation": [
+0,
+0.5
+],
+"value": [
+0,
+0.5
+]
+},
+"hsvTransform": [
+0.0,
+-0.55,
+-0.35,
+0.0
+],
+"tintTransform": [
+0.0,
+0.0,
+0.0,
+0.0
+]
+},
+"Frostburn": {
+"filename": "items/armor/glove/gaunlets_h",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0,
+0.5
+],
+"saturation": [
+0,
+0.5
+],
+"value": [
+0,
+0.5
+]
+},
+"hsvTransform": [
+0.0,
+0.75,
+-0.35,
+0.0
+],
+"tintTransform": [
+1.0,
+0.0,
+0.0,
+0.5
+]
+},
+"Venom Grip": {
+"filename": "items/armor/glove/gloves_l"
+},
+"Gravepalm": {
+"filename": "items/armor/glove/heavy_gloves"
+},
+"Ghoulhide": {
+"filename": "items/armor/glove/bracers_m"
+},
+"Lava Gout": {
+"filename": "items/armor/glove/light_gauntlets"
+},
+"Hellmouth": {
+"filename": "items/armor/glove/gaunlets_h"
+},
+"Dracul's Grasp": {
+"filename": "items/armor/glove/heavy_gloves",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0,
+0.5
+],
+"saturation": [
+0,
+0.5
+],
+"value": [
+0,
+0.5
+]
+},
+"hsvTransform": [
+0.0,
+0.75,
+-0.35,
+0.0
+],
+"tintTransform": [
+1.0,
+0.0,
+0.0,
+0.5
+]
+},
+"Soul Drainer": {
+"filename": "items/armor/glove/bracers_m",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.05,
+0.06
+],
+"saturation": [
+0.5,
+0.501
+],
+"value": [
+0.585,
+0.415
+]
+},
+"hsvTransform": [
+0.0,
+0.75,
+-0.35,
+0.0
+],
+"tintTransform": [
+1.0,
+0.0,
+0.0,
+0.5
+]
+},
+"Steelrend": {
+"filename": "items/armor/glove/gaunlets_h"
+},
+"Lenymo": {
+"filename": "items/armor/belt/sash_l",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0,
+0.501
+],
+"saturation": [
+0,
+0.501
+],
+"value": [
+0,
+0.501
+]
+},
+"hsvTransform": [
+0.25,
+1.0,
+0.3,
+0.0
+],
+"tintTransform": [
+0.0,
+1.0,
+0.0,
+0.3
+]
+},
+"Snakecord": {
+"filename": "items/armor/belt/light_belt",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0,
+0.501
+],
+"saturation": [
+0,
+0.5
+],
+"value": [
+0,
+0.501
+]
+},
+"hsvTransform": [
+0.0,
+-0.65,
+-0.65,
+0.0
+],
+"tintTransform": [
+0.0,
+0.0,
+0.0,
+0.0
+]
+},
+"Nightsmoke": {
+"filename": "items/armor/belt/belt_m",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.05,
+0.06
+],
+"saturation": [
+0.5,
+0.501
+],
+"value": [
+0.585,
+0.415
+]
+},
+"hsvTransform": [
+0.065,
+0.4,
+0.4,
+0.0
+],
+"tintTransform": [
+0.8,
+0.68,
+0.25,
+0.8
+]
+},
+"Goldwrap": {
+"filename": "items/armor/belt/heavy_belt",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0,
+0.501
+],
+"saturation": [
+0,
+0.5
+],
+"value": [
+0,
+0.501
+]
+},
+"hsvTransform": [
+-0.47,
+0.2,
+0.6,
+0.0
+],
+"tintTransform": [
+0.595,
+0.96,
+0.98,
+0.4
+]
+},
+"Bladebuckle": {
+"filename": "items/armor/belt/girdle_h",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.05,
+0.06
+],
+"saturation": [
+0.5,
+0.501
+],
+"value": [
+0.585,
+0.415
+]
+},
+"hsvTransform": [
+0.05,
+0.4,
+-0.2,
+0.0
+],
+"tintTransform": [
+0.57,
+0.49,
+0.28,
+0.7
+]
+},
+"String of Ears": {
+"filename": "items/armor/belt/sash_l"
+},
+"Razortail": {
+"filename": "items/armor/belt/light_belt"
+},
+"Gloom's Trap": {
+"filename": "items/armor/belt/belt_m"
+},
+"Snowclash": {
+"filename": "items/armor/belt/heavy_belt"
+},
+"Thundergod's Vigor": {
+"filename": "items/armor/belt/girdle_h"
+},
+"Arachnid Mesh": {
+"filename": "items/armor/belt/sash_l",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0,
+0.501
+],
+"saturation": [
+0,
+0.501
+],
+"value": [
+0,
+0.501
+]
+},
+"hsvTransform": [
+0.0,
+-0.65,
+-0.7,
+0.0
+],
+"tintTransform": [
+0.0,
+0.0,
+0.0,
+0.0
+]
+},
+"Nosferatu's Coil": {
+"filename": "items/armor/belt/light_belt"
+},
+"Verdungo's Hearty Cord": {
+"filename": "items/armor/belt/belt_m",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.05,
+0.06
+],
+"saturation": [
+0.5,
+0.501
+],
+"value": [
+0.585,
+0.415
+]
+},
+"hsvTransform": [
+0.0,
+-0.65,
+-0.65,
+0.0
+],
+"tintTransform": [
+0.0,
+0.0,
+0.0,
+0.0
+]
+},
+"Gheed's Wager": {
+"filename": "items/armor/belt/heavy_belt"
+},
+"Hotspur": {
+"filename": "items/armor/boot/leather_boots",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0,
+0.501
+],
+"saturation": [
+0,
+0.501
+],
+"value": [
+0,
+0.501
+]
+},
+"hsvTransform": [
+0.0,
+1.0,
+0.5,
+0.0
+],
+"tintTransform": [
+0.9,
+0.1,
+0.0,
+0.7
+]
+},
+"Gorefoot": {
+"filename": "items/armor/boot/heavy_boots",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0,
+0.501
+],
+"saturation": [
+0,
+0.501
+],
+"value": [
+0,
+0.501
+]
+},
+"hsvTransform": [
+-0.46,
+0.25,
+0.2,
+0.0
+],
+"tintTransform": [
+0.473,
+0.77,
+0.788,
+0.6
+]
+},
+"Treads of Cthon": {
+"filename": "items/armor/boot/chain_boots",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.05,
+0.06
+],
+"saturation": [
+0.5,
+0.501
+],
+"value": [
+0.585,
+0.415
+]
+},
+"hsvTransform": [
+0.25,
+0.25,
+-0.1,
+0.0
+],
+"tintTransform": [
+0.0,
+1.0,
+0.0,
+0.3
+]
+},
+"Goblin Toe": {
+"filename": "items/armor/boot/light_plate_boots",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.05,
+0.06
+],
+"saturation": [
+0.5,
+0.501
+],
+"value": [
+0.585,
+0.415
+]
+},
+"hsvTransform": [
+0.0,
+-0.6,
+-0.5,
+0.0
+],
+"tintTransform": [
+0.0,
+0.0,
+0.0,
+0.0
+]
+},
+"Tearhaunch": {
+"filename": "items/armor/boot/plate_boots",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.05,
+0.06
+],
+"saturation": [
+0.5,
+0.501
+],
+"value": [
+0.585,
+0.415
+]
+},
+"hsvTransform": [
+0.25,
+0.0,
+-0.3,
+0.0
+],
+"tintTransform": [
+0.0,
+0.8,
+0.0,
+0.3
+]
+},
+"Infernostride": {
+"filename": "items/armor/boot/leather_boots"
+},
+"Waterwalk": {
+"filename": "items/armor/boot/heavy_boots"
+},
+"Silkweave": {
+"filename": "items/armor/boot/chain_boots"
+},
+"War Traveler": {
+"filename": "items/armor/boot/light_plate_boots"
+},
+"Gore Rider": {
+"filename": "items/armor/boot/plate_boots"
+},
+"Sandstorm Trek": {
+"filename": "items/armor/boot/heavy_boots"
+},
+"Marrowwalk": {
+"filename": "items/armor/boot/chain_boots"
+},
+"Wraithstep": {
+"filename": "items/armor/boot/light_plate_boots",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.05,
+0.06
+],
+"saturation": [
+0.5,
+0.501
+],
+"value": [
+0.585,
+0.415
+]
+},
+"hsvTransform": [
+0.0,
+-0.55,
+-0.35,
+0.0
+],
+"tintTransform": [
+0.0,
+0.0,
+0.0,
+0.0
+]
+},
+"Shadow Dancer": {
+"filename": "items/armor/boot/plate_boots",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.05,
+0.06
+],
+"saturation": [
+0.5,
+0.501
+],
+"value": [
+0.585,
+0.415
+]
+},
+"hsvTransform": [
+0.0,
+-0.65,
+-0.65,
+0.0
+],
+"tintTransform": [
+0.0,
+0.0,
+0.0,
+0.0
+]
+},
+"Nagelring": {
+"filename": "items/misc/ring/ring2"
+},
+"Manald Heal": {
+"filename": "items/misc/ring/ring1"
+},
+"Stone of Jordan": {
+"filename": "items/misc/ring/ring3"
+},
+"Dwarf Star": {
+"filename": "items/misc/ring/ring5"
+},
+"Raven Frost": {
+"filename": "items/misc/ring/ring1"
+},
+"Sling": {
+"filename": "items/misc/ring/ring4"
+},
+"Opalvein": {
+"filename": "items/misc/ring/ring2"
+},
+"Bul-Kathos' Wedding Band": {
+"filename": "items/misc/ring/ring4"
+},
+"Carrion Wind": {
+"filename": "items/misc/ring/ring2"
+},
+"Nature's Peace": {
+"filename": "items/misc/ring/ring3"
+},
+"Wisp Projector": {
+"filename": "items/misc/ring/ring5"
+},
+"Nokozan Relic": {
+"filename": "items/misc/amulet/amulet1"
+},
+"Eye of Etlich": {
+"filename": "items/misc/amulet/amulet2"
+},
+"Mahim-Oak Curio": {
+"filename": "items/misc/amulet/amulet3"
+},
+"Saracen's Chance": {
+"filename": "items/misc/amulet/amulet1"
+},
+"The Cat's Eye": {
+"filename": "items/misc/amulet/amulet2"
+},
+"Crescent Moon": {
+"filename": "items/misc/amulet/amulet3"
+},
+"Entropy Locket": {
+"filename": "items/misc/amulet/amulet1"
+},
+"Atma's Scarab": {
+"filename": "items/misc/amulet/amulet1"
+},
+"Rising Sun": {
+"filename": "items/misc/amulet/amulet2"
+},
+"Highlord's Wrath": {
+"filename": "items/misc/amulet/amulet3"
+},
+"Seraph's Hymn": {
+"filename": "items/misc/amulet/amulet1"
+},
+"Mara's Kaleidoscope": {
+"filename": "items/misc/amulet/amulet2"
+},
+"Metalgrid": {
+"filename": "items/misc/amulet/amulet3"
+},
+"Gheed's Fortune": {
+"filename": "items/misc/charm/charm_large1"
+},
+"Annihilus": {
+"filename": "items/misc/quest/mephisto_soul_stone"
+},
+"Hellfire Torch": {
+"filename": "items/misc/torch/torch"
+},
+"Latent Flame Rift": {
+"filename": "items/misc/charm/charm_large1",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.05,
+0.06
+],
+"saturation": [
+0.5,
+0.501
+],
+"value": [
+0.585,
+0.415
+]
+},
+"hsvTransform": [
+0.0,
+0.25,
+0.55,
+0.0
+],
+"tintTransform": [
+1.0,
+0.0,
+0.0,
+0.5
+]
+},
+"Latent Cold Rupture": {
+"filename": "items/misc/charm/charm_large1",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.05,
+0.06
+],
+"saturation": [
+0.5,
+0.501
+],
+"value": [
+0.585,
+0.415
+]
+},
+"hsvTransform": [
+-0.47,
+0.2,
+0.6,
+0.0
+],
+"tintTransform": [
+0.595,
+0.96,
+0.98,
+0.4
+]
+},
+"Latent Crack of Heavens": {
+"filename": "items/misc/charm/charm_large2",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.05,
+0.06
+],
+"saturation": [
+0.5,
+0.501
+],
+"value": [
+0.585,
+0.415
+]
+},
+"hsvTransform": [
+0.065,
+0.4,
+0.4,
+0.0
+],
+"tintTransform": [
+0.8,
+0.68,
+0.25,
+0.8
+]
+},
+"Latent Rotting Fissure": {
+"filename": "items/misc/charm/charm_large2",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.05,
+0.06
+],
+"saturation": [
+0.5,
+0.501
+],
+"value": [
+0.585,
+0.415
+]
+},
+"hsvTransform": [
+0.25,
+0.25,
+-0.1,
+0.0
+],
+"tintTransform": [
+0.0,
+1.0,
+0.0,
+0.3
+]
+},
+"Latent Bone Break": {
+"filename": "items/misc/charm/charm_large3",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.05,
+0.06
+],
+"saturation": [
+0.5,
+0.501
+],
+"value": [
+0.585,
+0.415
+]
+},
+"hsvTransform": [
+0.0,
+-0.5,
+0.5,
+0.0
+],
+"tintTransform": [
+0.0,
+0.0,
+0.0,
+0.0
+]
+},
+"Latent Black Cleft": {
+"filename": "items/misc/charm/charm_large3",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.05,
+0.06
+],
+"saturation": [
+0.5,
+0.501
+],
+"value": [
+0.585,
+0.415
+]
+},
+"hsvTransform": [
+0.0,
+-0.55,
+-0.35,
+0.0
+],
+"tintTransform": [
+0.0,
+0.0,
+0.0,
+0.0
+]
+},
+"Renewed Flame Rift": {
+"filename": "items/misc/charm/charm_large1",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.05,
+0.06
+],
+"saturation": [
+0.5,
+0.501
+],
+"value": [
+0.585,
+0.415
+]
+},
+"hsvTransform": [
+0.0,
+0.25,
+0.55,
+0.0
+],
+"tintTransform": [
+1.0,
+0.0,
+0.0,
+0.5
+]
+},
+"Renewed Cold Rupture": {
+"filename": "items/misc/charm/charm_large1",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.05,
+0.06
+],
+"saturation": [
+0.5,
+0.501
+],
+"value": [
+0.585,
+0.415
+]
+},
+"hsvTransform": [
+-0.47,
+0.2,
+0.6,
+0.0
+],
+"tintTransform": [
+0.595,
+0.96,
+0.98,
+0.4
+]
+},
+"Renewed Crack of Heavens": {
+"filename": "items/misc/charm/charm_large2",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.05,
+0.06
+],
+"saturation": [
+0.5,
+0.501
+],
+"value": [
+0.585,
+0.415
+]
+},
+"hsvTransform": [
+0.065,
+0.4,
+0.4,
+0.0
+],
+"tintTransform": [
+0.8,
+0.68,
+0.25,
+0.8
+]
+},
+"Renewed Rotting Fissure": {
+"filename": "items/misc/charm/charm_large2",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.05,
+0.06
+],
+"saturation": [
+0.5,
+0.501
+],
+"value": [
+0.585,
+0.415
+]
+},
+"hsvTransform": [
+0.25,
+0.25,
+-0.1,
+0.0
+],
+"tintTransform": [
+0.0,
+1.0,
+0.0,
+0.3
+]
+},
+"Renewed Bone Break": {
+"filename": "items/misc/charm/charm_large3",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.05,
+0.06
+],
+"saturation": [
+0.5,
+0.501
+],
+"value": [
+0.585,
+0.415
+]
+},
+"hsvTransform": [
+0.0,
+-0.5,
+0.5,
+0.0
+],
+"tintTransform": [
+0.0,
+0.0,
+0.0,
+0.0
+]
+},
+"Renewed Black Cleft": {
+"filename": "items/misc/charm/charm_large3",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.05,
+0.06
+],
+"saturation": [
+0.5,
+0.501
+],
+"value": [
+0.585,
+0.415
+]
+},
+"hsvTransform": [
+0.0,
+-0.55,
+-0.35,
+0.0
+],
+"tintTransform": [
+0.0,
+0.0,
+0.0,
+0.0
+]
+},
+"Rainbow Facet": {
+"filename": "items/misc/gem/perfect_diamond5"
+},
+"Defender's Fire": {
+"filename": "items/misc/body_part/fragment_fire"
+},
+"Protector's Frost": {
+"filename": "items/misc/body_part/fragment_cold"
+},
+"Guardian's Thunder": {
+"filename": "items/misc/body_part/fragment_lightning"
+},
+"Defender's Bile": {
+"filename": "items/misc/body_part/fragment_poison"
+},
+"Protector's Stone": {
+"filename": "items/misc/body_part/fragment_physical"
+},
+"Guardian's Light": {
+"filename": "items/misc/body_part/fragment_magic"
+},
+"Flame Rift": {
+"filename": "items/misc/charm/charm_large1",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.05,
+0.06
+],
+"saturation": [
+0.5,
+0.501
+],
+"value": [
+0.585,
+0.415
+]
+},
+"hsvTransform": [
+0.0,
+0.25,
+0.55,
+0.0
+],
+"tintTransform": [
+1.0,
+0.0,
+0.0,
+0.5
+]
+},
+"Cold Rupture": {
+"filename": "items/misc/charm/charm_large1",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.05,
+0.06
+],
+"saturation": [
+0.5,
+0.501
+],
+"value": [
+0.585,
+0.415
+]
+},
+"hsvTransform": [
+-0.47,
+0.2,
+0.6,
+0.0
+],
+"tintTransform": [
+0.595,
+0.96,
+0.98,
+0.4
+]
+},
+"Crack of Heavens": {
+"filename": "items/misc/charm/charm_large2",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.05,
+0.06
+],
+"saturation": [
+0.5,
+0.501
+],
+"value": [
+0.585,
+0.415
+]
+},
+"hsvTransform": [
+0.065,
+0.4,
+0.4,
+0.0
+],
+"tintTransform": [
+0.8,
+0.68,
+0.25,
+0.8
+]
+},
+"Rotting Fissure": {
+"filename": "items/misc/charm/charm_large2",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.05,
+0.06
+],
+"saturation": [
+0.5,
+0.501
+],
+"value": [
+0.585,
+0.415
+]
+},
+"hsvTransform": [
+0.25,
+0.25,
+-0.1,
+0.0
+],
+"tintTransform": [
+0.0,
+1.0,
+0.0,
+0.3
+]
+},
+"Bone Break": {
+"filename": "items/misc/charm/charm_large3",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.05,
+0.06
+],
+"saturation": [
+0.5,
+0.501
+],
+"value": [
+0.585,
+0.415
+]
+},
+"hsvTransform": [
+0.0,
+-0.5,
+0.5,
+0.0
+],
+"tintTransform": [
+0.0,
+0.0,
+0.0,
+0.0
+]
+},
+"Black Cleft": {
+"filename": "items/misc/charm/charm_large3",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.05,
+0.06
+],
+"saturation": [
+0.5,
+0.501
+],
+"value": [
+0.585,
+0.415
+]
+},
+"hsvTransform": [
+0.0,
+-0.55,
+-0.35,
+0.0
+],
+"tintTransform": [
+0.0,
+0.0,
+0.0,
+0.0
+]
+},
+"Gull": {
+"filename": "items/weapon/knife/dagger",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.0,
+0.501
+],
+"saturation": [
+0.14,
+0.14
+],
+"value": [
+0.425,
+0.54
+]
+},
+"hsvTransform": [
+0.0,
+-0.55,
+-0.35,
+0.0
+],
+"tintTransform": [
+0.0,
+0.0,
+0.0,
+0.0
+]
+},
+"The Diggler": {
+"filename": "items/weapon/knife/dirk",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.0,
+0.501
+],
+"saturation": [
+0.14,
+0.14
+],
+"value": [
+0.425,
+0.54
+]
+},
+"hsvTransform": [
+0.0,
+-0.6,
+-0.5,
+0.0
+],
+"tintTransform": [
+0.0,
+0.0,
+0.0,
+0.0
+]
+},
+"The Jade Tan Do": {
+"filename": "items/weapon/knife/kriss"
+},
+"Spectral Shard": {
+"filename": "items/weapon/knife/blade",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.0,
+0.501
+],
+"saturation": [
+0.14,
+0.14
+],
+"value": [
+0.425,
+0.54
+]
+},
+"hsvTransform": [
+-0.46,
+0.25,
+0.2,
+0.0
+],
+"tintTransform": [
+0.473,
+0.77,
+0.788,
+0.6
+]
+},
+"Spineripper": {
+"filename": "items/weapon/knife/dagger"
+},
+"Heart Carver": {
+"filename": "items/weapon/knife/dirk"
+},
+"Blackbog's Sharp": {
+"filename": "items/weapon/knife/kriss"
+},
+"Stormspike": {
+"filename": "items/weapon/knife/stormspike",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.0,
+0.501
+],
+"saturation": [
+0.14,
+0.14
+],
+"value": [
+0.425,
+0.54
+]
+},
+"hsvTransform": [
+0.58,
+0.2,
+0.5,
+0.0
+],
+"tintTransform": [
+0.427,
+0.698,
+0.728,
+0.5
+]
+},
+"Wizardspike": {
+"filename": "items/weapon/knife/dagger",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.0,
+0.501
+],
+"saturation": [
+0.14,
+0.14
+],
+"value": [
+0.425,
+0.54
+]
+},
+"hsvTransform": [
+0.0,
+-0.55,
+-0.35,
+0.0
+],
+"tintTransform": [
+0.0,
+0.0,
+0.0,
+0.0
+]
+},
+"Bloodpact Shard": {
+"filename": "items/weapon/knife/dirk",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.0,
+0.501
+],
+"saturation": [
+0.14,
+0.14
+],
+"value": [
+0.425,
+0.54
+]
+},
+"hsvTransform": [
+0.0,
+0.75,
+-0.35,
+0.0
+],
+"tintTransform": [
+1.0,
+0.0,
+0.0,
+0.5
+]
+},
+"Fleshripper": {
+"filename": "items/weapon/knife/kriss",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.0,
+0.501
+],
+"saturation": [
+0.14,
+0.14
+],
+"value": [
+0.425,
+0.54
+]
+},
+"hsvTransform": [
+0.0,
+0.75,
+-0.35,
+0.0
+],
+"tintTransform": [
+1.0,
+0.0,
+0.0,
+0.5
+]
+},
+"Ghostflame": {
+"filename": "items/weapon/knife/blade",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.0,
+0.501
+],
+"saturation": [
+0.14,
+0.14
+],
+"value": [
+0.425,
+0.54
+]
+},
+"hsvTransform": [
+0.58,
+0.2,
+0.5,
+0.0
+],
+"tintTransform": [
+0.427,
+0.698,
+0.728,
+0.5
+]
+},
+"Rixot's Keen": {
+"filename": "items/weapon/sword/short_sword",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.0,
+0.501
+],
+"saturation": [
+0.14,
+0.14
+],
+"value": [
+0.425,
+0.54
+]
+},
+"hsvTransform": [
+0.0,
+-0.65,
+-0.65,
+0.0
+],
+"tintTransform": [
+0.0,
+0.0,
+0.0,
+0.0
+]
+},
+"Blood Crescent": {
+"filename": "items/weapon/sword/blood_crescent"
+},
+"Skewer of Krintiz": {
+"filename": "items/weapon/sword/krintizs_skewer"
+},
+"Gleamscythe": {
+"filename": "items/weapon/sword/gleamscythe"
+},
+"Griswold's Edge": {
+"filename": "items/weapon/sword/griswolds_edge"
+},
+"Hellplague": {
+"filename": "items/weapon/sword/hellplague"
+},
+"Culwen's Point": {
+"filename": "items/weapon/sword/war_sword",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.0,
+0.501
+],
+"saturation": [
+0.14,
+0.14
+],
+"value": [
+0.425,
+0.54
+]
+},
+"hsvTransform": [
+0.0,
+-0.5,
+0.5,
+0.0
+],
+"tintTransform": [
+0.0,
+0.0,
+0.0,
+0.0
+]
+},
+"Bloodletter": {
+"filename": "items/weapon/sword/short_sword",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.0,
+0.501
+],
+"saturation": [
+0.14,
+0.14
+],
+"value": [
+0.425,
+0.54
+]
+},
+"hsvTransform": [
+0.0,
+1.0,
+0.5,
+0.0
+],
+"tintTransform": [
+0.9,
+0.1,
+0.0,
+0.7
+]
+},
+"Coldsteel Eye": {
+"filename": "items/weapon/sword/blood_crescent"
+},
+"Hexfire": {
+"filename": "items/weapon/sword/hexfire"
+},
+"Blade of Ali Baba": {
+"filename": "items/weapon/sword/falchion",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.0,
+0.501
+],
+"saturation": [
+0.14,
+0.14
+],
+"value": [
+0.425,
+0.54
+]
+},
+"hsvTransform": [
+0.0,
+1.0,
+0.5,
+0.0
+],
+"tintTransform": [
+0.9,
+0.1,
+0.0,
+0.7
+]
+},
+"Ginther's Rift": {
+"filename": "items/weapon/sword/crystal_sword"
+},
+"Headstriker": {
+"filename": "items/weapon/sword/broad_sword",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.0,
+0.501
+],
+"saturation": [
+0.14,
+0.14
+],
+"value": [
+0.425,
+0.54
+]
+},
+"hsvTransform": [
+0.0,
+-0.5,
+1.05,
+0.0
+],
+"tintTransform": [
+0.0,
+0.0,
+0.0,
+0.0
+]
+},
+"Plague Bearer": {
+"filename": "items/weapon/sword/plague_bearer"
+},
+"The Atlantean": {
+"filename": "items/weapon/sword/war_sword",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.0,
+0.501
+],
+"saturation": [
+0.14,
+0.14
+],
+"value": [
+0.425,
+0.54
+]
+},
+"hsvTransform": [
+-0.47,
+0.2,
+0.6,
+0.0
+],
+"tintTransform": [
+0.595,
+0.96,
+0.98,
+0.4
+]
+},
+"Djinn Slayer": {
+"filename": "items/weapon/sword/blood_crescent"
+},
+"Bloodmoon": {
+"filename": "items/weapon/sword/hexfire"
+},
+"Lightsabre": {
+"filename": "items/weapon/sword/lightsabre"
+},
+"Azurewrath": {
+"filename": "items/weapon/sword/crystal_sword"
+},
+"Frostwind": {
+"filename": "items/weapon/sword/hellplague",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.0,
+0.501
+],
+"saturation": [
+0.14,
+0.14
+],
+"value": [
+0.425,
+0.54
+]
+},
+"hsvTransform": [
+0.58,
+0.2,
+0.5,
+0.0
+],
+"tintTransform": [
+0.427,
+0.698,
+0.728,
+0.5
+]
+},
+"Shadowfang": {
+"filename": "items/weapon/sword/shadowfang"
+},
+"Soulflay": {
+"filename": "items/weapon/sword/claymore",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.0,
+0.501
+],
+"saturation": [
+0.14,
+0.14
+],
+"value": [
+0.425,
+0.54
+]
+},
+"hsvTransform": [
+0.25,
+0.0,
+-0.3,
+0.0
+],
+"tintTransform": [
+0.0,
+0.8,
+0.0,
+0.3
+]
+},
+"Kinemil's Awl": {
+"filename": "items/weapon/sword/kinemils_awl"
+},
+"Blacktongue": {
+"filename": "items/weapon/sword/blacktongue"
+},
+"Ripsaw": {
+"filename": "items/weapon/sword/flamberge",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.0,
+0.501
+],
+"saturation": [
+0.14,
+0.14
+],
+"value": [
+0.425,
+0.54
+]
+},
+"hsvTransform": [
+0.58,
+0.2,
+0.5,
+0.0
+],
+"tintTransform": [
+0.427,
+0.698,
+0.728,
+0.5
+]
+},
+"The Patriarch": {
+"filename": "items/weapon/sword/the_patriarch"
+},
+"Crainte Vomir": {
+"filename": "items/weapon/sword/shadowfang"
+},
+"Bing Sz Wang": {
+"filename": "items/weapon/sword/claymore"
+},
+"The Vile Husk": {
+"filename": "items/weapon/sword/kinemils_awl",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.0,
+0.501
+],
+"saturation": [
+0.14,
+0.14
+],
+"value": [
+0.425,
+0.54
+]
+},
+"hsvTransform": [
+0.0,
+-0.6,
+-0.5,
+0.0
+],
+"tintTransform": [
+0.0,
+0.0,
+0.0,
+0.0
+]
+},
+"Cloudcrack": {
+"filename": "items/weapon/sword/blacktongue"
+},
+"Todesfaelle Flamme": {
+"filename": "items/weapon/sword/todesfaelle_flamme"
+},
+"Swordguard": {
+"filename": "items/weapon/sword/the_patriarch",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.0,
+0.501
+],
+"saturation": [
+0.14,
+0.14
+],
+"value": [
+0.425,
+0.54
+]
+},
+"hsvTransform": [
+0.0,
+-0.5,
+1.05,
+0.0
+],
+"tintTransform": [
+0.0,
+0.0,
+0.0,
+0.0
+]
+},
+"Dreadfang": {
+"filename": "items/weapon/sword/two_handed_sword",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.0,
+0.501
+],
+"saturation": [
+0.14,
+0.14
+],
+"value": [
+0.425,
+0.54
+]
+},
+"hsvTransform": [
+0.0,
+-0.65,
+-0.65,
+0.0
+],
+"tintTransform": [
+0.0,
+0.0,
+0.0,
+0.0
+]
+},
+"Flamebellow": {
+"filename": "items/weapon/sword/kinemils_awl",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.0,
+0.501
+],
+"saturation": [
+0.14,
+0.14
+],
+"value": [
+0.425,
+0.54
+]
+},
+"hsvTransform": [
+0.0,
+1.0,
+0.5,
+0.0
+],
+"tintTransform": [
+0.9,
+0.1,
+0.0,
+0.7
+]
+},
+"Doombringer": {
+"filename": "items/weapon/sword/blacktongue",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.0,
+0.501
+],
+"saturation": [
+0.14,
+0.14
+],
+"value": [
+0.425,
+0.54
+]
+},
+"hsvTransform": [
+0.0,
+0.75,
+-0.35,
+0.0
+],
+"tintTransform": [
+1.0,
+0.0,
+0.0,
+0.5
+]
+},
+"The Grandfather": {
+"filename": "items/weapon/sword/the_patriarch",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.0,
+0.501
+],
+"saturation": [
+0.14,
+0.14
+],
+"value": [
+0.425,
+0.54
+]
+},
+"hsvTransform": [
+0.065,
+0.4,
+0.4,
+0.0
+],
+"tintTransform": [
+0.8,
+0.68,
+0.25,
+0.8
+]
+},
+"The Gnasher": {
+"filename": "items/weapon/axe/the_gnasher"
+},
+"Deathspade": {
+"filename": "items/weapon/axe/deathspade"
+},
+"Bladebone": {
+"filename": "items/weapon/axe/double_axe",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.0,
+0.501
+],
+"saturation": [
+0.14,
+0.14
+],
+"value": [
+0.425,
+0.54
+]
+},
+"hsvTransform": [
+0.0,
+-0.55,
+-0.35,
+0.0
+],
+"tintTransform": [
+0.0,
+0.0,
+0.0,
+0.0
+]
+},
+"Skull Splitter": {
+"filename": "items/weapon/axe/mindrend"
+},
+"Rakescar": {
+"filename": "items/weapon/axe/war_axe",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.0,
+0.501
+],
+"saturation": [
+0.14,
+0.14
+],
+"value": [
+0.425,
+0.54
+]
+},
+"hsvTransform": [
+0.0,
+-0.6,
+-0.5,
+0.0
+],
+"tintTransform": [
+0.0,
+0.0,
+0.0,
+0.0
+]
+},
+"Coldkill": {
+"filename": "items/weapon/axe/the_gnasher",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.0,
+0.501
+],
+"saturation": [
+0.14,
+0.14
+],
+"value": [
+0.425,
+0.54
+]
+},
+"hsvTransform": [
+0.58,
+0.2,
+0.5,
+0.0
+],
+"tintTransform": [
+0.427,
+0.698,
+0.728,
+0.5
+]
+},
+"Butcher's Pupil": {
+"filename": "items/weapon/axe/deathspade",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.0,
+0.501
+],
+"saturation": [
+0.14,
+0.14
+],
+"value": [
+0.425,
+0.54
+]
+},
+"hsvTransform": [
+0.58,
+0.2,
+0.5,
+0.0
+],
+"tintTransform": [
+0.427,
+0.698,
+0.728,
+0.5
+]
+},
+"Islestrike": {
+"filename": "items/weapon/axe/double_axe"
+},
+"Pompeii's Wrath": {
+"filename": "items/weapon/axe/mindrend",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.0,
+0.501
+],
+"saturation": [
+0.14,
+0.14
+],
+"value": [
+0.425,
+0.54
+]
+},
+"hsvTransform": [
+0.0,
+1.0,
+0.5,
+0.0
+],
+"tintTransform": [
+0.9,
+0.1,
+0.0,
+0.7
+]
+},
+"Guardian Naga": {
+"filename": "items/weapon/axe/war_axe"
+},
+"Razor's Edge": {
+"filename": "items/weapon/axe/the_gnasher"
+},
+"Rune Master": {
+"filename": "items/weapon/axe/double_axe",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.0,
+0.501
+],
+"saturation": [
+0.14,
+0.14
+],
+"value": [
+0.425,
+0.54
+]
+},
+"hsvTransform": [
+-0.47,
+0.2,
+0.6,
+0.0
+],
+"tintTransform": [
+0.595,
+0.96,
+0.98,
+0.4
+]
+},
+"Cranebeak": {
+"filename": "items/weapon/axe/mindrend"
+},
+"Death Cleaver": {
+"filename": "items/weapon/axe/war_axe"
+},
+"Axe of Fechmar": {
+"filename": "items/weapon/axe/large_axe",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.0,
+0.501
+],
+"saturation": [
+0.14,
+0.14
+],
+"value": [
+0.425,
+0.54
+]
+},
+"hsvTransform": [
+-0.33,
+0.8,
+0.4,
+0.0
+],
+"tintTransform": [
+0.553,
+0.137,
+0.51,
+0.3
+]
+},
+"Goreshovel": {
+"filename": "items/weapon/axe/broad_axe",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.0,
+0.501
+],
+"saturation": [
+0.14,
+0.14
+],
+"value": [
+0.425,
+0.54
+]
+},
+"hsvTransform": [
+-0.16,
+0.35,
+-0.25,
+0.0
+],
+"tintTransform": [
+0.553,
+0.137,
+0.51,
+0.75
+]
+},
+"The Chieftain": {
+"filename": "items/weapon/axe/the_chieftan"
+},
+"Brainhew": {
+"filename": "items/weapon/axe/brainhew"
+},
+"Humongous": {
+"filename": "items/weapon/axe/giant_axe",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.0,
+0.501
+],
+"saturation": [
+0.14,
+0.14
+],
+"value": [
+0.425,
+0.54
+]
+},
+"hsvTransform": [
+0.0,
+-0.65,
+-0.65,
+0.0
+],
+"tintTransform": [
+0.0,
+0.0,
+0.0,
+0.0
+]
+},
+"Warlord's Trust": {
+"filename": "items/weapon/axe/large_axe",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.0,
+0.501
+],
+"saturation": [
+0.14,
+0.14
+],
+"value": [
+0.425,
+0.54
+]
+},
+"hsvTransform": [
+0.0,
+-0.5,
+0.5,
+0.0
+],
+"tintTransform": [
+0.0,
+0.0,
+0.0,
+0.0
+]
+},
+"Spellsteel": {
+"filename": "items/weapon/axe/broad_axe",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.0,
+0.501
+],
+"saturation": [
+0.14,
+0.14
+],
+"value": [
+0.425,
+0.54
+]
+},
+"hsvTransform": [
+0.0,
+-0.5,
+0.5,
+0.0
+],
+"tintTransform": [
+0.0,
+0.0,
+0.0,
+0.0
+]
+},
+"Stormrider": {
+"filename": "items/weapon/axe/stormrider",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.0,
+0.501
+],
+"saturation": [
+0.14,
+0.14
+],
+"value": [
+0.425,
+0.54
+]
+},
+"hsvTransform": [
+0.0,
+0.25,
+0.55,
+0.0
+],
+"tintTransform": [
+1.0,
+0.0,
+0.0,
+0.5
+]
+},
+"Boneslayer Blade": {
+"filename": "items/weapon/axe/brainhew"
+},
+"The Minotaur": {
+"filename": "items/weapon/axe/the_minataur"
+},
+"Ethereal Edge": {
+"filename": "items/weapon/axe/broad_axe"
+},
+"Hellslayer": {
+"filename": "items/weapon/axe/the_chieftan",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.0,
+0.501
+],
+"saturation": [
+0.14,
+0.14
+],
+"value": [
+0.425,
+0.54
+]
+},
+"hsvTransform": [
+0.0,
+0.75,
+-0.35,
+0.0
+],
+"tintTransform": [
+1.0,
+0.0,
+0.0,
+0.5
+]
+},
+"Messerschmidt's Reaver": {
+"filename": "items/weapon/axe/brainhew",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.0,
+0.501
+],
+"saturation": [
+0.14,
+0.14
+],
+"value": [
+0.425,
+0.54
+]
+},
+"hsvTransform": [
+0.0,
+-0.65,
+-0.65,
+0.0
+],
+"tintTransform": [
+0.0,
+0.0,
+0.0,
+0.0
+]
+},
+"Executioner's Justice": {
+"filename": "items/weapon/axe/giant_axe",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.0,
+0.501
+],
+"saturation": [
+0.14,
+0.14
+],
+"value": [
+0.425,
+0.54
+]
+},
+"hsvTransform": [
+0.0,
+-0.65,
+-0.65,
+0.0
+],
+"tintTransform": [
+0.0,
+0.0,
+0.0,
+0.0
+]
+},
+"Dimoak's Hew": {
+"filename": "items/weapon/polearm/bardiche",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.0,
+0.501
+],
+"saturation": [
+0.14,
+0.14
+],
+"value": [
+0.425,
+0.54
+]
+},
+"hsvTransform": [
+0.0,
+-0.65,
+-0.65,
+0.0
+],
+"tintTransform": [
+0.0,
+0.0,
+0.0,
+0.0
+]
+},
+"Steelgoad": {
+"filename": "items/weapon/polearm/voulge",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.0,
+0.501
+],
+"saturation": [
+0.14,
+0.14
+],
+"value": [
+0.425,
+0.54
+]
+},
+"hsvTransform": [
+0.25,
+1.0,
+0.3,
+0.0
+],
+"tintTransform": [
+0.0,
+1.0,
+0.0,
+0.3
+]
+},
+"Soul Harvest": {
+"filename": "items/weapon/polearm/soul_harvest"
+},
+"The Battlebranch": {
+"filename": "items/weapon/polearm/poleaxe",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.0,
+0.501
+],
+"saturation": [
+0.14,
+0.14
+],
+"value": [
+0.425,
+0.54
+]
+},
+"hsvTransform": [
+-0.47,
+0.2,
+0.6,
+0.0
+],
+"tintTransform": [
+0.595,
+0.96,
+0.98,
+0.4
+]
+},
+"Woestave": {
+"filename": "items/weapon/polearm/halberd",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.0,
+0.501
+],
+"saturation": [
+0.14,
+0.14
+],
+"value": [
+0.425,
+0.54
+]
+},
+"hsvTransform": [
+-0.46,
+0.25,
+0.2,
+0.0
+],
+"tintTransform": [
+0.473,
+0.77,
+0.788,
+0.6
+]
+},
+"The Grim Reaper": {
+"filename": "items/weapon/polearm/war_scythe",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.0,
+0.501
+],
+"saturation": [
+0.14,
+0.14
+],
+"value": [
+0.425,
+0.54
+]
+},
+"hsvTransform": [
+-0.33,
+0.8,
+0.4,
+0.0
+],
+"tintTransform": [
+0.553,
+0.137,
+0.51,
+0.3
+]
+},
+"The Meat Scraper": {
+"filename": "items/weapon/polearm/bardiche",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.0,
+0.501
+],
+"saturation": [
+0.14,
+0.14
+],
+"value": [
+0.425,
+0.54
+]
+},
+"hsvTransform": [
+0.0,
+0.75,
+-0.35,
+0.0
+],
+"tintTransform": [
+1.0,
+0.0,
+0.0,
+0.5
+]
+},
+"Blackleach Blade": {
+"filename": "items/weapon/polearm/voulge",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.0,
+0.501
+],
+"saturation": [
+0.14,
+0.14
+],
+"value": [
+0.425,
+0.54
+]
+},
+"hsvTransform": [
+0.0,
+-0.65,
+-0.65,
+0.0
+],
+"tintTransform": [
+0.0,
+0.0,
+0.0,
+0.0
+]
+},
+"Athena's Wrath": {
+"filename": "items/weapon/polearm/athenas_wrath"
+},
+"Pierre Tombale Couant": {
+"filename": "items/weapon/polearm/poleaxe",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.0,
+0.501
+],
+"saturation": [
+0.14,
+0.14
+],
+"value": [
+0.425,
+0.54
+]
+},
+"hsvTransform": [
+0.04,
+0.0,
+0.5,
+0.0
+],
+"tintTransform": [
+0.882,
+0.813,
+0.71,
+0.6
+]
+},
+"Husoldal Evo": {
+"filename": "items/weapon/polearm/halberd"
+},
+"Grim's Burning Dead": {
+"filename": "items/weapon/polearm/war_scythe",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.0,
+0.501
+],
+"saturation": [
+0.14,
+0.14
+],
+"value": [
+0.425,
+0.54
+]
+},
+"hsvTransform": [
+0.0,
+1.0,
+0.5,
+0.0
+],
+"tintTransform": [
+0.9,
+0.1,
+0.0,
+0.7
+]
+},
+"Bonehew": {
+"filename": "items/weapon/polearm/bardiche",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.0,
+0.501
+],
+"saturation": [
+0.14,
+0.14
+],
+"value": [
+0.425,
+0.54
+]
+},
+"hsvTransform": [
+0.0,
+-0.5,
+1.05,
+0.0
+],
+"tintTransform": [
+0.0,
+0.0,
+0.0,
+0.0
+]
+},
+"The Reaper's Toll": {
+"filename": "items/weapon/polearm/scythe"
+},
+"Tomb Reaver": {
+"filename": "items/weapon/polearm/poleaxe"
+},
+"Stormspire": {
+"filename": "items/weapon/polearm/war_scythe"
+},
+"The Dragon Chang": {
+"filename": "items/weapon/spear/spear",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.05,
+0.06
+],
+"saturation": [
+0.5,
+0.501
+],
+"value": [
+0.585,
+0.415
+]
+},
+"hsvTransform": [
+-0.16,
+0.35,
+-0.25,
+0.0
+],
+"tintTransform": [
+0.553,
+0.137,
+0.51,
+0.75
+]
+},
+"Razortine": {
+"filename": "items/weapon/spear/razortine"
+},
+"Bloodthief": {
+"filename": "items/weapon/spear/brandistock",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.05,
+0.06
+],
+"saturation": [
+0.5,
+0.501
+],
+"value": [
+0.585,
+0.415
+]
+},
+"hsvTransform": [
+0.0,
+-0.5,
+0.5,
+0.0
+],
+"tintTransform": [
+0.0,
+0.0,
+0.0,
+0.0
+]
+},
+"Lance of Yaggai": {
+"filename": "items/weapon/spear/spetum",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.05,
+0.06
+],
+"saturation": [
+0.5,
+0.501
+],
+"value": [
+0.585,
+0.415
+]
+},
+"hsvTransform": [
+0.0,
+0.25,
+0.55,
+0.0
+],
+"tintTransform": [
+1.0,
+0.0,
+0.0,
+0.5
+]
+},
+"The Tannr Gorerod": {
+"filename": "items/weapon/spear/pike",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.05,
+0.06
+],
+"saturation": [
+0.5,
+0.501
+],
+"value": [
+0.585,
+0.415
+]
+},
+"hsvTransform": [
+0.0,
+-0.55,
+-0.35,
+0.0
+],
+"tintTransform": [
+0.0,
+0.0,
+0.0,
+0.0
+]
+},
+"The Impaler": {
+"filename": "items/weapon/spear/spear",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.05,
+0.06
+],
+"saturation": [
+0.5,
+0.501
+],
+"value": [
+0.585,
+0.415
+]
+},
+"hsvTransform": [
+0.0,
+0.25,
+0.55,
+0.0
+],
+"tintTransform": [
+1.0,
+0.0,
+0.0,
+0.5
+]
+},
+"Kelpie Snare": {
+"filename": "items/weapon/spear/razortine"
+},
+"Soulfeast Tine": {
+"filename": "items/weapon/spear/soulfeast_tine",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.0,
+0.5
+],
+"saturation": [
+0.5,
+0.5
+],
+"value": [
+0.585,
+0.415
+]
+},
+"hsvTransform": [
+0.065,
+0.4,
+0.4,
+0.0
+],
+"tintTransform": [
+0.8,
+0.68,
+0.25,
+0.8
+]
+},
+"Hone Sundan": {
+"filename": "items/weapon/spear/spetum"
+},
+"Spire of Honor": {
+"filename": "items/weapon/spear/pike",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.05,
+0.06
+],
+"saturation": [
+0.5,
+0.501
+],
+"value": [
+0.585,
+0.415
+]
+},
+"hsvTransform": [
+0.0,
+-0.55,
+-0.35,
+0.0
+],
+"tintTransform": [
+0.0,
+0.0,
+0.0,
+0.0
+]
+},
+"Arioc's Needle": {
+"filename": "items/weapon/spear/spear"
+},
+"Viperfork": {
+"filename": "items/weapon/spear/brandistock",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.05,
+0.06
+],
+"saturation": [
+0.5,
+0.501
+],
+"value": [
+0.585,
+0.415
+]
+},
+"hsvTransform": [
+0.25,
+0.0,
+-0.3,
+0.0
+],
+"tintTransform": [
+0.0,
+0.8,
+0.0,
+0.3
+]
+},
+"Steel Pillar": {
+"filename": "items/weapon/spear/pike"
+},
+"Lycander's Flank": {
+"filename": "items/weapon/spear/maiden_pike"
+},
+"Stoneraven": {
+"filename": "items/weapon/spear/maiden_spear"
+},
+"Bane Ash": {
+"filename": "items/weapon/staff/short_staff",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.05,
+0.06
+],
+"saturation": [
+0.5,
+0.501
+],
+"value": [
+0.585,
+0.415
+]
+},
+"hsvTransform": [
+0.25,
+0.25,
+-0.1,
+0.0
+],
+"tintTransform": [
+0.0,
+1.0,
+0.0,
+0.3
+]
+},
+"Serpent Lord": {
+"filename": "items/weapon/staff/long_staff",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.05,
+0.06
+],
+"saturation": [
+0.5,
+0.501
+],
+"value": [
+0.585,
+0.415
+]
+},
+"hsvTransform": [
+0.25,
+1.0,
+0.3,
+0.0
+],
+"tintTransform": [
+0.0,
+1.0,
+0.0,
+0.3
+]
+},
+"Spire of Lazarus": {
+"filename": "items/weapon/staff/lazarus_spire"
+},
+"The Salamander": {
+"filename": "items/weapon/staff/battle_staff",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.05,
+0.06
+],
+"saturation": [
+0.5,
+0.501
+],
+"value": [
+0.585,
+0.415
+]
+},
+"hsvTransform": [
+0.0,
+0.75,
+-0.35,
+0.0
+],
+"tintTransform": [
+1.0,
+0.0,
+0.0,
+0.5
+]
+},
+"The Iron Jang Bong": {
+"filename": "items/weapon/staff/war_staff",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.05,
+0.06
+],
+"saturation": [
+0.5,
+0.501
+],
+"value": [
+0.585,
+0.415
+]
+},
+"hsvTransform": [
+0.05,
+0.4,
+-0.2,
+0.0
+],
+"tintTransform": [
+0.57,
+0.49,
+0.28,
+0.7
+]
+},
+"Razorswitch": {
+"filename": "items/weapon/staff/short_staff"
+},
+"Ribcracker": {
+"filename": "items/weapon/staff/long_staff",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.05,
+0.06
+],
+"saturation": [
+0.5,
+0.501
+],
+"value": [
+0.585,
+0.415
+]
+},
+"hsvTransform": [
+-0.47,
+0.2,
+0.6,
+0.0
+],
+"tintTransform": [
+0.595,
+0.96,
+0.98,
+0.4
+]
+},
+"Chromatic Ire": {
+"filename": "items/weapon/staff/lazarus_spire"
+},
+"Warpspear": {
+"filename": "items/weapon/staff/battle_staff",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.05,
+0.06
+],
+"saturation": [
+0.5,
+0.501
+],
+"value": [
+0.585,
+0.415
+]
+},
+"hsvTransform": [
+0.58,
+0.2,
+0.5,
+0.0
+],
+"tintTransform": [
+0.427,
+0.698,
+0.728,
+0.5
+]
+},
+"Skull Collector": {
+"filename": "items/weapon/staff/skullcollector",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.08,
+0.05
+],
+"saturation": [
+0.5,
+0.5
+],
+"value": [
+0.585,
+0.415
+]
+},
+"hsvTransform": [
+0.0,
+-0.65,
+-0.65,
+0.0
+],
+"tintTransform": [
+0.0,
+0.0,
+0.0,
+0.0
+]
+},
+"Ondal's Wisdom": {
+"filename": "items/weapon/staff/lazarus_spire"
+},
+"Mang Song's Lesson": {
+"filename": "items/weapon/staff/skullcollector",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.08,
+0.05
+],
+"saturation": [
+0.5,
+0.5
+],
+"value": [
+0.585,
+0.415
+]
+},
+"hsvTransform": [
+0.0,
+0.0,
+0.5,
+0.0
+],
+"tintTransform": [
+0.686275,
+0.403922,
+0.011765,
+0.6
+]
+},
+"Torch of Iros": {
+"filename": "items/weapon/wand/iros_torch"
+},
+"Maelstrom": {
+"filename": "items/weapon/wand/yew_wand",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.05,
+0.06
+],
+"saturation": [
+0.5,
+0.501
+],
+"value": [
+0.585,
+0.415
+]
+},
+"hsvTransform": [
+-0.46,
+0.25,
+0.2,
+0.0
+],
+"tintTransform": [
+0.473,
+0.77,
+0.788,
+0.6
+]
+},
+"Gravenspine": {
+"filename": "items/weapon/wand/gravenspine"
+},
+"Ume's Lament": {
+"filename": "items/weapon/wand/grim_wand",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.0,
+0.501
+],
+"saturation": [
+0.14,
+0.14
+],
+"value": [
+0.425,
+0.54
+]
+},
+"hsvTransform": [
+-0.47,
+0.2,
+0.6,
+0.0
+],
+"tintTransform": [
+0.595,
+0.96,
+0.98,
+0.4
+]
+},
+"Suicide Branch": {
+"filename": "items/weapon/wand/wand"
+},
+"Carin Shard": {
+"filename": "items/weapon/wand/yew_wand",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.05,
+0.06
+],
+"saturation": [
+0.5,
+0.501
+],
+"value": [
+0.585,
+0.415
+]
+},
+"hsvTransform": [
+0.58,
+0.2,
+0.5,
+0.0
+],
+"tintTransform": [
+0.427,
+0.698,
+0.728,
+0.5
+]
+},
+"Arm of King Leoric": {
+"filename": "items/weapon/wand/gravenspine"
+},
+"Blackhand Key": {
+"filename": "items/weapon/wand/blackhand_key",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.0,
+0.501
+],
+"saturation": [
+0.14,
+0.14
+],
+"value": [
+0.425,
+0.54
+]
+},
+"hsvTransform": [
+0.0,
+-0.65,
+-0.65,
+0.0
+],
+"tintTransform": [
+0.0,
+0.0,
+0.0,
+0.0
+]
+},
+"Boneshade": {
+"filename": "items/weapon/wand/gravenspine",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.05,
+0.06
+],
+"saturation": [
+0.5,
+0.501
+],
+"value": [
+0.585,
+0.415
+]
+},
+"hsvTransform": [
+0.0,
+-0.6,
+-0.5,
+0.0
+],
+"tintTransform": [
+0.0,
+0.0,
+0.0,
+0.0
+]
+},
+"Death's Web": {
+"filename": "items/weapon/wand/grim_wand",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.05,
+0.06
+],
+"saturation": [
+0.5,
+0.501
+],
+"value": [
+0.585,
+0.415
+]
+},
+"hsvTransform": [
+0.0,
+-0.5,
+1.05,
+0.0
+],
+"tintTransform": [
+0.0,
+0.0,
+0.0,
+0.0
+]
+},
+"The Oculus": {
+"filename": "items/weapon/orb/dragon_stone"
+},
+"Eschuta's Temper": {
+"filename": "items/weapon/orb/sacred_globe"
+},
+"Death's Fathom": {
+"filename": "items/weapon/orb/dragon_stone"
+},
+"Felloak": {
+"filename": "items/weapon/club/felloak"
+},
+"Stoutnail": {
+"filename": "items/weapon/club/stoutnail"
+},
+"Dark Clan Crusher": {
+"filename": "items/weapon/club/felloak",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.0,
+0.501
+],
+"saturation": [
+0.14,
+0.14
+],
+"value": [
+0.425,
+0.54
+]
+},
+"hsvTransform": [
+0.0,
+0.0,
+0.5,
+0.0
+],
+"tintTransform": [
+0.686275,
+0.403922,
+0.011765,
+0.6
+]
+},
+"Fleshrender": {
+"filename": "items/weapon/club/stoutnail"
+},
+"Nord's Tenderizer": {
+"filename": "items/weapon/club/felloak"
+},
+"Demon Limb": {
+"filename": "items/weapon/club/stoutnail",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.0,
+0.501
+],
+"saturation": [
+0.14,
+0.14
+],
+"value": [
+0.425,
+0.54
+]
+},
+"hsvTransform": [
+0.25,
+0.0,
+-0.3,
+0.0
+],
+"tintTransform": [
+0.0,
+0.8,
+0.0,
+0.3
+]
+},
+"Crushflange": {
+"filename": "items/weapon/mace/mace",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.0,
+0.501
+],
+"saturation": [
+0.14,
+0.14
+],
+"value": [
+0.425,
+0.54
+]
+},
+"hsvTransform": [
+0.0,
+-0.65,
+-0.65,
+0.0
+],
+"tintTransform": [
+0.0,
+0.0,
+0.0,
+0.0
+]
+},
+"Bloodrise": {
+"filename": "items/weapon/mace/bloodrise"
+},
+"The General's Tan Do Li Ga": {
+"filename": "items/weapon/mace/flail",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.0,
+0.501
+],
+"saturation": [
+0.14,
+0.14
+],
+"value": [
+0.425,
+0.54
+]
+},
+"hsvTransform": [
+-0.46,
+0.25,
+0.2,
+0.0
+],
+"tintTransform": [
+0.473,
+0.77,
+0.788,
+0.6
+]
+},
+"Sureshrill Frost": {
+"filename": "items/weapon/mace/mace"
+},
+"Moonfall": {
+"filename": "items/weapon/mace/bloodrise"
+},
+"Baezil's Vortex": {
+"filename": "items/weapon/mace/flail",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.0,
+0.501
+],
+"saturation": [
+0.14,
+0.14
+],
+"value": [
+0.425,
+0.54
+]
+},
+"hsvTransform": [
+-0.46,
+0.25,
+0.2,
+0.0
+],
+"tintTransform": [
+0.473,
+0.77,
+0.788,
+0.6
+]
+},
+"Baranar's Star": {
+"filename": "items/weapon/mace/bloodrise",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.0,
+0.501
+],
+"saturation": [
+0.14,
+0.14
+],
+"value": [
+0.425,
+0.54
+]
+},
+"hsvTransform": [
+0.0,
+0.25,
+0.55,
+0.0
+],
+"tintTransform": [
+1.0,
+0.0,
+0.0,
+0.5
+]
+},
+"Horizon's Tornado": {
+"filename": "items/weapon/mace/flail",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.0,
+0.501
+],
+"saturation": [
+0.14,
+0.14
+],
+"value": [
+0.425,
+0.54
+]
+},
+"hsvTransform": [
+-0.16,
+0.35,
+-0.25,
+0.0
+],
+"tintTransform": [
+0.553,
+0.137,
+0.51,
+0.75
+]
+},
+"Stormlash": {
+"filename": "items/weapon/mace/flail",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.0,
+0.501
+],
+"saturation": [
+0.14,
+0.14
+],
+"value": [
+0.425,
+0.54
+]
+},
+"hsvTransform": [
+0.0,
+-0.6,
+-0.5,
+0.0
+],
+"tintTransform": [
+0.0,
+0.0,
+0.0,
+0.0
+]
+},
+"Ironstone": {
+"filename": "items/weapon/hammer/war_hammer",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.0,
+0.501
+],
+"saturation": [
+0.14,
+0.14
+],
+"value": [
+0.425,
+0.54
+]
+},
+"hsvTransform": [
+0.58,
+0.2,
+0.5,
+0.0
+],
+"tintTransform": [
+0.427,
+0.698,
+0.728,
+0.5
+]
+},
+"Bonesnap": {
+"filename": "items/weapon/hammer/bonesob"
+},
+"Steeldriver": {
+"filename": "items/weapon/hammer/great_maul",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.0,
+0.501
+],
+"saturation": [
+0.14,
+0.14
+],
+"value": [
+0.425,
+0.54
+]
+},
+"hsvTransform": [
+0.25,
+1.0,
+0.3,
+0.0
+],
+"tintTransform": [
+0.0,
+1.0,
+0.0,
+0.3
+]
+},
+"Earthshaker": {
+"filename": "items/weapon/hammer/war_hammer"
+},
+"Bloodtree Stump": {
+"filename": "items/weapon/hammer/maul"
+},
+"The Gavel of Pain": {
+"filename": "items/weapon/hammer/the_gavel_of_pain"
+},
+"Stone Crusher": {
+"filename": "items/weapon/hammer/war_hammer"
+},
+"Schaefer's Hammer": {
+"filename": "items/weapon/hammer/war_hammer",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.0,
+0.501
+],
+"saturation": [
+0.14,
+0.14
+],
+"value": [
+0.425,
+0.54
+]
+},
+"hsvTransform": [
+-0.47,
+0.2,
+0.6,
+0.0
+],
+"tintTransform": [
+0.595,
+0.96,
+0.98,
+0.4
+]
+},
+"Windhammer": {
+"filename": "items/weapon/hammer/maul",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.0,
+0.501
+],
+"saturation": [
+0.14,
+0.14
+],
+"value": [
+0.425,
+0.54
+]
+},
+"hsvTransform": [
+0.58,
+0.2,
+0.5,
+0.0
+],
+"tintTransform": [
+0.427,
+0.698,
+0.728,
+0.5
+]
+},
+"Earth Shifter": {
+"filename": "items/weapon/hammer/great_maul"
+},
+"The Cranium Basher": {
+"filename": "items/weapon/hammer/great_maul",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.0,
+0.501
+],
+"saturation": [
+0.14,
+0.14
+],
+"value": [
+0.425,
+0.54
+]
+},
+"hsvTransform": [
+0.0,
+-0.65,
+-0.65,
+0.0
+],
+"tintTransform": [
+0.0,
+0.0,
+0.0,
+0.0
+]
+},
+"Knell Striker": {
+"filename": "items/weapon/scepter/scepter",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.03,
+0.05
+],
+"saturation": [
+0,
+0.501
+],
+"value": [
+0.6,
+0.401
+]
+},
+"hsvTransform": [
+0.0,
+0.75,
+-0.35,
+0.0
+],
+"tintTransform": [
+1.0,
+0.0,
+0.0,
+0.5
+]
+},
+"Rusthandle": {
+"filename": "items/weapon/scepter/grand_scepter",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.0,
+0.501
+],
+"saturation": [
+0.14,
+0.14
+],
+"value": [
+0.425,
+0.54
+]
+},
+"hsvTransform": [
+0.04,
+0.0,
+0.5,
+0.0
+],
+"tintTransform": [
+0.882,
+0.813,
+0.71,
+0.6
+]
+},
+"Stormeye": {
+"filename": "items/weapon/scepter/war_scepter",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.0,
+0.501
+],
+"saturation": [
+0.14,
+0.14
+],
+"value": [
+0.425,
+0.54
+]
+},
+"hsvTransform": [
+0.0,
+1.0,
+0.5,
+0.0
+],
+"tintTransform": [
+0.9,
+0.1,
+0.0,
+0.7
+]
+},
+"Zakarum's Hand": {
+"filename": "items/weapon/scepter/scepter",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.03,
+0.05
+],
+"saturation": [
+0,
+0.501
+],
+"value": [
+0.6,
+0.401
+]
+},
+"hsvTransform": [
+-0.33,
+0.8,
+0.4,
+0.0
+],
+"tintTransform": [
+0.553,
+0.137,
+0.51,
+0.3
+]
+},
+"The Fetid Sprinkler": {
+"filename": "items/weapon/scepter/grand_scepter"
+},
+"Hand of Blessed Light": {
+"filename": "items/weapon/scepter/war_scepter"
+},
+"Heaven's Light": {
+"filename": "items/weapon/scepter/scepter",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.03,
+0.05
+],
+"saturation": [
+0,
+0.501
+],
+"value": [
+0.6,
+0.401
+]
+},
+"hsvTransform": [
+0.58,
+0.2,
+0.5,
+0.0
+],
+"tintTransform": [
+0.427,
+0.698,
+0.728,
+0.5
+]
+},
+"The Redeemer": {
+"filename": "items/weapon/scepter/scepter"
+},
+"Astreon's Iron Ward": {
+"filename": "items/weapon/scepter/war_scepter",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.0,
+0.501
+],
+"saturation": [
+0.14,
+0.14
+],
+"value": [
+0.425,
+0.54
+]
+},
+"hsvTransform": [
+0.0,
+-0.65,
+-0.65,
+0.0
+],
+"tintTransform": [
+0.0,
+0.0,
+0.0,
+0.0
+]
+},
+"Pluckeye": {
+"filename": "items/weapon/bow/short_bow",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.05,
+0.06
+],
+"saturation": [
+0.5,
+0.501
+],
+"value": [
+0.585,
+0.415
+]
+},
+"hsvTransform": [
+0.58,
+0.2,
+0.5,
+0.0
+],
+"tintTransform": [
+0.427,
+0.698,
+0.728,
+0.5
+]
+},
+"Witherstring": {
+"filename": "items/weapon/bow/hunters_bow",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.05,
+0.06
+],
+"saturation": [
+0.5,
+0.501
+],
+"value": [
+0.585,
+0.415
+]
+},
+"hsvTransform": [
+0.0,
+0.25,
+0.55,
+0.0
+],
+"tintTransform": [
+1.0,
+0.0,
+0.0,
+0.5
+]
+},
+"Raven Claw": {
+"filename": "items/weapon/bow/long_bow",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.05,
+0.06
+],
+"saturation": [
+0.5,
+0.501
+],
+"value": [
+0.585,
+0.415
+]
+},
+"hsvTransform": [
+0.0,
+0.75,
+-0.35,
+0.0
+],
+"tintTransform": [
+1.0,
+0.0,
+0.0,
+0.5
+]
+},
+"Rogue's Bow": {
+"filename": "items/weapon/bow/piercerib"
+},
+"Stormstrike": {
+"filename": "items/weapon/bow/pullspite"
+},
+"Wizendraw": {
+"filename": "items/weapon/bow/long_battle_bow",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.05,
+0.06
+],
+"saturation": [
+0.5,
+0.501
+],
+"value": [
+0.585,
+0.415
+]
+},
+"hsvTransform": [
+0.25,
+0.0,
+-0.3,
+0.0
+],
+"tintTransform": [
+0.0,
+0.8,
+0.0,
+0.3
+]
+},
+"Hellclap": {
+"filename": "items/weapon/bow/hellclap"
+},
+"Blastbark": {
+"filename": "items/weapon/bow/long_war_bow"
+},
+"Skystrike": {
+"filename": "items/weapon/bow/short_bow"
+},
+"Riphook": {
+"filename": "items/weapon/bow/hunters_bow",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.05,
+0.06
+],
+"saturation": [
+0.5,
+0.501
+],
+"value": [
+0.585,
+0.415
+]
+},
+"hsvTransform": [
+0.0,
+1.0,
+0.5,
+0.0
+],
+"tintTransform": [
+0.9,
+0.1,
+0.0,
+0.7
+]
+},
+"Kuko Shakaku": {
+"filename": "items/weapon/bow/kuko_shakaku",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.05,
+0.06
+],
+"saturation": [
+0.5,
+0.501
+],
+"value": [
+0.585,
+0.415
+]
+},
+"hsvTransform": [
+-0.33,
+0.8,
+0.4,
+0.0
+],
+"tintTransform": [
+0.553,
+0.137,
+0.51,
+0.3
+]
+},
+"Endlesshail": {
+"filename": "items/weapon/bow/piercerib"
+},
+"Witchwild String": {
+"filename": "items/weapon/bow/whichwild_string",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.07,
+0.04
+],
+"saturation": [
+0.76,
+0.291
+],
+"value": [
+0.285,
+0.335
+]
+},
+"hsvTransform": [
+-0.45,
+0.16,
+1.01,
+0.0
+],
+"tintTransform": [
+0.0,
+0.22,
+0.5,
+0.25
+]
+},
+"Cliffkiller": {
+"filename": "items/weapon/bow/long_battle_bow"
+},
+"Magewrath": {
+"filename": "items/weapon/bow/hellclap"
+},
+"Goldstrike Arch": {
+"filename": "items/weapon/bow/long_war_bow",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.05,
+0.06
+],
+"saturation": [
+0.5,
+0.501
+],
+"value": [
+0.585,
+0.415
+]
+},
+"hsvTransform": [
+0.0,
+-0.55,
+-0.35,
+0.0
+],
+"tintTransform": [
+0.0,
+0.0,
+0.0,
+0.0
+]
+},
+"Eaglehorn": {
+"filename": "items/weapon/bow/long_battle_bow",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.05,
+0.06
+],
+"saturation": [
+0.5,
+0.501
+],
+"value": [
+0.585,
+0.415
+]
+},
+"hsvTransform": [
+0.0,
+0.0,
+0.5,
+0.0
+],
+"tintTransform": [
+0.686275,
+0.403922,
+0.011765,
+0.6
+]
+},
+"Widowmaker": {
+"filename": "items/weapon/bow/hellclap",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.05,
+0.06
+],
+"saturation": [
+0.5,
+0.501
+],
+"value": [
+0.585,
+0.415
+]
+},
+"hsvTransform": [
+0.0,
+0.75,
+-0.35,
+0.0
+],
+"tintTransform": [
+1.0,
+0.0,
+0.0,
+0.5
+]
+},
+"Windforce": {
+"filename": "items/weapon/bow/long_war_bow",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.05,
+0.06
+],
+"saturation": [
+0.5,
+0.501
+],
+"value": [
+0.585,
+0.415
+]
+},
+"hsvTransform": [
+0.05,
+0.4,
+-0.2,
+0.0
+],
+"tintTransform": [
+0.57,
+0.49,
+0.28,
+0.7
+]
+},
+"Lycander's Aim": {
+"filename": "items/weapon/bow/reflex_bow"
+},
+"Blood Raven's Charge": {
+"filename": "items/weapon/bow/hellclap",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.05,
+0.06
+],
+"saturation": [
+0.5,
+0.501
+],
+"value": [
+0.585,
+0.415
+]
+},
+"hsvTransform": [
+0.0,
+0.0,
+0.5,
+0.0
+],
+"tintTransform": [
+0.686275,
+0.403922,
+0.011765,
+0.6
+]
+},
+"Leadcrow": {
+"filename": "items/weapon/bow/leadcrow"
+},
+"Ichorsting": {
+"filename": "items/weapon/bow/ichorsting"
+},
+"Hellcast": {
+"filename": "items/weapon/bow/hellcast"
+},
+"Doomslinger": {
+"filename": "items/weapon/bow/doomspittle"
+},
+"Langer Briser": {
+"filename": "items/weapon/bow/langer_briser"
+},
+"Pus Spitter": {
+"filename": "items/weapon/bow/pus_spiter",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0,
+0.5
+],
+"saturation": [
+0,
+0.5
+],
+"value": [
+0,
+0.5
+]
+},
+"hsvTransform": [
+0.25,
+1.0,
+0.3,
+0.0
+],
+"tintTransform": [
+0.0,
+1.0,
+0.0,
+0.3
+]
+},
+"Buriza-Do Kyanon": {
+"filename": "items/weapon/bow/hellcast"
+},
+"Demon Machine": {
+"filename": "items/weapon/bow/repeating_crossbow",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.05,
+0.06
+],
+"saturation": [
+0.5,
+0.501
+],
+"value": [
+0.585,
+0.415
+]
+},
+"hsvTransform": [
+0.0,
+-0.65,
+-0.65,
+0.0
+],
+"tintTransform": [
+0.0,
+0.0,
+0.0,
+0.0
+]
+},
+"Hellrack": {
+"filename": "items/weapon/bow/hellcast"
+},
+"Gut Siphon": {
+"filename": "items/weapon/bow/repeating_crossbow",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.05,
+0.06
+],
+"saturation": [
+0.5,
+0.501
+],
+"value": [
+0.585,
+0.415
+]
+},
+"hsvTransform": [
+0.25,
+0.25,
+-0.1,
+0.0
+],
+"tintTransform": [
+0.0,
+1.0,
+0.0,
+0.3
+]
+},
+"Deathbit": {
+"filename": "items/weapon/knife/throwing_knife"
+},
+"Warshrike": {
+"filename": "items/weapon/knife/warshrike",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0,
+0.5
+],
+"saturation": [
+0,
+0.5
+],
+"value": [
+0.9,
+0.1
+]
+},
+"hsvTransform": [
+0.0,
+-0.5,
+1.05,
+0.0
+],
+"tintTransform": [
+0.0,
+0.0,
+0.0,
+0.0
+]
+},
+"The Scalper": {
+"filename": "items/weapon/axe/throwing_axe"
+},
+"Gimmershred": {
+"filename": "items/weapon/axe/throwing_axe"
+},
+"Lacerator": {
+"filename": "items/weapon/axe/balanced_axe",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.0,
+0.501
+],
+"saturation": [
+0.14,
+0.14
+],
+"value": [
+0.425,
+0.54
+]
+},
+"hsvTransform": [
+0.0,
+-0.65,
+-0.65,
+0.0
+],
+"tintTransform": [
+0.0,
+0.0,
+0.0,
+0.0
+]
+},
+"Demon's Arch": {
+"filename": "items/weapon/javelin/short_spear",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.05,
+0.06
+],
+"saturation": [
+0.5,
+0.501
+],
+"value": [
+0.585,
+0.415
+]
+},
+"hsvTransform": [
+0.0,
+1.0,
+0.5,
+0.0
+],
+"tintTransform": [
+0.9,
+0.1,
+0.0,
+0.7
+]
+},
+"Wraith Flight": {
+"filename": "items/weapon/javelin/glaive",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.0,
+0.501
+],
+"saturation": [
+0.14,
+0.14
+],
+"value": [
+0.425,
+0.54
+]
+},
+"hsvTransform": [
+-0.46,
+0.25,
+0.2,
+0.0
+],
+"tintTransform": [
+0.473,
+0.77,
+0.788,
+0.6
+]
+},
+"Gargoyle's Bite": {
+"filename": "items/weapon/javelin/throwing_spear",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.0,
+0.501
+],
+"saturation": [
+0.14,
+0.14
+],
+"value": [
+0.425,
+0.54
+]
+},
+"hsvTransform": [
+0.25,
+1.0,
+0.3,
+0.0
+],
+"tintTransform": [
+0.0,
+1.0,
+0.0,
+0.3
+]
+},
+"Titan's Revenge": {
+"filename": "items/weapon/javelin/maiden_javelin"
+},
+"Thunderstroke": {
+"filename": "items/weapon/javelin/maiden_javelin",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.0,
+0.501
+],
+"saturation": [
+0.14,
+0.14
+],
+"value": [
+0.425,
+0.54
+]
+},
+"hsvTransform": [
+-0.46,
+0.25,
+0.2,
+0.0
+],
+"tintTransform": [
+0.473,
+0.77,
+0.788,
+0.6
+]
+},
+"Bartuc's Chop Chop": {
+"filename": "items/weapon/h2h/claws"
+},
+"Jade Talon": {
+"filename": "items/weapon/h2h/katar",
+"useAdvancedColoring": true,
+"recolorRange": {
+"hue": [
+0.0,
+0.501
+],
+"saturation": [
+0.14,
+0.14
+],
+"value": [
+0.425,
+0.54
+]
+},
+"hsvTransform": [
+0.25,
+1.0,
+0.3,
+0.0
+],
+"tintTransform": [
+0.0,
+1.0,
+0.0,
+0.3
+]
+},
+"Shadow Killer": {
+"filename": "items/weapon/h2h/shadowkiller"
+},
+"Firelizard's Talons": {
+"filename": "items/weapon/h2h/claws"
+}
+}

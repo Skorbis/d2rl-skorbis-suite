@@ -1,0 +1,119 @@
+{
+  "name": "Skorbis UI Bundle",
+  "description": "Data part of the Skorbis UI Bundle. Edits the game's windows so the bundle's features fit. Use together with the d2rl-skorbis-ui-bundle plugin (Plugins tab). Needs D2RLoader 1.4.2 or newer. Its settings page in the game (Options > Extensions) comes with the Skorbis Safeguards Bundle; without it the settings are in skorbis-ui-bundle.toml. Charm Inventory: stores charms in an extra page of the character save. Without the Skorbis UI Bundle the loader backs up the save and takes those charms out; with the Skorbis Safeguards Bundle installed they go into its vault. Do not switch to a smaller size with charms in the page. Coming from Dimentio's Charm Inventory: back up your saves first and untick his plugin in D2RMM.",
+  "author": "Skorbis",
+  "website": "https://github.com/Skorbis/d2rl-skorbis-suite",
+  "version": "0.15.1",
+  "config": [
+    {
+      "id": "advancedStatsWindow",
+      "type": "checkbox",
+      "name": "Advanced Stats window",
+      "description": "Advanced Stats window as tall as the Character and Mercenary windows (longer list, fewer scrolls). Also brings the stat book (Filter dropdown, search, label | value rows with raw totals) - switch it on or off in game: Options > Extensions > Advanced Stats (Skorbis UI Bundle plugin). Design credit for the stat book: Nugwa, d2r-advanced-stats (MIT).",
+      "defaultValue": true
+    },
+    {
+      "id": "beltNotches",
+      "type": "checkbox",
+      "name": "Belt notches",
+      "description": "One small coloured mark per belt row on the HUD belt slots (potion colours, hollow for scrolls), drawn by the game. Needs the Skorbis UI Bundle plugin ([belt_notches] in its settings).",
+      "defaultValue": true
+    },
+    {
+      "id": "characterWindow",
+      "type": "checkbox",
+      "name": "Character window",
+      "description": "Taller Character window with one box of 10 fields: the 4 resistances, Physical Resistance, Movement Speed, Attack Speed, Cast Speed, Hit Recovery and Block Recovery. The game fills the resistances; the other values come with the plugin's Stat Tooltips.",
+      "defaultValue": true
+    },
+    {
+      "id": "cubeGrid",
+      "type": "checkbox",
+      "name": "Horadric Cube 6x6",
+      "description": "Horadric Cube 6x6 instead of 3x4 with a redrawn cube window. Needs \"Stash 16x12\" (the stash's Socketables/Materials tabs show the same cube grid). SAVE WARNING: items outside the 3x4 area only exist while this is on. With the Skorbis Safeguards Bundle installed they go into its vault when you turn this off or uninstall (enter the game once with every character first). Without it, move them out before. Back up your saves first.",
+      "defaultValue": true
+    },
+    {
+      "id": "inventoryGrid",
+      "type": "checkbox",
+      "name": "Inventory 10x6",
+      "description": "Inventory grid 10x6 instead of 10x4 (2 more rows), window as tall as the other Skorbis windows. SAVE WARNING: items in rows 5-6 only exist while this is on. With the Skorbis Safeguards Bundle installed they go into its vault when you turn this off or uninstall (enter the game once with every character first). Without it, move them out before. Back up your saves first.",
+      "defaultValue": true
+    },
+    {
+      "id": "itemQuantity",
+      "type": "checkbox",
+      "name": "Item quantity numbers",
+      "description": "Small white quantity number on keys, quivers, tomes and throwing weapons in the inventory, stash and cube, drawn by the game. Needs the Skorbis UI Bundle plugin ([item_quantity] in its settings).",
+      "defaultValue": true
+    },
+    {
+      "id": "mercenaryWindow",
+      "type": "checkbox",
+      "name": "Mercenary window",
+      "description": "Mercenary window as tall as the other Skorbis windows, with a clean new background: skills in one row under the gear (room for up to 11), Fire/Cold/Lightning/Poison next to Life..Defense and a Physical Resistance row (shown by the plugin, its value comes with Stat Tooltips). The Skorbis Merc Bundle makes the same window: with both, either can come first in the list.",
+      "defaultValue": true
+    },
+    {
+      "id": "miniViews",
+      "type": "checkbox",
+      "name": "Mini views",
+      "description": "See-through copies of the Charm Inventory and the Belt (far left) and the Inventory and Horadric Cube (far right) at the screen edges, with item pictures or quality-coloured boxes, drawn by the game under open windows and tooltips. Needs the Skorbis UI Bundle plugin ([mini_views] in its settings).",
+      "defaultValue": true
+    },
+    {
+      "id": "monsterHudMode",
+      "type": "select",
+      "name": "Monster HUD",
+      "description": "Which monster health bar to use. Skorbis = the bundle plugin's Monster HUD: frame by monster type (steel, gold with a skull for uniques, large boss frame for act bosses), exact life and percentage in the bar, then Level + type, affixes, Aura Enchanted with the aura's level, the resistances between two lines and the immunities (text or icons: Options > Extensions > Monster HUD). Needs the Skorbis UI Bundle plugin; based on CelestialRayOne's Monster Display (MIT). Native = D2RLoader's own monster HUD; this mod then writes no monster bar layout and the plugin's Monster HUD stays off. NATIVE NEEDS the loader setting \"Show monster details\" turned on (loader settings: cog under Play > Gameplay > User Interface). Change this option only with the game closed, then Install Mods.",
+      "defaultValue": "skorbis",
+      "options": [
+        {
+          "label": "Skorbis",
+          "value": "skorbis",
+          "description": "Skorbis frames + rows, drawn by the bundle plugin"
+        },
+        {
+          "label": "Native",
+          "value": "native",
+          "description": "D2RLoader's own monster HUD (turn on Show monster details)"
+        }
+      ]
+    },
+    {
+      "id": "orbValues",
+      "type": "checkbox",
+      "name": "Orb values",
+      "description": "Life and mana in the middle of the orbs instead of the line above them: values, a gold percentage or both ([orb_values] display in the plugin's settings). Needs the Skorbis UI Bundle plugin.",
+      "defaultValue": true
+    },
+    {
+      "id": "skillKeyBar",
+      "type": "checkbox",
+      "name": "Skill key bar: 6 per row",
+      "description": "With the game option \"Display Active Skill Bindings\" on: 6 bound skills per row (the game shows 13), more rows going up - so they stay clear of the Status HUD.",
+      "defaultValue": true
+    },
+    {
+      "id": "stashGrid",
+      "type": "checkbox",
+      "name": "Stash 16x12",
+      "description": "Personal and Shared stash 16x12 instead of 10x10, tabs Personal / Shared / Socketables (all runes and gems together, runes column by column like the gems) / Materials, each with a 6x6 cube cage, wider gold box and page bar. SAVE WARNING: items outside the 10x10 area only exist while this is on. With the Skorbis Safeguards Bundle installed they go into its vault when you turn this off or uninstall (enter the game once with every character first). Without it, move them out before. Back up your saves (incl. the shared stash) first.",
+      "defaultValue": true
+    },
+    {
+      "id": "stashSearch",
+      "type": "checkbox",
+      "name": "Stash Navigation (page grid + search)",
+      "description": "Widgets of the plugin module Stash Navigation: Shared Page Grid = the shared pages as a 3 x 11 grid between Stash and Inventory with a page search (number or note), jump, notes + 40 colours; Item Search = search all stash pages and the Socketables / Materials tabs (grid box, Personal tab box, pop-up on the page bar arrow), jump + a marker effect, dimming. Needs \"Stash 16x12\" and the Skorbis UI Bundle plugin. Design: Unique OC's Stash Page Grid (our own code, except his marker effects, used with credit).",
+      "defaultValue": true
+    },
+    {
+      "id": "statusHud",
+      "type": "checkbox",
+      "name": "Status HUD",
+      "description": "Icons for your auras, buffs and debuffs above the HUD next to the mana orb, with countdowns and stack numbers, drawn by the game. Needs the Skorbis UI Bundle plugin ([status_hud] in its settings). A port of Buff HUD 1.1.0 by MindH1ve (MIT).",
+      "defaultValue": true
+    }
+  ]
+}

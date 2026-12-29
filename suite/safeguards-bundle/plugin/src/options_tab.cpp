@@ -6,7 +6,7 @@
 //             triangle, name, the bundle's own check box = [bundle] enabled), one row per registered module (name, description,
 //             check box = the module's on/off key, "Settings >"). Mouse wheel + scroll bar.
 //   SETTINGS  the same profile row + search box on top (the profile can be seen and changed from both views), the
-//             "Overview" button where the overview shows its count, then the tree (bundle, modules) on the left and the module's
+//             "Overview" button where the overview shows its count, then the tree (bundle, modules; the wheel scrolls it) on the left and the module's
 //             settings on the right in the Options style: the game's check boxes, our own < value > and slider, colour swatches
 //             + palette + Reset, section heads. The search box filters the overview there and the settings here.
 // Search matches are blue, bold and underlined (ShowMatch), the typed text is blue, unsaved changes are purple.
@@ -24,12 +24,16 @@
 // Mouse presses, drags, wheel and typing come from sk_input.cpp (shared code, SDK input listener + text session: D2RLoader
 // 1.4.2+). On older loaders the page shows one line instead ("needs D2RLoader 1.4.2 or newer"). No engine hooks, no window hook.
 // WHOSE SETTINGS: group 0 = the Skorbis UI Bundle through its service "extensions-settings" (ext_link.cpp, its toml = HostCfg);
-// QoL / Merc / other plugins from their own toml (other_plugins.cpp). The profile in use: our own toml (OwnCfg).
+// other bundles + plugins from their own toml (other_plugins.cpp, ext_link.cpp). The profile in use: our own toml (OwnCfg).
 // An OLD UI Bundle (no service, its own tab on the same page): we stay out of the way, it runs the tab (TabMode::OldUi).
 // Console "skext".
 
+#include "large_font.h"
 #include "safeguards.h"
+#include "inventory_places.h"
 #include "settings_model.h"
+#include "colour_window.h"
+#include "vault_pad.h"   // how a stick moves a pointer
 #include "statbook_fontw.inc"   // ExocetW: label widths for the * marks
 
 #include <D2RLPlugin/input.h>
@@ -65,6 +69,8 @@ using namespace SkModel;
 
 namespace {
 
+auto PadUsed() -> bool;   // options_pad.inc: the player uses a controller now
+
 using WH = D2RL::Widgets::WidgetHandle;
 constexpr WH None = D2RL::Widgets::InvalidHandle;
 constexpr const char* PageName = "SkorbisExtensionsPanel";
@@ -84,7 +90,6 @@ constexpr int TrGroups = 4;                       // group header widgets of the
 constexpr int RowY0 = 350, RowPitch = 68, Rows = 13;
 constexpr int SX = 1130, KnobRange = 408, KnobW = 63;   // the knob picture is 63 wide; at the end it stops 11 before the right arrow, as the game's
 constexpr int PaneX = 500, PaneY = 260;
-constexpr int PalW = 450, PalH = 348, PalPad = 12, PalCell = 48, PalGap = 6, PalX = 1215;
 constexpr int ScrollKnobH = 60, ScrollKnobW = 26, ScrollMargin = 22;   // knob placed from the ScrollTrack rect
 constexpr int BoxX = 238, BoxY = 372;                             // the game's ConfirmationModal frame (1254 x 540) centred in the page
 
@@ -103,12 +108,15 @@ constexpr LabelWidth LabelWidths[] = {
 };
 // Labels not in the table: the Exocet advance widths (statbook_fontw.inc, per 1000 em) times a factor per font, measured from a game
 // screenshot of the overview (2026-12-09: the 8 module names give 33.2..33.9 for medium; xlarge + tree from "Skorbis UI Bundle").
+// Large Font Mode: a width measured at a normal size -> the width drawn now
+auto Drawn(double width, int size) -> int { return static_cast<int>(width * SkLargeFont::Pt(size, SkLargeFont::PagePercent.load()) / size + 0.5); }
 auto WidthOf(const std::string& t, bool xlarge, bool inTree = false) -> int {
-	for (const auto& l : LabelWidths) if (t == l.text) return inTree ? l.tree : (xlarge ? l.xlarge : l.medium);
+	const int size = inTree ? 22 : (xlarge ? 40 : 26);
+	for (const auto& l : LabelWidths) if (t == l.text) return Drawn(inTree ? l.tree : (xlarge ? l.xlarge : l.medium), size);
 	int em = 0;
 	for (const char ch : t) if (ch >= 32 && ch <= 126) em += ExocetW[ch - 32];
 	const double k = inTree ? 0.0279 : (xlarge ? 0.0515 : 0.0335);
-	return static_cast<int>(em * k + 0.5);
+	return Drawn(em * k, size);
 }
 
 // ---- search match (blue, bold, underlined) ---------------------------------------------------------------------
@@ -118,7 +126,8 @@ constexpr int    LineDy[4] = {12, 14, 19, 20};                  // the line unde
 auto PartW(const std::string& t, Font f) -> int {
 	int em = 0;
 	for (const char ch : t) if (ch >= 32 && ch <= 126) em += ExocetW[ch - 32];
-	return static_cast<int>(em * FontK[f] + 0.5);
+	constexpr int FontPt[4] = {22, 26, 38, 40};
+	return Drawn(em * FontK[f], FontPt[f]);
 }
 
 // The orange *: a module whose part of the D2RMM data mod is missing (Section::dataPanel / dataWidget). Looked for each time the
@@ -140,7 +149,7 @@ std::atomic_bool GameBtnOn {true};
 int GameBtnState = -1;
 
 // ---- widgets (looked up once, when the tab is first opened) ----------------------------------------------------
-struct RowW { WH head = None, line = None, lbl = None, lblP = None, tog = None, track = None, knob = None, num = None, prev = None, next = None, val = None, sw = None, col = None, rst = None, lblR = None, star = None, lblD = None; };
+struct RowW { WH head = None, line = None, lbl = None, lblP = None, tog = None, track = None, knob = None, num = None, prev = None, next = None, val = None, sw = None, col = None, rst = None, lblR = None, star = None, lblD = None, lblN = None, lblM = None; };
 struct MatchW { WH m = None, mx = None, u = None; std::array<WH, 4> suf {}; };   // the parts of a text with a search match
 struct Widgets {
 	bool ok = false;
@@ -151,9 +160,10 @@ struct Widgets {
 	WH profLbl = None, ddBox = None, ddText = None;
 	WH profOpt = None, profAdd = None, profImp = None, profHelp = None, ovDivider = None, ovCount = None, ovSearchBg = None, ovSearchText = None;
 	std::array<WH, PmRows> pmRow {}, pmRowT {};
-	std::array<std::array<D2RL::Widgets::Rect, 12>, OvSlots> ovBase {};   // layout rects of each slot's widgets (y moved per line)
+	std::array<std::array<D2RL::Widgets::Rect, 13>, OvSlots> ovBase {};   // layout rects of each slot's widgets (y moved per line)
+	std::array<int, OvSlots> ovShift {};                                   // how far its description stands to the right of its column
 	std::array<int, OvSlots> ovY {};                                       // y each slot was last moved to
-	struct Slot { WH tri = None, head = None, name = None, nameD = None, desc = None, descD = None, tog = None, set = None, note = None, line = None, nameP = None, nameR = None; };
+	struct Slot { WH tri = None, head = None, name = None, nameD = None, desc = None, descD = None, tog = None, set = None, note = None, line = None, nameP = None, nameR = None, descR = None; };
 	std::array<Slot, OvSlots> ov {};
 	WH boxDim = None, boxFrame = None, boxText = None, boxApply = None, boxDiscard = None;
 	std::array<D2RL::Widgets::Rect, 5> boxRect {};   // layout rects (6000 units left of their place)
@@ -165,7 +175,7 @@ struct Widgets {
 	std::array<RowW, Rows> row {};
 	WH scroll = None, scrollTrack = None, ovTrack = None, foot = None;
 	std::array<WH, DdRows> ddRow {}, ddRowT {};
-	WH ddHi = None, pal = None, palSel = None;
+	WH ddHi = None;
 	int found = 0, missing = 0;
 	std::vector<WH> all;   // every widget Find() found on our page (ShowNeedsLoader hides them all)
 } W;
@@ -194,11 +204,6 @@ void Toggle(const D2RL::PluginContext* c, WH h, bool on) { if (h != None) (void)
 auto Toggled(const D2RL::PluginContext* c, WH h, bool& on) -> bool { return h != None && widgets->getToggleState(c, h, &on) == D2RL::Widgets::Result::Success; }
 auto InR(float x, float y, int l, int t, int w, int h) -> bool { return x >= l && x <= l + w && y >= t && y <= t + h; }
 auto RowY(int r) -> int { return RowY0 + r * RowPitch; }
-auto PalTop(int r) -> int {   // palette under its row, above it when it would run past the footer
-	const int y = RowY(r) + RowPitch;
-	return y + PalH > OvBottom ? RowY(r) - PalH : y;
-}
-
 // ---- state ------------------------------------------------------------------------------------------------------
 std::map<std::string, std::string> Pending;   // "section\nkey" -> value
 std::string LoadedProfile;                    // pending came from this profile ("" = manual)
@@ -270,7 +275,24 @@ void ShowMatch(const D2RL::PluginContext* c, const MatchW& w, WH main, const std
 auto PKey(const char* s, const char* k) -> std::string { return std::string(s) + "\n" + k; }
 // an item of another plugin = "plugin.<id>.<section>\nkey" (the same table name in profile files)
 auto IKey(const Item& it) -> std::string { return it.file[0] == '\0' ? PKey(it.section, it.key) : "plugin." + std::string(it.file) + "." + it.section + "\n" + it.key; }
-auto Saved(const Item& it) -> std::string { return it.file[0] == '\0' ? HostCfg(it.section, it.key, it.def) : OtherCfg(it.file, it.section, it.key, it.def); }
+// A "unique" choice the UI Bundle's file does not name has its default, but not when another slot in the file has that button (a file written by
+// hand): then it counts as the empty one, as in the UI Bundle itself.
+auto DefaultTaken(const Item& it) -> bool {
+	if (it.unique == nullptr || it.file[0] != '\0' || std::strcmp(it.def, it.unique) == 0 || !HostCfgNames(it.def) || HostCfg(it.section, it.key, "") != "") return false;
+	for (int s = 0; s < SkModel::SectionCount(); ++s) {
+		if (SkModel::Sections()[static_cast<std::size_t>(s)].file[0] != '\0') continue;
+		for (const Item& o : SkModel::Items(s)) {
+			if (o.type != T::Enum || o.unique == nullptr || std::strcmp(o.unique, it.unique) != 0 || HostCfg(o.section, o.key, "") != it.def) continue;
+			for (const auto& choice : o.options) if (std::strcmp(choice.value, it.def) == 0) return true;   // a button in a window it does not fit counts for nothing
+		}
+	}
+	return false;
+}
+auto Saved(const Item& it) -> std::string {
+	if (DefaultTaken(it)) return it.unique;
+	const std::string v = it.file[0] == '\0' ? HostCfg(it.section, it.key, it.def) : OtherCfg(it.file, it.section, it.key, it.def);
+	return it.type == T::Colour ? SkModel::OldName(v) : v;
+}
 auto GroupOf(int s) -> int { return s >= 0 && s < SkModel::SectionCount() ? SkModel::Sections()[static_cast<std::size_t>(s)].group : 0; }
 auto IsOther(int s) -> bool { return GroupOf(s) == SkModel::GroupOther; }
 auto CountGroup(int g) -> int { int n = 0; for (const auto& s : SkModel::Sections()) if (s.group == g) ++n; return n; }
@@ -315,21 +337,31 @@ auto CurNum(const Item& it) -> float {
 	const float f = std::strtof(v.c_str(), &end);
 	return end == v.c_str() ? std::strtof(it.def, nullptr) : f;
 }
-void SetPending(const char* s, const char* k, const std::string& v, const char* def) {
-	if (HostCfg(s, k, def) == v) Pending.erase(PKey(s, k));   // back to the saved value
-	else Pending[PKey(s, k)] = v;
-	LoadedProfile.clear();
-}
-void SetItem(const Item& it, const std::string& v) {
+void SetPending(const Item& it, const std::string& v) {
 	if (Saved(it) == v) Pending.erase(IKey(it));   // back to the saved value
 	else Pending[IKey(it)] = v;
-	LoadedProfile.clear();
-	// a "unique" choice (Inventory Buttons: one button per slot) moves here: the other item holding it gets the empty value
-	if (it.type != T::Enum || it.unique == nullptr || v == it.unique) return;
-	for (const Item& o : SkModel::Items(it.sect))
-		if (o.type == T::Enum && o.unique != nullptr && std::strcmp(o.unique, it.unique) == 0 && std::strcmp(o.section, it.section) == 0
-			&& std::strcmp(o.key, it.key) != 0 && Cur(o) == v)
-			SetPending(o.section, o.key, o.unique, o.def);
+	if (!SharedPagesIs(it.file)) LoadedProfile.clear();   // the loader's pages are in no profile
+}
+// a "unique" choice (Inventory Buttons, Stash Buttons: a button stands in one slot only) moves here: the other item of the same bundle that holds
+// it, on whatever page, gets the empty value. The arrows go through all choices one by one, so an item that lost its value to one that only
+// passed by gets it back: only from the item that is being changed right now, and only one, else a button would stand in two slots.
+struct Taken { Item from; std::string by, value; };
+std::vector<Taken> Took;   // the last change of such an item: empty or one
+void SetItem(const Item& it, const std::string& v) {
+	const std::string old = Cur(it);
+	SetPending(it, v);
+	if (it.type != T::Enum || it.unique == nullptr || v == old) return;
+	const auto took = std::exchange(Took, {});
+	if (!took.empty() && took[0].by == IKey(it) && took[0].value == old && Cur(took[0].from) == took[0].from.unique) SetPending(took[0].from, old);
+	if (v == it.unique) return;
+	for (int s = 0; s < SkModel::SectionCount(); ++s) {
+		if (std::strcmp(SkModel::Sections()[static_cast<std::size_t>(s)].file, it.file) != 0) continue;
+		for (const Item& o : SkModel::Items(s)) {
+			if (o.type != T::Enum || o.unique == nullptr || std::strcmp(o.unique, it.unique) != 0 || IKey(o) == IKey(it) || Cur(o) != v) continue;
+			SetPending(o, o.unique);
+			if (Took.empty()) Took.push_back({o, IKey(it), v});
+		}
+	}
 }
 auto ModuleOn(int s) -> bool {
 	const auto& e = SkModel::Sections()[static_cast<std::size_t>(s)];
@@ -359,15 +391,46 @@ void SetModuleOn(int s, bool on) {
 	const std::string onValue = std::string(e.enOff) == "false" ? std::string("true") : (last != LastOn.end() ? last->second : std::string(e.enDefault));
 	SetItem(EnItem(e), on ? onValue : std::string(e.enOff));
 }
-// the settings tree: row j -> a header line or a section; row 0 = -9 (never shown)
-auto TreeLines() -> std::vector<int> {
-	std::vector<int> v {-9};
+// the settings tree: row j -> a header line or a section; row 0 = -9 (never shown). Row 1 stays: the header of the group the first row below
+// belongs to. The rows from 2 on scroll (wheel over the tree). A folded group (same state as in the overview) shows its header only.
+int TrScroll = 0;
+auto TreeAll() -> std::vector<int> {
+	std::vector<int> v;
 	for (int g : GroupOrder()) {
 		v.push_back(HeadLine(g));
-		for (int s = 0; s < SectionCount(); ++s) if (GroupOf(s) == g) v.push_back(s);
+		if (SkModel::Groups()[static_cast<std::size_t>(g)].open) for (int s = 0; s < SectionCount(); ++s) if (GroupOf(s) == g) v.push_back(s);
 	}
-	if (v.size() > static_cast<std::size_t>(TrRows)) v.resize(static_cast<std::size_t>(TrRows));
 	return v;
+}
+auto MaxTrScroll() -> int { return (std::max)(0, static_cast<int>(TreeAll().size()) - 1 - TrMods); }
+auto TreeLines() -> std::vector<int> {
+	const auto all = TreeAll();
+	std::vector<int> v {-9};
+	if (all.empty()) return v;
+	TrScroll = std::clamp(TrScroll, 0, MaxTrScroll());
+	const std::size_t top = static_cast<std::size_t>(1 + TrScroll);
+	int head = all[0];
+	for (std::size_t j = 0; j < top && j < all.size(); ++j) if (all[j] < 0) head = all[j];
+	v.push_back(head);
+	for (std::size_t j = top; j < all.size() && v.size() < static_cast<std::size_t>(TrRows); ++j) v.push_back(all[j]);
+	return v;
+}
+// a click on a header: folds or unfolds the group; its header stays in view
+void TreeFold(int line) {
+	auto& open = SkModel::Groups()[static_cast<std::size_t>(LineGroup(line))].open;
+	open = !open;
+	const auto all = TreeAll();
+	for (std::size_t j = 0; j < all.size(); ++j) if (all[j] == line) TrScroll = (std::min)(TrScroll, static_cast<int>(j));
+}
+// scrolls the tree just as far as needed to show this section; its group unfolds
+void TreeShow(int s) {
+	SkModel::Groups()[static_cast<std::size_t>(GroupOf(s))].open = true;
+	const auto all = TreeAll();
+	for (std::size_t j = 1; j < all.size(); ++j) if (all[j] == s) {
+		const int at = static_cast<int>(j) - 1;
+		TrScroll = std::clamp(TrScroll, at - TrMods + 1, at);
+		return;
+	}
 }
 auto TreeRowOf(int s) -> int {
 	const auto v = TreeLines();
@@ -449,7 +512,7 @@ auto OvSlotAt(float y) -> int {   // overview slot under a page y, -1 = none
 	return -1;
 }
 auto PendingLine() -> std::string {
-	return std::to_string(Pending.size()) + (Pending.size() == 1 ? " unsaved change" : " unsaved changes") + " - Apply keeps, Discard drops.";
+	return std::to_string(Pending.size()) + (Pending.size() == 1 ? " unsaved change" : " unsaved changes") + (PadUsed() ? " - X / Square applies, Y / Triangle discards." : " - Apply keeps, Discard drops.");
 }
 
 // ---- profiles ---------------------------------------------------------------------------------------------------
@@ -535,15 +598,24 @@ auto AllItems() -> std::vector<Item> {
 }
 void LoadProfile(const std::string& name) {
 	Pending.clear();
+	Took.clear();
 	const bool deflt = name == "Default";
-	const auto vals = deflt ? std::map<std::string, std::string> {} : ReadProfile(name);
+	auto vals = deflt ? std::map<std::string, std::string> {} : ReadProfile(name);
+	if (!deflt) {   // the button slots: a profile from before the first places of today does not know every button (inventory_places.h)
+		const auto key = [](int p) { return PKey(SkPlaces::Sects[p / SkPlaces::Slots], SkPlaces::Keys[p % SkPlaces::Slots]); };
+		SkPlaces::Lines lines;
+		for (int p = 0; p < SkPlaces::Count; ++p) if (const auto f = vals.find(key(p)); f != vals.end()) lines[static_cast<std::size_t>(p)] = f->second;
+		const auto mark = vals.find(PKey(SkFirst::MarkSection, SkFirst::MarkKey));
+		lines = SkPlaces::Profile(lines, mark != vals.end() && mark->second == SkFirst::Mark);
+		for (int p = 0; p < SkPlaces::Count; ++p) if (const auto& line = lines[static_cast<std::size_t>(p)]; line) vals[key(p)] = *line;
+	}
 	for (const auto& it : AllItems()) {
 		const auto f = vals.find(IKey(it));
 		if (it.file[0] != '\0') {   // other plugins (Skorbis 2026-12-09): never their [d2rl] match keys; Default only when the default is known
 			if (!it.profile) continue;
 			if (deflt ? !it.known : f == vals.end()) continue;   // a profile without the plugin leaves its values alone
 		}
-		SetItem(it, f != vals.end() ? f->second : std::string(it.def));
+		SetItem(it, f == vals.end() ? std::string(it.def) : it.type == T::Colour ? SkModel::OldName(f->second) : f->second);
 	}
 	for (int g : GroupOrder()) {   // the bundle boxes; a profile without another bundle leaves that bundle alone
 		if (g == SkModel::GroupOther) continue;
@@ -558,13 +630,28 @@ void LoadProfile(const std::string& name) {
 		const auto f = vals.find(IKey(it));
 		if (s.file[0] == '\0' || deflt || f != vals.end()) SetItem(it, f != vals.end() ? f->second : std::string(s.enDefault));
 	}
+	Took.clear();
 	LoadedProfile = name;
 	Footer = Pending.empty() ? "\"" + name + "\" has the same values as now - Apply to use it by name." : "\"" + name + "\" loaded - Apply to use it, Discard to go back.";
+}
+// no profile was ever picked: is every setting still at its first value?
+auto AllDefault() -> bool {
+	static bool                                  is = false;
+	static std::chrono::steady_clock::time_point at {};
+	const auto now = std::chrono::steady_clock::now();
+	if (at != std::chrono::steady_clock::time_point {} && now - at < std::chrono::seconds(1)) return is;   // asked with every look of the page
+	at = now;
+	is = true;
+	const auto look = [](const Item& it) { is = is && Saved(it) == (it.type == T::Colour ? SkModel::OldName(it.def) : std::string(it.def)); };
+	for (const auto& it : AllItems()) if (is && (it.file[0] == '\0' || (it.profile && it.known))) look(it);
+	for (const auto& s : Sections()) if (is && s.enKey[0] != '\0') is = Saved(EnItem(s)) == s.enDefault;
+	for (const int g : GroupOrder()) if (is && g != SkModel::GroupOther) is = Saved(BundleItem(g)) == "true";
+	return is;
 }
 auto ShownProfile() -> std::string {
 	if (!LoadedProfile.empty()) return LoadedProfile + (Pending.empty() ? "" : " *");
 	std::string p = OwnCfg("extensions", "profile", "");
-	if (p.empty()) p = "Custom";
+	if (p.empty()) p = AllDefault() ? "Default" : "Custom";
 	return Pending.empty() ? p : p + " *";
 }
 
@@ -582,11 +669,24 @@ void ApplyPending() {
 	for (const auto& s : Sections()) if (s.file[0] != '\0' && s.enKey[0] != '\0') others[IKey(EnItem(s))] = EnItem(s);
 	for (int g : GroupOrder()) if (!SkModel::Groups()[static_cast<std::size_t>(g)].file.empty()) others[IKey(BundleItem(g))] = BundleItem(g);
 	int n = 0;
+	std::size_t gone = 0, pages = 0;   // rows whose file could not be read again since the change; the number of shared pages
+	std::string pagesWhy;
 	for (const auto& [k, v] : Pending) {
 		if (const auto o = others.find(k); o != others.end()) {
 			const Item& it = o->second;
+			if (SharedPagesIs(it.file)) {
+				++pages;
+				if (pagesWhy = SharedPagesSet(v); pagesWhy.empty()) ++n;
+				continue;
+			}
 			if (!OtherCfgSet(it.file, it.section, it.key, v, it.quoted)) { Log(std::string("could not write ") + it.file + ".toml " + it.key); continue; }
 			++n;
+			continue;
+		}
+		if (k.rfind("plugin.", 0) == 0) {   // another file's setting (IKey): never into the UI Bundle's
+			++gone;
+			if (k.rfind(std::string("plugin.") + SharedPagesFile + ".", 0) == 0) pagesWhy = "the setting can not be changed any more, look at its page.";
+			Log("not written, its row is not in the list any more: " + k.substr(0, k.find('\n')) + " " + k.substr(k.find('\n') + 1));
 			continue;
 		}
 		const auto nl = k.find('\n');
@@ -596,24 +696,47 @@ void ApplyPending() {
 		if (s == "bundle") touched.assign(touched.size(), true);   // the bundle box switches every module
 		for (const auto& it : all) if (s == it.section && key == it.key) touched[static_cast<std::size_t>(it.sect)] = true;
 	}
-	(void)OwnCfgSet("extensions", "profile", LoadedProfile);   // "Default" shows as Default; manual changes = "" = Custom
+	if (!LoadedProfile.empty() || Pending.size() > pages + gone) (void)OwnCfgSet("extensions", "profile", LoadedProfile);   // "Default" shows as Default; manual changes = "" = Custom
 	Pending.clear();
+	Took.clear();
 	LoadedProfile.clear();
 	// the service bundle re-reads its toml and applies (SkModel::Applied -> the service's applied())
 	for (int s = 0; s < SectionCount(); ++s) if (touched[static_cast<std::size_t>(s)]) SkModel::Applied(s);
 	char b[96];
 	std::snprintf(b, sizeof(b), "Applied %d change%s.", n, n == 1 ? "" : "s");
-	Footer = b;
+	Footer = !pagesWhy.empty() ? "Shared stash pages not changed: " + pagesWhy : gone > 0 ? std::string(b) + " " + std::to_string(gone) + " not written: no longer in the list." : std::string(b);
 	Log(Footer);
 }
 void Discard() {
 	const std::size_t n = Pending.size();
 	Pending.clear();
+	Took.clear();
 	LoadedProfile.clear();
 	Footer = n == 0 ? "Nothing to discard." : "Changes discarded.";
 }
 
 // ---- filling the page -------------------------------------------------------------------------------------------
+// the room for a label up to what stands behind it: the check box, the left arrow, the number in front of the slider, the colour (the game's text box does not cut)
+constexpr int FoundGap = 14;
+auto LabelRoom(const Item& it) -> int {
+	const int end = it.type == T::Bool ? 1336 : it.type == T::Colour ? SX : it.type == T::Enum ? SX - 60 : SX - 90 - (std::max)(PartW(NumText(it, it.min), FMedium), PartW(NumText(it, it.max), FMedium));
+	return end - FoundGap - (it.indent ? 580 : 540) - (it.restart ? 20 : 0);   // 20 = the red * and its gap
+}
+// A setting found by the search: "Heading: Setting". Too long = the heading is cut, then left out; the setting's own name is what tells the rows apart
+auto FoundName(const std::string& heading, const std::string& label, int room) -> std::string {
+	const auto fits = [room](const std::string& t) { return PartW(t, FMedium) <= room; };
+	if (!heading.empty()) {
+		if (fits(heading + ": " + label)) return heading + ": " + label;
+		for (std::size_t n = heading.size() - 1; n >= 3; --n) {
+			if (heading[n - 1] == ' ') continue;
+			if (const std::string t = heading.substr(0, n) + "...: " + label; fits(t)) return t;
+		}
+	}
+	if (PartW(label, FMedium) <= room + FoundGap) return label;   // as on its own page
+	std::string cut = label;
+	while (!cut.empty() && !fits(cut + "...")) cut.pop_back();
+	return cut + "...";
+}
 void BuildShown() {
 	Shown.clear();
 	if (Query.empty()) {
@@ -636,19 +759,20 @@ void BuildShown() {
 			const std::string hay = Haystack(std::string(it.label) + " " + group + " " + SectionName(s) + " " + it.key);
 			if (hay.find(q) == std::string::npos) continue;
 			if (!head) { Shown.push_back(H(SectionName(s))); Shown.back().sect = s; head = true; }
-			if (!group.empty()) it.shown = std::string(it.label) == "Colour" ? group : group + ": " + it.label;
-			// the label must end before the control (no clipping in the game's text box): ~17 chars before a slider, ~27 otherwise
-			const std::size_t cap = it.type == T::Num ? 17 : 27;
-			if (it.shown.size() > cap) it.shown = it.shown.substr(0, cap - 3) + "...";
+			it.shown = !group.empty() && std::string(it.label) == "Colour" ? FoundName("", group, LabelRoom(it)) : FoundName(group, it.label, LabelRoom(it));
 			Shown.push_back(it);
 		}
 	}
 }
+}  // namespace
+#include "options_colour.inc"
+namespace {
+
 auto MaxScroll() -> int { return (std::max)(0, static_cast<int>(Shown.size()) - Rows); }
 
 void FillRow(const D2RL::PluginContext* c, int r) {
 	const RowW& w = W.row[static_cast<std::size_t>(r)];
-	for (WH h : {w.head, w.line, w.lbl, w.lblP, w.tog, w.track, w.knob, w.num, w.prev, w.next, w.val, w.sw, w.col, w.rst, w.lblR, w.star, w.lblD}) Vis(c, h, false);
+	for (WH h : {w.head, w.line, w.lbl, w.lblP, w.tog, w.track, w.knob, w.num, w.prev, w.next, w.val, w.sw, w.col, w.rst, w.lblR, w.star, w.lblD, w.lblN, w.lblM}) Vis(c, h, false);
 	const MatchW &mh = W.mRowHead[static_cast<std::size_t>(r)], &ml = W.mRowLbl[static_cast<std::size_t>(r)];
 	HideMatch(c, mh); HideMatch(c, ml);
 	const int idx = Scroll + r;
@@ -663,6 +787,10 @@ void FillRow(const D2RL::PluginContext* c, int r) {
 	const std::string label = it.shown.empty() ? std::string(it.label) : it.shown;
 	const bool red = !label.empty() && label[0] == '\x01';
 	if (red) { Move(c, w.lblR, lx, y, 1035, RowPitch); Text(c, w.lblR, label.substr(1)); Vis(c, w.lblR, true); }
+	else if (it.type == T::Text && w.lblN != None && w.lblM != None) {   // help text: its own boxes, full lines keep their size in Large Font Mode
+		const WH h = StandDown(it.sect) != nullptr ? w.lblM : w.lblN;
+		Move(c, h, lx, y, 1035, RowPitch); Text(c, h, label); Vis(c, h, true);
+	}
 	else {   // a setting with an unsaved change: its label in purple (RLblP, same rect)
 		const bool changed = it.type != T::Text && Pending.count(IKey(it)) > 0;
 		if (changed) Move(c, w.lblP, lx, y, it.type == T::Num ? SX - 270 - lx : SX - 80 - lx, RowPitch);
@@ -681,6 +809,7 @@ void FillRow(const D2RL::PluginContext* c, int r) {
 		break;
 	case T::Enum: {
 		std::string shown = v;
+		if (it.unique != nullptr) for (const auto& o : it.options) if (std::strcmp(o.value, it.unique) == 0) shown = o.shown;   // a value that is no choice here counts as the empty one
 		for (const auto& o : it.options) if (v == o.value) shown = o.shown;
 		Text(c, w.val, shown);
 		for (WH h : {w.prev, w.next, w.val}) Vis(c, h, true);
@@ -695,9 +824,9 @@ void FillRow(const D2RL::PluginContext* c, int r) {
 		break;
 	}
 	case T::Colour: {
-		char file[64];
-		std::snprintf(file, sizeof(file), "PANEL\\SkorbisSafeguards\\set_sw_%02d", PaletteIndex(v));
-		Sprite(c, w.sw, file, SX, y + 14, 80, 40);
+		const SkModel::Colour rgb = SkModel::RgbOr(v, it.def);
+		Sprite(c, w.sw, "PANEL\\SkorbisSafeguards\\set_sw", SX, y + 14, 80, 40);
+		(void)SkTint(c, widgets, w.sw, rgb.r, rgb.g, rgb.b);
 		Text(c, w.col, v);
 		Vis(c, w.sw, true); Vis(c, w.col, true);
 		Vis(c, w.rst, v != it.def);
@@ -722,35 +851,48 @@ void PlacePopups(const D2RL::PluginContext* c) {
 	for (int i = 0; i < n - 1; ++i) if (cur == Profiles[static_cast<std::size_t>(i)]) selRow = i + 1;
 	Vis(c, W.ddHi, DdOpen);
 	Move(c, W.ddHi, DdOpen ? DdListX : DdListX - 6000, DdListY + selRow * DdRowH, 606, DdRowH);
-	const bool pal = Settings && PopupRow >= 0 && PopupRow < static_cast<int>(Shown.size());
-	Vis(c, W.pal, pal); Vis(c, W.palSel, pal);
-	if (!pal) { Move(c, W.pal, PalX - 6000, 300, PalW, PalH); Move(c, W.palSel, PalX - 6000, 300, PalCell + 10, PalCell + 10); }
-	if (pal) {
-		const int y = PalTop(std::clamp(PopupRow - Scroll, 0, Rows - 1));
-		Sprite(c, W.pal, "PANEL\\SkorbisSafeguards\\set_lp_pal", PalX, y, PalW, PalH);
-		const int idx = PaletteIndex(Cur(Shown[static_cast<std::size_t>(PopupRow)]));
-		Sprite(c, W.palSel, "PANEL\\SkorbisSafeguards\\set_lp_palsel", PalX + PalPad + (idx % 8) * (PalCell + PalGap) - 5, y + PalPad + (idx / 8) * (PalCell + PalGap) - 5,
-			PalCell + 10, PalCell + 10);
-	}
+	PickPlace(c);
 	// the "..." menu (4 rows) - waits 6000 units left while closed
 	const char* pm[PmRows] = {"Rename profile", "Delete profile", "Export to clipboard", "Open profile folder"};
 	for (int i = 0; i < PmRows; ++i) {
 		const int x = PmOpen ? PmX : PmX - 6000, y = PmY + i * PmRowH;
 		Move(c, W.pmRow[static_cast<std::size_t>(i)], x, y, PmW, PmRowH); Move(c, W.pmRowT[static_cast<std::size_t>(i)], x + 20, y, PmW - 20, PmRowH);
 		Vis(c, W.pmRow[static_cast<std::size_t>(i)], PmOpen); Vis(c, W.pmRowT[static_cast<std::size_t>(i)], PmOpen);
-		if (PmOpen) Text(c, W.pmRowT[static_cast<std::size_t>(i)], i == 1 && PmDeleteArmed ? std::string("Click again to delete") : std::string(pm[i]));
+		if (PmOpen) Text(c, W.pmRowT[static_cast<std::size_t>(i)], i == 1 && PmDeleteArmed ? std::string(PadUsed() ? "Press again to delete" : "Click again to delete") : std::string(pm[i]));
 	}
-	PopupOpen.store(DdOpen || pal || PmOpen);
+	PopupOpen.store(DdOpen || PickOpen.load() || PmOpen);
+}
+
+// a name that is longer than its column (Friendly Auras in Town, names of other plugins): its description begins that much later, behind the marks *
+constexpr int NameX = 90, StarW = 16, NameGap = 14;   // StarW = the letters of a *, its text box is wider
+auto DescShift(int line, int descX) -> int {
+	if (line < 0) return 0;
+	const bool restart = SectionNeedsRestart(line);
+	int end = NameX + WidthOf(SectionName(line), false);
+	if (WarnMissing(line)) end += 4 + (restart ? 22 : 0) + StarW;   // as in PlaceStars
+	else if (restart) end += 4 + StarW;
+	return (std::max)(0, end + NameGap - descX);
+}
+// a reason that would run into the check box is cut at a word: the module's own page says it in full. So is a long description of another plugin
+auto Fitting(const std::string& t, int room) -> std::string {
+	if (PartW(t, FSmall) <= room) return t;
+	std::string cut = t;
+	while (!cut.empty() && PartW(cut + " ...", FSmall) > room) {
+		const std::size_t sp = cut.find_last_of(' ');
+		cut.resize(sp == std::string::npos ? cut.size() - 1 : sp);
+	}
+	return cut + " ...";
 }
 
 // one overview slot: bundle header / module row / search hit line. Texts are set here every time (the game rebuilds the page's widgets).
 void FillSlot(const D2RL::PluginContext* c, int i) {
 	auto& w = W.ov[static_cast<std::size_t>(i)];
-	for (WH h : {w.tri, w.head, w.name, w.nameD, w.desc, w.descD, w.tog, w.set, w.note, w.line, w.nameP, w.nameR}) Vis(c, h, false);
+	for (WH h : {w.tri, w.head, w.name, w.nameD, w.desc, w.descD, w.tog, w.set, w.note, w.line, w.nameP, w.nameR, w.descR}) Vis(c, h, false);
 	const MatchW &mh = W.mHead[static_cast<std::size_t>(i)], &mn = W.mName[static_cast<std::size_t>(i)], &md = W.mDesc[static_cast<std::size_t>(i)];
 	HideMatch(c, mh); HideMatch(c, mn); HideMatch(c, md);
 	const int li = OvScroll + i;
 	const int y = Settings ? -1 : OvLineY(i);
+	int descX = W.ovBase[static_cast<std::size_t>(i)][4].x > 0 ? static_cast<int>(W.ovBase[static_cast<std::size_t>(i)][4].x) : 500;   // 500, more to the right in Large Font Mode
 	if (Settings || li >= static_cast<int>(OvLines.size()) || y < 0) {   // unused: a hidden button still takes clicks, so box + Settings wait 6000 units left
 		const auto &t = W.ovBase[static_cast<std::size_t>(i)][6], &b = W.ovBase[static_cast<std::size_t>(i)][7];
 		Move(c, w.tog, static_cast<int>(t.x) - 6000, static_cast<int>(t.y), static_cast<int>(t.width), static_cast<int>(t.height));
@@ -769,8 +911,8 @@ void FillSlot(const D2RL::PluginContext* c, int i) {
 		if (widgets->getWidgetRect(c, w.head, &now) == D2RL::Widgets::Result::Success && static_cast<int>(now.y) != static_cast<int>(r0.y) - base + y) placed = false;
 	}
 	if (!placed) {
-		const WH hs[] = {w.tri, w.head, w.name, w.nameD, w.desc, w.descD, w.tog, w.set, w.note, w.line, w.nameP, w.nameR};
-		for (int k = 0; k < 12; ++k) {
+		const WH hs[] = {w.tri, w.head, w.name, w.nameD, w.desc, w.descD, w.tog, w.set, w.note, w.line, w.nameP, w.nameR, w.descR};
+		for (int k = 0; k < 13; ++k) {
 			if (hs[k] == None || k == 0) continue;   // the triangle is placed by Sprite below
 			const auto& r = W.ovBase[static_cast<std::size_t>(i)][static_cast<std::size_t>(k)];
 			const D2RL::Widgets::Rect at {r.x, r.y - base + y, r.width, r.height};
@@ -778,11 +920,23 @@ void FillSlot(const D2RL::PluginContext* c, int i) {
 		}
 		W.ovY[static_cast<std::size_t>(i)] = y;
 	}
+	const int shift = DescShift(line, descX);
+	if (shift != 0 || W.ovShift[static_cast<std::size_t>(i)] != 0) {   // every time while it is moved: the game puts rebuilt widgets at their layout place
+		const std::pair<WH, std::size_t> hs[] = {{w.desc, 4}, {w.descD, 5}, {w.descR, 12}};
+		for (const auto& [h, k] : hs) {
+			if (h == None) continue;
+			const auto& r = W.ovBase[static_cast<std::size_t>(i)][k];
+			const D2RL::Widgets::Rect at {r.x + shift, r.y - base + y, r.width - shift, r.height};
+			(void)widgets->setWidgetRect(c, h, &at);
+		}
+		W.ovShift[static_cast<std::size_t>(i)] = shift;
+		descX += shift;
+	}
 	if (line <= -100) {   // "+ N settings: ..." under a module found by the search (click = its settings, filtered)
 		const std::string& t = OvHitText[static_cast<std::size_t>(-line - 100)];
 		// "+ 1 setting: Module > Group: Label": the match is looked for in the setting's own name
 		const std::size_t gt = t.find(" > "), from = gt != std::string::npos ? gt + 3 : t.find(": ") + 2;
-		ShowMatch(c, md, w.descD, t, 500, y, 72, FSmall, 0, from);
+		ShowMatch(c, md, w.descD, t, descX, y, 72, FSmall, 0, from);
 		return;
 	}
 	auto en = [&](WH h, bool on) { if (h != None) (void)widgets->setWidgetEnabled(c, h, on); };
@@ -814,7 +968,8 @@ void FillSlot(const D2RL::PluginContext* c, int i) {
 	if (sec.group == SkModel::GroupOther) {   // another plugin: name, "author - version - description", Settings > (no on/off box)
 		const bool changed = NameColour(line) == 1;
 		ShowMatch(c, mn, changed ? w.nameP : w.name, sec.name, 90, y, 72, FMedium, changed ? 1 : 0);
-		ShowMatch(c, md, w.desc, sec.desc, 500, y, 72, FSmall);
+		const int set = W.ovBase[static_cast<std::size_t>(i)][7].x;
+		ShowMatch(c, md, w.desc, Fitting(sec.desc, (set > 0 ? set : 1405) - descX - NameGap), descX, y, 72, FSmall);   // there is no check box, so it may go on to "Settings >"
 		en(w.set, true);
 		Vis(c, w.set, true);
 		return;
@@ -825,7 +980,11 @@ void FillSlot(const D2RL::PluginContext* c, int i) {
 	const bool grey = !on || col == 2;
 	const WH nm = col == 1 ? w.nameP : (grey ? w.nameD : (col == 3 ? w.nameR : w.name));
 	ShowMatch(c, mn, nm, sec.name, 90, y, 72, FMedium, col == 1 ? 1 : (grey ? 2 : (col == 3 ? 3 : 0)));
-	ShowMatch(c, md, grey ? w.descD : w.desc, standDown != nullptr ? standDown : sec.desc, 500, y, 72, FSmall);
+	// switched on and still not running: the reason in red, as on the module's own page
+	const int box = W.ovBase[static_cast<std::size_t>(i)][6].x;
+	const std::string reason = standDown != nullptr ? Fitting(standDown, (box > 0 ? box : 1180) - descX - NameGap) : std::string();
+	if (standDown != nullptr && w.descR != None && BundleOn(sec.group) && ModuleOn(line)) { Text(c, w.descR, reason); Vis(c, w.descR, true); }
+	else ShowMatch(c, md, grey ? w.descD : w.desc, standDown != nullptr ? reason : std::string(sec.desc), descX, y, 72, FSmall);
 	en(w.set, BundleOn(sec.group));   // module boxes stay enabled: a bundle that is off makes Poll ignore and undo their clicks
 	Toggle(c, w.tog, ModuleOn(line));
 	Vis(c, w.tog, true); Vis(c, w.set, true);
@@ -888,6 +1047,7 @@ void SetGameButtons(const D2RL::PluginContext* c, bool on) {
 }
 // leaving our tab (another tab, Options closed): the game's tabs need Apply / Discard again (UI thread)
 void __cdecl RestoreGameButtons(const D2RL::PluginContext* c, void*) noexcept {
+	SkTextSync();   // left while a box was typed in: the loader gives the keys back to the game, else Escape does nothing in the pause menu
 	if (Active.load() || !W.ok) return;
 	SetGameButtons(c, false);
 }
@@ -910,7 +1070,7 @@ void PlaceStars(const D2RL::PluginContext* c) {
 	}
 	Vis(c, W.ovStarH, header);
 	for (std::size_t k = used; k < W.ovStar.size(); ++k) Vis(c, W.ovStar[k], false);
-	// the settings tree: Skorbis UI Bundle (row 1, x 76) and the restart modules (row 2 + section, x 100)
+	// the settings tree: Skorbis UI Bundle (row 1, x 76, while it is the group at the top) and the restart modules (x 100)
 	std::size_t t = 0;
 	auto treeStar = [&](int row, int x, const char* label) {
 		const int wd = WidthOf(label, false, true);
@@ -919,7 +1079,7 @@ void PlaceStars(const D2RL::PluginContext* c) {
 		Vis(c, W.trStar[t], true);
 		++t;
 	};
-	if (ExtLinkConnected()) treeStar(1, 76, "Skorbis UI Bundle");   // the service bundle's row (row 1 when it is there)
+	if (const auto top = TreeLines(); ExtLinkConnected() && top.size() > 1 && top[1] == HeadLine(0)) treeStar(1, 76, "Skorbis UI Bundle");   // the service bundle's row (row 1 when it is there)
 	for (int sct = 0; sct < SectionCount(); ++sct) { const int row = TreeRowOf(sct); if (row >= 2 && SectionNeedsRestart(sct)) treeStar(row, 100, SectionName(sct)); }
 	for (std::size_t k = t; k < W.trStar.size(); ++k) Vis(c, W.trStar[k], false);
 	const bool pane = Settings && Query.empty() && Sel < SectionCount() && SectionNeedsRestart(Sel) && WidthOf(SectionName(Sel), true) > 0;
@@ -954,6 +1114,7 @@ void PlaceStars(const D2RL::PluginContext* c) {
 // one widget of each module's data mod part (UI thread, each time the tab opens); handles are given back at once
 void ProbeDataMod(const D2RL::PluginContext* c) {
 	DataState.assign(static_cast<std::size_t>(SectionCount()), -1);
+	if (PadUsed()) return;   // the controller's windows are others: their parts say nothing about the data mod
 	for (int s = 0; s < SectionCount(); ++s) {
 		const auto& sec = Sections()[static_cast<std::size_t>(s)];
 		if (sec.dataPanel == nullptr || sec.dataWidget == nullptr) { DataState[static_cast<std::size_t>(s)] = 0; continue; }
@@ -976,25 +1137,29 @@ void ProbeDataMod(const D2RL::PluginContext* c) {
 	}
 }
 
+// the text in the search box: typed text blue, the empty box's hint grey
+void SearchText(const D2RL::PluginContext* c) {
+	const bool typing = Typing.load() && !NameMode, typed = typing || !Query.empty();
+	Text(c, W.ovSearchTyped, typing ? Query + "_" : Query); Text(c, W.ovSearchText, "Search extensions...");
+	Vis(c, W.ovSearchTyped, typed); Vis(c, W.ovSearchText, !typed);
+}
 void Refresh(const D2RL::PluginContext* c) {
 	if (!W.ok) return;
 	SetGameButtons(c, (!Pending.empty() || !LoadedProfile.empty()) && !BoxOpen.load());
 	// the profile row + the search box: both views; the count is the overview's, "Overview" the settings view's
 	for (WH h : {W.profLbl, W.ddBox, W.ddText, W.profOpt, W.profAdd, W.profImp, W.profHelp, W.ovDivider, W.ovSearchBg}) Vis(c, h, true);
-	Vis(c, W.ovCount, !Settings); Vis(c, W.ovBack, Settings && !BoxOpen.load());   // a button draws over the box dimming - hidden while the box is up
+	Vis(c, W.ovCount, !Settings); Vis(c, W.ovBack, Settings && !BoxOpen.load() && PopupRow < 0);   // a button draws over the box dimming - hidden while the box or the colour window is up
 	BuildOvLines();
 	OvScroll = std::clamp(OvScroll, 0, MaxOvScroll());
 	for (int i = 0; i < OvSlots; ++i) FillSlot(c, i);
 	Text(c, W.ddText, NameMode ? NameText + "_" : ShownProfile());
 	for (WH h : {W.trTri, W.vdiv, W.paneTitle, W.paneLine}) Vis(c, h, Settings);
-	const bool typing = Typing.load() && !NameMode, typed = typing || !Query.empty();   // typed text blue, the empty box's hint grey
-	Text(c, W.ovSearchTyped, typing ? Query + "_" : Query); Text(c, W.ovSearchText, "Search extensions...");
-	Vis(c, W.ovSearchTyped, typed); Vis(c, W.ovSearchText, !typed);
+	SearchText(c);
 	if (!Settings) {
 		int mods = 0;
 		for (int l : OvLines) if (l >= 0) ++mods;
-		const int others = CountGroup(SkModel::GroupOther), ours = SectionCount() - others;
-		const int bundles = static_cast<int>(GroupOrder().size()) - (others > 0 ? 1 : 0);
+		const int others = CountGroup(SkModel::GroupOther) - 1, ours = SectionCount() - others - 1;   // 1 = the loader's shared stash pages, no plugin
+		const int bundles = static_cast<int>(GroupOrder().size()) - 1;
 		Text(c, W.ovCount, Query.empty() ? std::to_string(bundles) + (bundles == 1 ? " bundle - " : " bundles - ") + std::to_string(ours) + (ours == 1 ? " module" : " modules")
 				+ (others > 0 ? " - " + std::to_string(others) + (others == 1 ? " plugin" : " plugins") : std::string())
 			: (OvLines.empty() ? std::string("nothing found") : std::to_string(mods) + (mods == 1 ? " module found" : " modules found")));
@@ -1006,7 +1171,11 @@ void Refresh(const D2RL::PluginContext* c) {
 	}
 	Vis(c, W.trHi, Settings && Query.empty());
 	// tree row 1 = the first group's header (the page's text is "Skorbis UI Bundle"; without the UI Bundle another bundle comes first)
-	if (Settings && tree.size() > 1 && tree[1] < 0) Text(c, W.tr[1], SkModel::Groups()[static_cast<std::size_t>(LineGroup(tree[1]))].name);
+	const auto triangle = [](int line) { return SkModel::Groups()[static_cast<std::size_t>(LineGroup(line))].open ? "PANEL\\SkorbisSafeguards\\ext_tri_o" : "PANEL\\SkorbisSafeguards\\ext_tri_c"; };
+	if (Settings && tree.size() > 1 && tree[1] < 0) {
+		Text(c, W.tr[1], SkModel::Groups()[static_cast<std::size_t>(LineGroup(tree[1]))].name);
+		Sprite(c, W.trTri, triangle(tree[1]), 40, TrY0 + TrPitch + 8, 24, 24);
+	}
 	for (std::size_t k = 0; k < TrGroups; ++k) { Vis(c, W.trGH[k], false); Vis(c, W.trGT[k], false); }
 	if (Settings) {
 		std::size_t head = 0;   // next free header widget pair
@@ -1018,7 +1187,7 @@ void Refresh(const D2RL::PluginContext* c) {
 				++head;
 				Text(c, h, SkModel::Groups()[static_cast<std::size_t>(LineGroup(s))].name);
 				Move(c, h, 76, TrY0 + static_cast<int>(j) * TrPitch, 440 - 76 + 30, 44); Vis(c, h, true);
-				Sprite(c, t, "PANEL\\SkorbisSafeguards\\ext_tri_o", 40, TrY0 + static_cast<int>(j) * TrPitch + 10, 24, 24); Vis(c, t, true);
+				Sprite(c, t, triangle(s), 40, TrY0 + static_cast<int>(j) * TrPitch + 10, 24, 24); Vis(c, t, true);
 				continue;
 			}
 			const int col = NameColour(s);   // 0 normal, 1 purple, 2 grey, 3 red
@@ -1026,7 +1195,9 @@ void Refresh(const D2RL::PluginContext* c) {
 			Text(c, show, SectionName(s));
 			Vis(c, W.tr[j], col == 0); Vis(c, W.trP[j], col == 1); Vis(c, W.trD[j], col == 2); Vis(c, W.trR[j], col == 3);
 		}
-		if (Query.empty()) Move(c, W.trHi, TrX, TrY0 + (std::max)(TreeRowOf(Sel), 1) * TrPitch, TrW, 44);
+		const int at = TreeRowOf(Sel);   // -1 = scrolled away
+		Vis(c, W.trHi, Query.empty() && at > 0);
+		if (Query.empty() && at > 0) Move(c, W.trHi, TrX, TrY0 + at * TrPitch, TrW, 44);
 		BuildShown();
 		Scroll = std::clamp(Scroll, 0, MaxScroll());
 		if (Query.empty()) Text(c, W.paneTitle, Sel < SectionCount() ? SectionName(Sel) : "");
@@ -1082,9 +1253,9 @@ auto Lookup(const D2RL::PluginContext* c) -> bool {
 		auto& o = W.ov[static_cast<std::size_t>(i)];
 		o.tri = f("OvTri%d", i); o.head = f("OvHead%d", i); o.name = f("OvName%d", i); o.nameD = f("OvNameD%d", i);
 		o.desc = f("OvDesc%d", i); o.descD = f("OvDescD%d", i); o.tog = f("OvTog%d", i); o.set = f("OvSet%d", i); o.note = f("OvNote%d", i);
-		o.line = f("OvLine%d", i); o.nameP = f("OvNameP%d", i); o.nameR = f("OvNameR%d", i);
-		const WH hs[] = {o.tri, o.head, o.name, o.nameD, o.desc, o.descD, o.tog, o.set, o.note, o.line, o.nameP, o.nameR};
-		for (int k = 0; k < 12; ++k) if (hs[k] != None) (void)widgets->getWidgetRect(c, hs[k], &W.ovBase[static_cast<std::size_t>(i)][static_cast<std::size_t>(k)]);
+		o.line = f("OvLine%d", i); o.nameP = f("OvNameP%d", i); o.nameR = f("OvNameR%d", i); o.descR = f("OvDescR%d", i);
+		const WH hs[] = {o.tri, o.head, o.name, o.nameD, o.desc, o.descD, o.tog, o.set, o.note, o.line, o.nameP, o.nameR, o.descR};
+		for (int k = 0; k < 13; ++k) if (hs[k] != None) (void)widgets->getWidgetRect(c, hs[k], &W.ovBase[static_cast<std::size_t>(i)][static_cast<std::size_t>(k)]);
 		W.ovY[static_cast<std::size_t>(i)] = OvY0 + i * OvPitch;
 		const std::string no = std::to_string(i);
 		W.mHead[static_cast<std::size_t>(i)] = match("OvHead" + no, 1);
@@ -1106,7 +1277,7 @@ auto Lookup(const D2RL::PluginContext* c) -> bool {
 		auto g = [&](const char* p) { std::snprintf(n, sizeof(n), "%s%02d", p, r); return Find(c, n); };
 		w.head = g("RHead"); w.line = g("RLine"); w.lbl = g("RLbl"); w.tog = g("RTog"); w.track = g("RTrack"); w.knob = g("RKnob");
 		w.num = g("RNum"); w.prev = g("RPrev"); w.next = g("RNext"); w.val = g("RVal"); w.sw = g("RSw"); w.col = g("RCol"); w.rst = g("RRst");
-		w.lblR = g("RLblR"); w.star = g("RStar"); w.lblP = g("RLblP"); w.lblD = g("RLblD");
+		w.lblR = g("RLblR"); w.star = g("RStar"); w.lblP = g("RLblP"); w.lblD = g("RLblD"); w.lblN = g("RLblN"); w.lblM = g("RLblM");
 		std::snprintf(n, sizeof(n), "%02d", r);
 		const std::string no = n;
 		W.mRowHead[static_cast<std::size_t>(r)] = match("RHead" + no, 1);
@@ -1119,7 +1290,8 @@ auto Lookup(const D2RL::PluginContext* c) -> bool {
 	W.footP = Find(c, "FootP"); W.paneStarO = Find(c, "PaneStarO"); W.footStarO = Find(c, "FootStarO"); W.footNoteO = Find(c, "FootNoteO");
 	W.scroll = Find(c, "RScroll"); W.scrollTrack = Find(c, "ScrollTrack"); W.ovTrack = Find(c, "OvTrack"); W.foot = Find(c, "Foot");
 	for (int i = 0; i < DdRows; ++i) { W.ddRow[i] = f("DdRow%d", i); W.ddRowT[i] = f("DdRowT%d", i); }
-	W.ddHi = Find(c, "DdHi"); W.pal = Find(c, "Pal"); W.palSel = Find(c, "PalSel");
+	W.ddHi = Find(c, "DdHi");
+	PickLookup(c);
 	W.applyOn = Find(c, "SkxApplyOn"); W.discardOn = Find(c, "SkxDiscardOn");
 	WH s = None, h = None;
 	if (widgets->findPanel(c, "SettingsPanel", &s) == D2RL::Widgets::Result::Success) {
@@ -1151,7 +1323,7 @@ void Bind(const D2RL::PluginContext* c) {
 
 // ---- the mouse + keys (window procedure): Apply / Discard + our own controls ------------------------------------
 struct Ev { int kind; float x, y; int arg; };   // 0 press, 1 move, 2 release, 3 wheel, 4 char, 5 backspace, 6 return, 7 escape, 8 Apply, 9 Discard,
-                                                // 10 box Apply, 11 box Discard, 12 box Escape
+                                                // 10 box Apply, 11 box Discard, 12 box Escape, 13 colour window Cancel, 14 its OK, 15 its next field
 std::mutex       EvLock;
 std::vector<Ev>  Events;
 std::atomic_bool EvQueued {false};
@@ -1162,7 +1334,8 @@ void __cdecl HandleEvents(const D2RL::PluginContext* c, void*) noexcept;
 void Queue(int kind, float x, float y, int arg) {
 	{
 		std::lock_guard<std::mutex> g(EvLock);
-		if (Events.size() < 256) Events.push_back({kind, x, y, arg});
+		if (kind == 1 && !Events.empty() && Events.back().kind == 1) Events.back() = {kind, x, y, arg};   // only the last place counts
+		else if (Events.size() < 256) Events.push_back({kind, x, y, arg});
 	}
 	if (Ctx != nullptr && !EvQueued.exchange(true) && threads->runOnUiThread(Ctx, HandleEvents, nullptr) != D2RL::Threads::Result::Success) EvQueued.store(false);
 }
@@ -1208,10 +1381,10 @@ void ReadRects(const D2RL::PluginContext* c) {
 }
 
 #ifdef _WIN32
-bool    Dragging = false, SwallowUp = false;   // window thread
+std::atomic_bool Dragging {false}, SwallowUp {false};   // window thread, with a controller also the overlay thread
 auto In(const D2RL::Widgets::ScreenRect& r, float x, float y) -> bool { return r.width > 1 && x >= r.x && x <= r.x + r.width && y >= r.y && y <= r.y + r.height; }
 
-auto TextWanted() noexcept -> bool { return BoxOpen.load() || (Active.load() && Typing.load()); }
+auto TextWanted() noexcept -> bool { return BoxOpen.load() || (Active.load() && (Typing.load() || PickOpen.load())); }
 // wnd_hook.cpp calls this before the game gets the event; true = the game does not get it
 auto OnInput(const SkInput& in) noexcept -> bool {
 	const float x = static_cast<float>(in.x), y = static_cast<float>(in.y);
@@ -1228,6 +1401,38 @@ auto OnInput(const SkInput& in) noexcept -> bool {
 			if (In(ba, x, y)) Queue(10, 0, 0, 0);
 			else if (In(bd, x, y)) Queue(11, 0, 0, 0);
 			return true;
+		}
+	}
+	if (Active.load() && PickOpen.load()) {   // the colour window is modal as well
+		switch (in.kind) {
+		case SkIn::KeyDown:
+			if (in.arg == VK_ESCAPE) Queue(13, 0, 0, 0);
+			else if (in.arg == VK_RETURN) Queue(14, 0, 0, 0);
+			else if (in.arg == VK_BACK) Queue(5, 0, 0, 0);
+			else if (in.arg == VK_TAB) Queue(15, 0, 0, 0);
+			return true;
+		case SkIn::Char: if (in.arg >= '0' && in.arg <= '9') Queue(4, 0, 0, in.arg); return true;
+		case SkIn::LDown:
+		case SkIn::Wheel:
+		case SkIn::Move: {
+			D2RL::Widgets::ScreenRect pr {};
+			{ std::lock_guard<std::mutex> g(RectLock); pr = PageRect; }
+			const float s = pr.width > 1 ? PageW / pr.width : 1.0f, ux = (x - pr.x) * s, uy = (y - pr.y) * s;
+			if (in.kind == SkIn::Move) {
+				if (Dragging && !in.left) { Dragging = false; Queue(2, 0, 0, 0); }
+				Queue(1, ux, uy, 0);
+				return false;
+			}
+			if (in.kind == SkIn::Wheel) { Queue(3, ux, uy, in.arg > 0 ? -1 : 1); return true; }
+			SwallowUp = true;
+			if (In(pr, x, y)) { Dragging = true; Queue(0, ux, uy, 0); }
+			return true;
+		}
+		case SkIn::LUp:
+			if (Dragging.exchange(false)) Queue(2, 0, 0, 0);
+			SwallowUp = false;
+			return true;
+		default: return true;
 		}
 	}
 	if (Active.load()) {
@@ -1403,7 +1608,7 @@ void ImportProfile(const D2RL::PluginContext*) {
 	if (!f.good()) { Footer = "Could not write the imported profile."; return; }
 	f.close();
 	ListProfiles();
-	Footer = "Imported \"" + name + "\" (" + std::to_string(keys) + " settings) - pick it in the list, then Apply.";
+	Footer = "Imported \"" + name + "\" (" + std::to_string(keys) + (keys == 1 ? " setting" : " settings") + ") - pick it in the list, then Apply.";
 	Log(Footer);
 }
 void RenameProfile(const std::string& to) {
@@ -1491,7 +1696,11 @@ void Press(const D2RL::PluginContext* c, float x, float y) {
 	if (Typing.load()) {
 		const bool inBox = !outside && (NameMode ? InR(x, y, DdX, DdY, DdW, DdH) : InSearch(x, y));
 		if (inBox) return;
-		EndTyping(c, NameMode && !NameText.empty() && !outside);
+		if (NameMode) EndTyping(c, !NameText.empty() && !outside);
+		else {   // the search: only its cursor goes. Refresh hides and shows every check box and "Settings >", and the game's click on one of them, which has just begun, would be lost
+			Typing.store(false);
+			SearchText(c);
+		}
 	}
 	if (PmOpen) {   // the "..." menu
 		const int row = !outside && InR(x, y, PmX, PmY, PmW, PmRows * PmRowH) ? static_cast<int>((y - PmY) / PmRowH) : -1;
@@ -1513,21 +1722,7 @@ void Press(const D2RL::PluginContext* c, float x, float y) {
 		Refresh(c);
 		return;
 	}
-	if (PopupRow >= 0) {
-		const int top = PalTop(std::clamp(PopupRow - Scroll, 0, Rows - 1));
-		const float cx = x - (PalX + PalPad), cy = y - (top + PalPad);
-		const int col = static_cast<int>(cx / (PalCell + PalGap)), row = static_cast<int>(cy / (PalCell + PalGap));
-		if (!outside && cx >= 0 && cy >= 0 && col < 8 && row < 5 && row * 8 + col < PaletteCount && PopupRow < static_cast<int>(Shown.size())) {
-			const auto& pc = Palette[row * 8 + col];
-			char v[32];
-			std::snprintf(v, sizeof(v), "%d,%d,%d", pc.r, pc.g, pc.b);
-			SetItem(Shown[static_cast<std::size_t>(PopupRow)], v);
-			Footer.clear();
-		}
-		PopupRow = -1;
-		Refresh(c);
-		return;
-	}
+	if (PopupRow >= 0) { PickPress(c, x, y); return; }
 	if (outside) return;
 	// the scroll groove (both views): press = jump there, then drag
 	if (TrackRect.ok && InR(x, y, static_cast<int>(TrackRect.x) - 10, static_cast<int>(TrackRect.y), static_cast<int>(TrackRect.w) + 20, static_cast<int>(TrackRect.h))
@@ -1554,7 +1749,7 @@ void Press(const D2RL::PluginContext* c, float x, float y) {
 				Footer.clear();
 				Refresh(c);
 			}
-			else if (line <= -100) { Sel = -line - 100; Settings = true; Scroll = 0; Footer.clear(); Refresh(c); }   // a settings hit line opens the filtered settings
+			else if (line <= -100) { Sel = -line - 100; TreeShow(Sel); Settings = true; Scroll = 0; Footer.clear(); Refresh(c); }   // a settings hit line opens the filtered settings
 		}
 		return;
 	}
@@ -1564,7 +1759,7 @@ void Press(const D2RL::PluginContext* c, float x, float y) {
 		const int j = static_cast<int>((y - TrY0) / TrPitch);
 		const auto tree = TreeLines();
 		const int line = j >= 0 && j < static_cast<int>(tree.size()) ? tree[static_cast<std::size_t>(j)] : -9;
-		if (IsHeader(line)) { Settings = false; Query.clear(); }   // a group row: the overview
+		if (IsHeader(line)) TreeFold(line);
 		else if (line >= 0) { Sel = line; Scroll = 0; Query.clear(); }
 		Footer.clear();
 		Refresh(c);
@@ -1581,7 +1776,7 @@ void Press(const D2RL::PluginContext* c, float x, float y) {
 			if (InR(x, y, SX + 476, ry + 8, 62, 56)) { Step(idx, +1); Footer.clear(); Refresh(c); return; }
 		}
 		if (it.type == T::Num && InR(x, y, SX - 4, ry + 4, KnobRange + KnobW + 10, 60)) { DragRow = r; Queue(1, x, y, 0); return; }
-		if (it.type == T::Colour && InR(x, y, SX, ry + 10, 90, 50)) { PopupRow = idx; Refresh(c); return; }
+		if (it.type == T::Colour && InR(x, y, SX, ry + 10, 400, 50)) { PickStart(c, idx); return; }   // the box or its numbers
 	}
 }
 
@@ -1663,21 +1858,28 @@ void __cdecl HandleEvents(const D2RL::PluginContext* c, void*) noexcept {
 	for (const auto& e : evs) {
 		switch (e.kind) {
 		case 0: Press(c, e.x, e.y); break;
-		case 1: if (DragScroll) DragKnob(c, e.y); else if (DragRow >= 0) Drag(c, e.x); break;
-		case 2: DragScroll = false; if (DragRow >= 0) { DragRow = -1; Refresh(c); } break;
+		case 1: if (PopupRow >= 0) Pick.Hover(e.x - PickX, e.y - PickY); else if (DragScroll) DragKnob(c, e.y); else if (DragRow >= 0) Drag(c, e.x); break;
+		case 2: DragScroll = false; Pick.drag = -1; if (DragRow >= 0) { DragRow = -1; Refresh(c); } break;
 		case 3:
-			if (Settings && !DdOpen && e.x >= PaneX) { Scroll = std::clamp(Scroll + e.arg * 3, 0, MaxScroll()); PopupRow = -1; Refresh(c); }
+			if (PopupRow >= 0) Pick.Wheel(e.x - PickX, e.y - PickY, e.arg);
+			else if (Settings && !DdOpen && e.x >= PaneX) { Scroll = std::clamp(Scroll + e.arg * 3, 0, MaxScroll()); PopupRow = -1; Refresh(c); }
+			else if (Settings && !DdOpen && e.x >= 0) { TrScroll = std::clamp(TrScroll + e.arg * 3, 0, MaxTrScroll()); Refresh(c); }
 			else if (!Settings && !DdOpen) { OvScroll = std::clamp(OvScroll + e.arg, 0, MaxOvScroll()); Refresh(c); }
 			break;
 		case 10: if (BoxOpen.load()) FinishBox(c, true); break;
 		case 11: if (BoxOpen.load()) FinishBox(c, false); break;
 		case 12: if (BoxOpen.load()) CancelBox(c); break;
+		case 13: PickEnd(c, false); break;
+		case 14: PickEnd(c, true); break;
+		case 15: if (PopupRow >= 0) Pick.Field((Pick.field + 1) % 3); break;
 		case 4:
+			if (PopupRow >= 0) { Pick.Type(e.arg); break; }
 			if (NameMode) { if (NameText.size() < 24) NameText.push_back(static_cast<char>(e.arg)); }
 			else if (Query.size() < 40) { Query.push_back(static_cast<char>(e.arg)); Scroll = 0; OvScroll = 0; }
 			Refresh(c);
 			break;
 		case 5:
+			if (PopupRow >= 0) { Pick.Type(0); break; }
 			if (NameMode) { if (!NameText.empty()) NameText.pop_back(); }
 			else if (!Query.empty()) { Query.pop_back(); Scroll = 0; OvScroll = 0; }
 			Refresh(c);
@@ -1699,6 +1901,7 @@ void Click(const D2RL::PluginContext* c, const std::string& cmd) {
 		const int li = OvScroll + std::atoi(cmd.c_str() + 3);   // slot -> overview line -> module
 		if (li < 0 || li >= static_cast<int>(OvLines.size()) || OvLines[static_cast<std::size_t>(li)] < 0) { Refresh(c); return; }
 		Sel = OvLines[static_cast<std::size_t>(li)];
+		TreeShow(Sel);
 		Settings = true; Scroll = 0; Query.clear(); DdOpen = false;
 	} else if (cmd.size() >= 5) {
 		const std::string kind = cmd.substr(0, cmd.size() - 2);
@@ -1722,7 +1925,7 @@ void __cdecl Poll(const D2RL::PluginContext* c, void*) noexcept {
 	if (widgets->getWidgetState(c, W.root, &st) != D2RL::Widgets::Result::Success || !st.visible) {
 		Active.store(false);
 		Typing.store(false);
-		PopupOpen.store(false);
+		PopupOpen.store(false); PickOpen.store(false);
 		BoxOpen.store(false);
 		DdOpen = false; PopupRow = -1; DragRow = -1; NameMode = false; DragScroll = false;
 		SetGameButtons(c, false);   // our copies go (the page is hidden anyway)
@@ -1767,8 +1970,15 @@ void __cdecl Poll(const D2RL::PluginContext* c, void*) noexcept {
 	if (changed) { Footer.clear(); Refresh(c); }
 }
 
+void PadFrame(const D2RL::Overlay::Frame& frame);   // options_pad.inc
+
 void __cdecl OnFrame(const D2RL::PluginContext* c, const D2RL::Overlay::Frame* frame, void*) noexcept {
-	if (frame == nullptr || !Active.load()) return;
+	if (frame == nullptr) return;
+	try {
+		PadFrame(*frame);
+	} catch (...) {
+	}
+	if (!Active.load()) return;
 	static auto last = std::chrono::steady_clock::now();
 	const auto now = std::chrono::steady_clock::now();
 	if (now - last < std::chrono::milliseconds(100) || PollQueued.exchange(true)) return;
@@ -1788,12 +1998,26 @@ void ShowNeedsLoader(const D2RL::PluginContext* c) {
 	Vis(c, line, true);
 }
 
+// Large Font Mode was switched while the game runs: the places read at the first open are those of the other look
+void LargeFontChanged() {
+	const bool large = SkLargeFont::PagePercent.load() > 100;
+	for (std::size_t i = 0; i < W.ovBase.size(); ++i) {   // = d2rmm/mod.js (description, its dim and red copies, check box)
+		for (const std::size_t k : {std::size_t {4}, std::size_t {5}, std::size_t {12}}) { W.ovBase[i][k].x = large ? 520 : 500; W.ovBase[i][k].width = large ? 735 : 660; }
+		W.ovBase[i][6].x = large ? 1264 : 1180;
+		W.ovY[i] = -9999;   // placed again
+	}
+}
+
 std::atomic<int> Mode {-1};   // TabMode once decided (first UI message), -1 = not yet
 bool InputOk = false;          // OptionsTabInit: SDK input listener + text session there (D2RLoader 1.4.2+)
 
 // UI thread: our tab was just selected.
 void __cdecl Opened(const D2RL::PluginContext* c, void*) noexcept {
+	const bool known = W.ok;
+	const int  before = SkLargeFont::PagePercent.load();
+	SkLargeFont::Refresh(c, Overlay);
 	if (!Lookup(c)) { Log("page not found - is the Skorbis Safeguards Bundle data mod installed (ticked in D2RMM)?"); return; }
+	if (known && before != SkLargeFont::PagePercent.load()) LargeFontChanged();
 	if (Mode.load() == static_cast<int>(TabMode::NoInput)) {
 		ShowNeedsLoader(c);
 		static bool told = false;
@@ -1836,7 +2060,7 @@ void __cdecl ClickLater(const D2RL::PluginContext* c, void* p) noexcept {
 }
 
 auto __cdecl KeyFilter(const D2RL::PluginContext*, const D2RL::Input::KeyEvent*, void*) noexcept -> D2RL::Input::KeyEventResult {
-	return (Active.load() && Typing.load()) || BoxOpen.load() ? D2RL::Input::KeyEventResult::Block : D2RL::Input::KeyEventResult::Continue;
+	return (Active.load() && (Typing.load() || PickOpen.load())) || BoxOpen.load() ? D2RL::Input::KeyEventResult::Block : D2RL::Input::KeyEventResult::Continue;
 }
 
 auto SkextCommand(D2R::Game::Client*, const D2RL::ConsoleCommandContext* command, void*) noexcept -> D2RL::ConsoleCommandResult {
@@ -1853,6 +2077,9 @@ auto SkextCommand(D2R::Game::Client*, const D2RL::ConsoleCommandContext* command
 		+ " | " + ExtLinkStatus() + " | " + SkInputStatus() + " | profile in use: \"" + OwnCfg("extensions", "profile", "") + "\"";
 	command->plugin->WriteConsoleMessage(state.c_str());
 	Log(state);
+	const std::string pages = "skext " + SharedPagesStatus();
+	command->plugin->WriteConsoleMessage(pages.c_str());
+	Log(pages);
 	std::string data = "skext data mod parts (when the tab last opened):";
 	for (int s = 0; s < SectionCount(); ++s) {
 		const int v = s < static_cast<int>(DataState.size()) ? DataState[static_cast<std::size_t>(s)] : -1;
@@ -1882,7 +2109,7 @@ auto OptionsTabOnUiMessage(const D2RL::PluginContext* context, const D2RL::Share
 		const bool ours = event->text != nullptr && std::strcmp(event->text, PageName) == 0;
 		if (Passthrough.exchange(false)) {   // our own replay after Apply / Discard on the box
 			if (ours) { (void)threads->runOnUiThread(context, Opened, nullptr); return false; }
-			Active.store(false); Typing.store(false); PopupOpen.store(false); BoxOpen.store(false);
+			Active.store(false); Typing.store(false); PopupOpen.store(false); PickOpen.store(false); BoxOpen.store(false);
 			(void)threads->runOnUiThread(context, RestoreGameButtons, nullptr);
 			return false;
 		}
@@ -1895,7 +2122,7 @@ auto OptionsTabOnUiMessage(const D2RL::PluginContext* context, const D2RL::Share
 		}
 		const bool was = Active.exchange(false);
 		Typing.store(false);
-		PopupOpen.store(false);
+		PopupOpen.store(false); PickOpen.store(false);
 		if (was) (void)threads->runOnUiThread(context, RestoreGameButtons, nullptr);
 		return false;
 	}
@@ -1911,6 +2138,8 @@ auto OptionsTabOnUiMessage(const D2RL::PluginContext* context, const D2RL::Share
 	}
 	return false;
 }
+
+#include "options_pad.inc"
 
 auto OptionsTabInit(const D2RL::PluginContext* context, bool inputOk) noexcept -> bool {
 	Ctx = context;
@@ -1930,6 +2159,7 @@ auto OptionsTabInit(const D2RL::PluginContext* context, bool inputOk) noexcept -
 		const D2RL::Input::KeyListenerRegistration kl {D2RL::Input::KeyListenerRegistrationSize, 0, KeyFilter, nullptr};
 		if (Input->registerKeyListener(context, &kl, &KeyListener) != D2RL::Input::Result::Success) Log("key listener could not be registered - hotkeys may fire while typing.");
 	}
+	PadInit(context);
 	if (!context->RegisterConsoleCommand("skext", SkextCommand, "Skorbis: Extensions tab state (skext)."))
 		context->LogInfo("Console command skext could not be registered.");
 	Log(inputOk ? "on (Options > Extensions; console skext)." : "this D2RLoader has no SDK input listener: the page will say it needs D2RLoader 1.4.2 or newer (console skext).");

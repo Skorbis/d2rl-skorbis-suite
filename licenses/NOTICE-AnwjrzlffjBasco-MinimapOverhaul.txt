@@ -1,0 +1,9 @@
+Skorbis UI Bundle - Automap
+
+The look of the Automap (a wide small map in the corner, map lines in full strength, a dark ground behind the big map) follows
+"Minimap Overhaul" by AnwjrzlffjBasco:
+
+    Minimap Overhaul 2.2 - AnwjrzlffjBasco - https://www.nexusmods.com/diablo2resurrected/mods/901
+
+Permissions on that page (checked 2026-12-25): the mod may be modified and its assets used as long as AnwjrzlffjBasco is credited
+as the creator. The code of our Automap is our own; no file of the original is in the bundle.

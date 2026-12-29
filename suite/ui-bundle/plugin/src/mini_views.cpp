@@ -10,14 +10,14 @@
 // default key) is down. It takes up space only then: the views above it move up, and down again on release. SDK InputService (press + release), no hook.
 // Each view = optional dark fill + gold frame with dark cell lines + a gold label above it (left side left-aligned, right side
 // right-aligned). Items: their real inventory picture ("Pictures", optional 35 % dark veil and dark-blue item backgrounds) or a
-// quality-coloured box ("Tiles"; the belt then shows the Belt Notches dots in their colours).
+// quality-coloured box ("Tiles"; the belt then shows the signs of the ground labels in the Belt Notches colours).
 //
-// Everything is a game widget. The data mod (option "Mini views") writes pools SkMv<v>Fill / Grid / Veil / Lbl, T## (item
+// Everything is a game widget. The data mod (option "Mini views") writes pools SkMv<v>Fill / Grid / Frame / Veil / Lbl, T## (item
 // backgrounds) and P## (pictures) per view v = C charm, B belt, I inventory, X cube - into HUDPanel AND into our own loader panel
 // skorbis-ui-bundle/MiniViews (priority -50: above the automap, below the windows and their side art). The plugin registers that
 // panel, keeps it open in game and uses it as the parent while its screen rect equals the HUD's; then an open window simply draws
 // over the views ([mini_views] behind_windows = true). Otherwise the HUD pools are used and a side hides while a window is open there.
-// Sprites: PANEL\Skorbis\minigrid_* / minifill_* / miniveil_* / minitint_* / minitile_* (tools/gen_miniview_sprites.py), item
+// Sprites: PANEL\Skorbis\minigrid_* / minigrid_own_* + miniframe_* (frame in an own colour) / minifill_* / miniveil_* / minitint_* / minitile_* (tools/gen_miniview_sprites.py), item
 // pictures ITEMS\... (item_art.inc, tools/gen_item_art.py).
 // SDK only, except the picture variant of rings, amulets, charms and jewels: one byte of the item data (SkorbisItemGfx,
 // advanced_stats.cpp, through the stat book's byte-checked unit route; checked on 3.4.95032).
@@ -25,7 +25,9 @@
 
 #include "bundle.h"
 #include "item_art.inc"
+#include "mod_files.h"
 #include "settings_model.h"
+#include "widget_tint.h"
 
 #include <D2RLPlugin/inventory.h>
 #include <D2RLPlugin/item.h>
@@ -62,6 +64,7 @@ using WH = D2RL::Widgets::WidgetHandle;
 constexpr WH None = D2RL::Widgets::InvalidHandle;
 const D2RL::PluginContext*    Ctx      = nullptr;
 const D2RL::OverlayService*   Overlay  = nullptr;
+const D2RL::PluginContext* UiCtx = nullptr;
 const D2RL::InventoryService* InvSvc   = nullptr;
 const D2RL::ItemService*      ItemSvc  = nullptr;
 const D2RL::PanelService*     PanelSvc = nullptr;
@@ -77,8 +80,11 @@ D2RL::Overlay::CallbackHandle FrameCb = D2RL::Overlay::InvalidCallbackHandle;
 // screen side, the screen bottom and between the stacked views. The label text sits ~15 units below the top of its 44-unit box,
 // so with labels on the upper view moves LabelSlackU less. No size setting: the game draws a sprite at its own size (no stretch).
 constexpr float CellU = 45.0f, FrameU = 4.0f, GapU = 18.0f, LabelH = 44.0f, LabelGap = 2.0f, LabelSlackU = 15.0f;
-constexpr float HudBottomU = 412.0f;     // hudpanelhd: anchor y 1, rect y -412 -> the screen bottom in HUD units
-constexpr float HudCentreU = 1454.0f;    // hudpanelhd: anchor x 0.5, rect x -1454 -> the screen centre in HUD units
+// hudpanelhd stands at the anchor 0.5 / 1 with the rect -1454 / -412, with a controller -1473 / -417: read from the HUD, these are only the start values
+constexpr float HudBottomU = 412.0f;     // the screen bottom in HUD units
+constexpr float HudCentreU = 1454.0f;    // the screen centre in HUD units
+// with a controller the two statues stand further out: the views that fit beside them stand in the corners, the wide ones above them, just over the wings
+constexpr float PadFreeU = 345.0f, PadWingsU = 325.0f, PadGapU = 6.0f;   // PadGapU: between the label of the cube and the inventory above it
 
 enum class Show : int { Off, On, Key };
 struct Settings {
@@ -87,13 +93,16 @@ struct Settings {
 	bool  behind = true;
 	bool  beltRight = false;   // "Belt side": the Belt view on top of the right stack instead of the left one
 	float opacity = 0.0f, offX = 0.0f, offY = 0.0f;
-	std::array<int, 8> notchPal {};      // tiles belt: Belt Notches colours (healing .. identify)
+	SkModel::Colour frame {};     // FrameDefault = the picture as it is drawn
+	std::array<SkModel::Colour, 8> notch {};   // tiles belt: Belt Notches colours (healing .. identify)
 	std::uint32_t gen = 0xFFFFFFFF;
 } Cfg;
 
 const char* const NotchKeys[8] = {"healing_color", "mana_color", "rejuv_color", "thawing_color", "antidote_color", "stamina_color",
 	"townportal_color", "identify_color"};
 const char* const NotchDefaults[8] = {"220,40,40", "50,90,240", "170,60,220", "240,210,60", "60,200,70", "240,240,240", "60,110,255", "230,50,50"};
+
+const char* const FrameDefault = "144,127,83";
 
 auto ReadShow(const char* key) -> Show {   // "true" / "false" / "key"
 	const std::string v = SkorbisCfg(Sect, key, "true");
@@ -115,7 +124,8 @@ void ReadSettings() {
 	s.offY    = SkorbisCfgFloat(Sect, "offset_y", 0.0f);
 	s.behind  = SkorbisCfgBool(Sect, "behind_windows", true);
 	s.beltRight = SkorbisCfg(Sect, "belt_side", "left") == "right";
-	for (int k = 0; k < 8; ++k) s.notchPal[static_cast<std::size_t>(k)] = SkModel::PaletteIndex(SkorbisCfg("belt_notches", NotchKeys[k], NotchDefaults[k]));
+	s.frame   = SkModel::RgbOr(SkorbisCfg(Sect, "frame_color", FrameDefault), FrameDefault);
+	for (int k = 0; k < 8; ++k) s.notch[static_cast<std::size_t>(k)] = SkModel::RgbOr(SkorbisCfg("belt_notches", NotchKeys[k], NotchDefaults[k]), NotchDefaults[k]);
 	s.gen = SkorbisCfgGeneration();
 	Cfg = s;
 }
@@ -140,8 +150,8 @@ auto BeltRowsByCode(std::uint32_t code) -> int {   // same table as belt_notches
 	if (c == "mbl" || c == "tbl") return 3;
 	return 4;
 }
-// tiles belt: the Belt Notches dot sprite of the item (filled = potion, hollow = scroll, palette index from its colour setting)
-auto BeltDot(std::uint32_t code) -> std::string {
+// tiles belt: the drawn sign of the item, the one of the ground labels (tools/gen_belt_signs.py; red, tint = the colour of its kind in Belt Notches)
+auto BeltSign(std::uint32_t code, SkModel::Colour& tint) -> std::string {
 	const std::string c = Code3(code);
 	int k = -1;
 	if (c == "tsc") k = 6;
@@ -153,9 +163,8 @@ auto BeltDot(std::uint32_t code) -> std::string {
 	else if (c.size() == 3 && c[0] == 'h' && c[1] == 'p') k = 0;
 	else if (c.size() == 3 && c[0] == 'm' && c[1] == 'p') k = 1;
 	if (k < 0) return "PANEL\\Skorbis\\Notch_dot_other";
-	char b[48];
-	std::snprintf(b, sizeof(b), "PANEL\\Skorbis\\Notch_dot_%c%02d", k >= 6 ? 'h' : 'c', Cfg.notchPal[static_cast<std::size_t>(k)]);
-	return b;
+	tint = Cfg.notch[static_cast<std::size_t>(k)];
+	return "PANEL\\Skorbis\\belt_sign_" + c;
 }
 auto QualityName(D2RL::Items::Quality q) -> const char* {
 	switch (q) {
@@ -187,25 +196,42 @@ auto VariantIndex(const D2RL::Items::ItemInfo& it, int n) -> int {
 	return g < 0 ? 0 : g % n;
 }
 
+// the three keys share one picture in the game; a data mod can give each its own (then it is used)
+auto KeyPicture(const std::string& code) -> const char* {
+	static const char* const Own[3] {"ITEMS\\misc\\key\\sk_key_terror", "ITEMS\\misc\\key\\sk_key_hate", "ITEMS\\misc\\key\\sk_key_destruction"};
+	if (code != "pk1" && code != "pk2" && code != "pk3") return nullptr;
+	static const bool there = [] {
+		if (Overlay == nullptr || UiCtx == nullptr || !D2RL::HasOverlayServiceField(Overlay, D2RL::OverlayServiceLoadImageFieldEnd)) return false;
+		D2RL::Overlay::ImageHandle image = D2RL::Overlay::InvalidImageHandle;
+		if (Overlay->loadImage(UiCtx, "data/hd/global/ui/items/misc/key/sk_key_terror.sprite", 0, &image, nullptr) != D2RL::Overlay::Result::Success) return false;
+		(void)Overlay->releaseImage(UiCtx, image);
+		return true;
+	}();
+	return there ? Own[code[2] - '1'] : nullptr;
+}
+
 auto PictureOf(const D2RL::Items::ItemInfo& it) -> std::string {
 	const std::string code = Code3(it.code);
 	const SkArtBase* base = FindBase(code);
 	const char* own = nullptr;
-	if (it.qualityRecordId >= 0) {
+	if (it.qualityRecordId >= 0 && (it.stateFlags & D2RL::Items::ItemStateIdentified) != 0) {   // an unidentified one shows the plain picture, like in the inventory
 		if (it.quality == D2RL::Items::Quality::Unique) own = FindOwn(SkArtUniques, it.qualityRecordId);
 		else if (it.quality == D2RL::Items::Quality::Set) own = FindOwn(SkArtSets, it.qualityRecordId);
 	}
 	if (own != nullptr) return own;
+	if (const char* key = KeyPicture(code); key != nullptr) return key;
 	if (base == nullptr) return {};
 	if (base->variants > 0) return std::string(base->sprite) + std::to_string(VariantIndex(it, base->variants) + 1);
 	return base->sprite;
 }
 
-struct Item { int view, x, y, w, h; std::string picture, tile; int gfx = -2; std::string code; };
+struct Item { int view, x, y, w, h; std::string picture, tile; int gfx = -2; std::string code; SkModel::Colour tint = SkModel::AsDrawn; };
 
 struct Snapshot {
 	bool valid = false;
 	D2RL::Widgets::ScreenRect hud {};
+	float bottom = HudBottomU, centre = HudCentreU;
+	bool pad = false;                                 // the HUD of the controller
 	int beltRows = 1;
 	bool charm = false;   // the charm view is wanted and our Charm Inventory module is active
 	int charmW = 10, charmH = 4;
@@ -219,7 +245,8 @@ struct Snapshot {
 // Some only exist after their first open -> a missing one is looked up again every ~1.5 s.
 constexpr const char* LeftPanels[] = {"BankExpansionLayout", "BankOriginalLayout", "CharacterStatsPanel", "HirelingInventoryPanel",
 	"HoradricCubeLayout", "VendorPanelLayout", "QuestLogPanelExpansion", "QuestLogPanelOriginal", "WaypointsPanelExpansion",
-	"WaypointsPanelOriginal", "PartyPanel", "TradeLayout", "HireMenuPanel", "ImbueItemsPanel", "ScrollOfInifuss"};
+	"WaypointsPanelOriginal", "PartyPanel", "TradeLayout", "HireMenuPanel", "ImbueItemsPanel", "ScrollOfInifuss",
+	"skorbis-safeguards-bundle/VaultPanel", "skorbis-safeguards-bundle/VaultPad"};
 constexpr const char* RightPanels[] = {"PlayerInventoryExpansionLayout", "PlayerInventoryOriginalLayout", "SkillsTreePanel"};
 constexpr int NumLeft = static_cast<int>(std::size(LeftPanels)), NumRight = static_cast<int>(std::size(RightPanels)), NumCover = NumLeft + NumRight;
 auto CoverName(int i) -> const char* { return i < NumLeft ? LeftPanels[i] : RightPanels[i - NumLeft]; }
@@ -246,6 +273,12 @@ auto ReadSnapshot(const D2RL::PluginContext* context, WH hud, Snapshot& s) -> bo
 	D2RL::PlayerHandle player = D2RL::InvalidPlayerHandle;
 	if (InvSvc->getLocalPlayer(context, &player) != D2RL::Inventory::Result::Success) return false;
 	if (widgets->getWidgetScreenRect(context, hud, &s.hud) != D2RL::Widgets::Result::Success || s.hud.width <= 0) return false;
+	D2RL::Widgets::Rect place {};
+	if (widgets->getWidgetRect(context, hud, &place) == D2RL::Widgets::Result::Success && place.x < 0 && place.y < 0) {
+		s.centre = static_cast<float>(-place.x);
+		s.bottom = static_cast<float>(-place.y);
+		s.pad    = place.y < -static_cast<int>(HudBottomU);
+	}
 	D2RL::ItemHandle belt = D2RL::InvalidItemHandle;
 	if (InvSvc->getEquippedItem(context, player, 8, &belt) == D2RL::Inventory::Result::Success && belt != D2RL::InvalidItemHandle) {
 		D2RL::Items::ItemInfo info {};
@@ -277,7 +310,7 @@ auto ReadSnapshot(const D2RL::PluginContext* context, WH hud, Snapshot& s) -> bo
 		case D2RL::Items::ItemContainer::Belt:
 			if (it.x < 0 || it.x >= 16) continue;
 			m.view = VBelt; m.x = it.x % 4; m.y = it.x / 4;   // row 0 = the HUD row = BOTTOM of the view (flipped in Apply)
-			m.tile = BeltDot(it.code);
+			m.tile = BeltSign(it.code, m.tint);
 			break;
 		case D2RL::Items::ItemContainer::Inventory:  m.view = VInv; break;
 		case D2RL::Items::ItemContainer::Cube:       m.view = VCube; break;
@@ -307,7 +340,7 @@ struct Box { bool on = false; float l = 0, t = 0; int cols = 0, rows = 0; float 
 void Layout(const Snapshot& s, std::array<Box, 4>& box) {
 	const float u  = s.hud.width / 2952.0f;               // screen px per HUD unit
 	const float sl = -s.hud.x / u;                        // screen left edge in HUD units
-	const float sr = s.hud.x / u + 2.0f * HudCentreU;     // screen right edge (the HUD is anchored at the screen centre)
+	const float sr = s.hud.x / u + 2.0f * s.centre;       // screen right edge (the HUD is anchored at the screen centre)
 	const float c = CellU, f = FrameU;
 	const float ox = Cfg.offX / u, oy = Cfg.offY / u;
 	const float gap = GapU;
@@ -321,15 +354,19 @@ void Layout(const Snapshot& s, std::array<Box, 4>& box) {
 	for (std::size_t v = 0; v < 4; ++v) if (show[v] == Show::Key && !s.held) box[v].on = false;
 	// a covered side keeps its geometry (nothing jumps) but is drawn off - unless the views sit in the own panel under the windows
 	const bool hideLeft = s.leftCovered && !s.behind, hideRight = s.rightCovered && !s.behind;
-	// bottom-up per side; the Belt is always the top view of its side ("Belt side" Left / Right)
+	// bottom-up per side; the Belt is always the top view of its side ("Belt side" Left / Right), but not with a controller (see above)
 	const std::array<View, 3> leftStack {VCharm, Cfg.beltRight ? VCount : VBelt, VCount};
 	const std::array<View, 3> rightStack {VInv, VCube, Cfg.beltRight ? VBelt : VCount};
 	for (const auto& stack : {leftStack, rightStack}) {
-		float y = HudBottomU - gap + oy;
-		for (View v : stack) {
+		float y = s.bottom - gap + oy;
+		const auto wide = [&](View v) { return s.pad && static_cast<float>(box[v].cols) * c + 2 * f + gap > PadFreeU; };
+		std::array<View, 3> order = stack;
+		std::stable_partition(order.begin(), order.end(), [&](View v) { return v != VCount && !wide(v); });   // with a controller the small ones first
+		for (View v : order) {
 			if (v == VCount) continue;
 			Box& b = box[v];
 			if (!b.on) continue;
+			if (wide(v)) y = std::min(y + (b.right && y < s.bottom - gap + oy ? gap - PadGapU : 0.0f), s.bottom - gap + oy - PadWingsU);
 			const float w = b.cols * c + 2 * f, h = b.rows * c + 2 * f;
 			b.t = y - h;
 			b.l = b.right ? sr - gap - ox - w : sl + gap + ox;
@@ -343,10 +380,10 @@ void Layout(const Snapshot& s, std::array<Box, 4>& box) {
 // Handles are looked up lazily (only for widgets actually shown) and kept; a fresh lookup only after the parent changes or a
 // setter fails (UI rebuild).
 constexpr int MaxHandles = 600;
-struct WState { std::string name; WH h = None; bool tried = false; std::string file; D2RL::Widgets::Rect box {}; bool shown = false; std::string text; };
+struct WState { std::string name; WH h = None; bool tried = false; std::string file; D2RL::Widgets::Rect box {}; bool shown = false; std::string text; SkModel::Colour tint = SkModel::AsDrawn; };
 struct Pool {
 	WH hud = None;
-	std::array<WState, 4> fill, grid, label, veil;
+	std::array<WState, 4> fill, grid, frame, label, veil;   // frame: only for a frame in an own colour
 	WState beltLabelR;   // right-aligned copy of the Belt label for "Belt side" Right
 	std::array<std::vector<WState>, 4> tint, pic;
 	bool ok = false, broken = false;
@@ -358,7 +395,6 @@ std::atomic_bool PollQueued {false};
 Clock::time_point LastPoll {};
 std::mutex LogLock;
 Snapshot   LastSnap;
-const D2RL::PluginContext* UiCtx = nullptr;
 
 auto Rect(float l, float t, float w, float h) -> D2RL::Widgets::Rect {
 	return {static_cast<int32_t>(std::lround(l)), static_cast<int32_t>(std::lround(t)), static_cast<int32_t>(std::lround(w)), static_cast<int32_t>(std::lround(h))};
@@ -383,13 +419,14 @@ void Hide(const D2RL::PluginContext* context, WState& w) {
 	Check(widgets->setWidgetVisible(context, w.h, false));
 	w.shown = false;
 }
-void ShowImage(const D2RL::PluginContext* context, WState& w, const std::string& file, const D2RL::Widgets::Rect& box) {
+void ShowImage(const D2RL::PluginContext* context, WState& w, const std::string& file, const D2RL::Widgets::Rect& box, const SkModel::Colour& tint = SkModel::AsDrawn) {
 	if (!Ensure(w)) return;
 	if (file != w.file || !SameRect(box, w.box)) {
 		Check(widgets->setWidgetRect(context, w.h, &box));
 		Check(widgets->setImageSprite(context, w.h, file.c_str(), &box));
 		w.file = file; w.box = box;
 	}
+	if (!(tint == w.tint)) { (void)SkTint(context, widgets, w.h, tint.r, tint.g, tint.b); w.tint = tint; }
 	if (!w.shown) { Check(widgets->setWidgetVisible(context, w.h, true)); w.shown = true; }
 }
 void ShowText(const D2RL::PluginContext* context, WState& w, const char* text, const D2RL::Widgets::Rect& box) {
@@ -409,6 +446,7 @@ auto Reset(const D2RL::PluginContext* context, WH parent) -> bool {
 		const std::size_t vi = static_cast<std::size_t>(v);
 		std::snprintf(name, sizeof(name), "SkMv%cFill", ViewChar[v]); P.fill[vi].name = name;
 		std::snprintf(name, sizeof(name), "SkMv%cGrid", ViewChar[v]); P.grid[vi].name = name;
+		std::snprintf(name, sizeof(name), "SkMv%cFrame", ViewChar[v]); P.frame[vi].name = name;
 		std::snprintf(name, sizeof(name), "SkMv%cLbl", ViewChar[v]);  P.label[vi].name = name;
 		if (v == VBelt) P.beltLabelR.name = "SkMvBLblR";
 		std::snprintf(name, sizeof(name), "SkMv%cVeil", ViewChar[v]); P.veil[vi].name = name;
@@ -425,7 +463,7 @@ auto Reset(const D2RL::PluginContext* context, WH parent) -> bool {
 
 void HideAll(const D2RL::PluginContext* context) {
 	for (std::size_t v = 0; v < 4; ++v) {
-		Hide(context, P.fill[v]); Hide(context, P.grid[v]); Hide(context, P.label[v]); Hide(context, P.veil[v]); Hide(context, P.beltLabelR);
+		Hide(context, P.fill[v]); Hide(context, P.grid[v]); Hide(context, P.frame[v]); Hide(context, P.label[v]); Hide(context, P.veil[v]); Hide(context, P.beltLabelR);
 		for (auto& w : P.pic[v]) Hide(context, w);
 		for (auto& w : P.tint[v]) Hide(context, w);
 	}
@@ -442,13 +480,17 @@ void Apply(const D2RL::PluginContext* context, const Snapshot& s) {
 	for (int v = 0; v < 4; ++v) {
 		const Box& b = box[static_cast<std::size_t>(v)];
 		const std::size_t vi = static_cast<std::size_t>(v);
-		if (!b.on) { Hide(context, P.fill[vi]); Hide(context, P.grid[vi]); Hide(context, P.label[vi]); Hide(context, P.veil[vi]); continue; }
+		if (!b.on) { Hide(context, P.fill[vi]); Hide(context, P.grid[vi]); Hide(context, P.frame[vi]); Hide(context, P.label[vi]); Hide(context, P.veil[vi]); continue; }
 		const std::string vname = v == VCharm ? "charm_" + std::to_string(b.cols) + "x" + std::to_string(b.rows) : v == VInv ? "inv" : v == VCube ? "cube" : "belt" + std::to_string(b.rows);
 		const float w = b.cols * b.cell + 2 * b.frame, h = b.rows * b.cell + 2 * b.frame;
 		const auto cells = Rect(b.l + b.frame, b.t + b.frame, b.cols * b.cell, b.rows * b.cell);
 		if (Cfg.opacity < 0.05f) Hide(context, P.fill[vi]);   // "Dark box" 0 = only the grid and the items on the world
 		else ShowImage(context, P.fill[vi], "PANEL\\Skorbis\\minifill_" + vname + "_" + std::to_string(alpha), cells);
-		ShowImage(context, P.grid[vi], "PANEL\\Skorbis\\minigrid_" + vname, Rect(b.l, b.t, w, h));
+		// a frame in an own colour: the grid with a black frame, over it a red one with the colour (its rim is see-through = the dark shade)
+		const bool own = !(Cfg.frame == SkModel::RgbOr("", FrameDefault)) && Ensure(P.frame[vi]);
+		ShowImage(context, P.grid[vi], (own ? "PANEL\\Skorbis\\minigrid_own_" : "PANEL\\Skorbis\\minigrid_") + vname, Rect(b.l, b.t, w, h));
+		if (own) ShowImage(context, P.frame[vi], "PANEL\\Skorbis\\miniframe_" + vname, Rect(b.l, b.t, w, h), Cfg.frame);
+		else Hide(context, P.frame[vi]);
 		if (Cfg.dim && !Cfg.tiles) ShowImage(context, P.veil[vi], "PANEL\\Skorbis\\miniveil_" + vname, cells);
 		else Hide(context, P.veil[vi]);
 		// the Belt label widget is left-aligned; on the right side its right-aligned copy is used
@@ -471,8 +513,8 @@ void Apply(const D2RL::PluginContext* context, const Snapshot& s) {
 		const float cw = m.w * b.cell, ch = m.h * b.cell;
 		if (Cfg.tiles) {
 			if (m.view == VBelt) {
-				const float d = b.cell * 0.42f;
-				ShowImage(context, P.pic[vi][static_cast<std::size_t>(used[vi]++)], m.tile, Rect(l + (cw - d) / 2, t + (ch - d) / 2, d, d));
+				const float d = m.tint == SkModel::AsDrawn ? b.cell * 0.42f : 41.0f;   // the dot of anything else, a sign
+				ShowImage(context, P.pic[vi][static_cast<std::size_t>(used[vi]++)], m.tile, Rect(l + (cw - d) / 2, t + (ch - d) / 2, d, d), m.tint);
 			} else {
 				const float in = 2.0f;
 				ShowImage(context, P.pic[vi][static_cast<std::size_t>(used[vi]++)], m.tile, Rect(l + in, t + in, cw - 2 * in, ch - 2 * in));
@@ -519,7 +561,7 @@ bool StaleCheckOff = false;   // safety: 6 hits within 40 polls = the rects neve
 // The own panel: opened while in game (the game may close it, e.g. on a new game -> opened again, at most every ~1.5 s). Usable
 // only while its screen rect equals HUDPanel's (the pools' rects are HUD units). A missing layout or a rect mismatch = given up
 // for this run (logged once) -> the HUD pools.
-int  MvTry = 0;
+int  MvTry = 0, MvAway = 0;   // MvAway: polls in a row with another place than the HUD (while the game changes between mouse and controller)
 bool MvBad = false, MvInUse = false;
 std::string MvState = "not registered";
 void MvGiveUp(const D2RL::PluginContext* context, const char* why) {
@@ -551,11 +593,13 @@ auto OwnPanel(const D2RL::PluginContext* context, WH hud, WH& out) -> bool {
 	if (widgets->getWidgetScreenRect(context, hud, &a) != D2RL::Widgets::Result::Success
 		|| widgets->getWidgetScreenRect(context, h, &b) != D2RL::Widgets::Result::Success) { MvState = "open, no screen rect"; return false; }
 	if (std::fabs(a.x - b.x) > 2 || std::fabs(a.y - b.y) > 2 || std::fabs(a.width - b.width) > 2 || std::fabs(a.height - b.height) > 2) {
+		if (++MvAway < 20) { MvState = "open, not at the HUD's place yet"; return false; }
 		char why[160];
 		std::snprintf(why, sizeof(why), "screen rect %.0f,%.0f %.0fx%.0f differs from the HUD's %.0f,%.0f %.0fx%.0f", b.x, b.y, b.width, b.height, a.x, a.y, a.width, a.height);
 		MvGiveUp(context, why);
 		return false;
 	}
+	MvAway = 0;
 	MvState = "open, in use";
 	out = h;
 	return true;
@@ -709,6 +753,7 @@ auto Items() -> std::vector<SkModel::Item> {
 		E("Items shown as", Sect, "style", "pictures", {{"pictures", "Pictures"}, {"tiles", "Tiles"}}),
 		B("Dim pictures", Sect, "picture_dim", "true"), B("Item backgrounds", Sect, "item_background", "false"),
 		B("Labels", Sect, "show_labels", "true"),
+		C("Frame colour", Sect, "frame_color", FrameDefault, false),
 		N("Dark box", Sect, "opacity", "0.0", 0.0f, 1.0f, 0.05f, U::Percent),
 		H("Position nudge"),
 		N("Left / right", Sect, "offset_x", "0", -200, 200, 5, U::Px, true), N("Up / down", Sect, "offset_y", "0", -200, 200, 5, U::Px, true)})
@@ -746,7 +791,10 @@ auto MiniViewsInit(const D2RL::PluginContext* context) noexcept -> bool {
 		return false;
 	}
 	// own panel under the window art (load time only - the loader takes panel registrations from D2RLoaderLoadPlugin)
-	if (context->QueryService(&PanelSvc) == D2RL::ServiceQueryResult::Success && D2RL::HasPanelServiceField(PanelSvc, D2RL::PanelServiceClosePanelFieldEnd)) {
+	if (SkMod::HasLayout(L"skorbis-ui-bundle\\miniviewshd.json") == SkMod::Tri::No) {
+		PanelSvc = nullptr;
+		MvState = "not installed (D2RMM option Mini views)";
+	} else if (context->QueryService(&PanelSvc) == D2RL::ServiceQueryResult::Success && D2RL::HasPanelServiceField(PanelSvc, D2RL::PanelServiceClosePanelFieldEnd)) {
 		D2RL::Panels::PanelRegistration pr {};
 		pr.structSize = D2RL::Panels::PanelRegistrationSize;
 		pr.flags      = D2RL::Panels::PanelFlags::None;

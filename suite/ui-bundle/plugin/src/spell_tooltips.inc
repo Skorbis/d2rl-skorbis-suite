@@ -672,15 +672,21 @@ static auto SetAttackTips(const D2RL::PluginContext* context, D2RL::Widgets::Wid
 // "Buff: <name> level N" + where the level comes from (base, items, other), and for buffs with element damage (Venom ...)
 // the base damage at that level. castLevel > 0 = the level stored on the state (item procs such as Treachery's level 15
 // Venom / Fade): then "Source: Item (proc)" replaces the sources. Lines top-down (the caller reverses them).
-auto BuffSkillSummary(std::int32_t skillId, std::int32_t castLevel, bool itemProc, std::vector<std::string>& lines) -> bool {
+// sourceKind 2 (a mercenary or summon) and 3 (another player): their name is the source, your own levels do not matter.
+auto BuffSkillSummary(std::int32_t skillId, std::int32_t castLevel, bool itemProc, int sourceKind, bool merc, const std::string& ownerName,
+	std::vector<std::string>& lines) -> bool {
 	const SpellData* spell = nullptr;
 	for (const SpellData& s : Spells) if (s.id == skillId) { spell = &s; break; }
 	std::int32_t own = 0, hard = 0;
 	const bool known = NativePlayerSkillLevel(skillId, own, hard) && own > 0;
 	const int level = castLevel;   // the level at the cast: it does not follow your skill level afterwards
 	const std::string name = spell != nullptr ? std::string(spell->name) : SkillNameOf(skillId);
+	const bool foreign = sourceKind == 2 || sourceKind == 3;
+	const std::string caster = CGrey + "Source: " + CGold + (sourceKind == 3 ? "Player" : merc ? "Mercenary" : "Summon")
+		+ (ownerName.empty() ? std::string() : CWhite + " (" + CBlue + ownerName + CWhite + ")");
 	if (level <= 0) {
 		lines.push_back(CGold + "Buff: " + COrange + name);
+		if (foreign) lines.push_back(caster);
 		return true;
 	}
 	lines.push_back(CGold + "Buff: " + COrange + name + CWhite + " level " + CBlue + Num(level));
@@ -695,7 +701,9 @@ auto BuffSkillSummary(std::int32_t skillId, std::int32_t castLevel, bool itemPro
 		}
 	};
 	// "Source: Player (<name>)" for your own cast, "Source: Item (proc)" for a chance-to-cast proc.
-	if (itemProc || !known) {
+	if (foreign) {
+		lines.push_back(caster);
+	} else if (itemProc || !known) {
 		lines.push_back(CGrey + "Source: " + CGold + "Item" + CWhite + " (" + CBlue + "proc" + CWhite + ")"
 			+ (known ? CGrey + " your skill level: " + Num(own) : std::string()));
 	} else if (known) {   // also for skills without a spell-table row (Tiger Strike, Maul ...)

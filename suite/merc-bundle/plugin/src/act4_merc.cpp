@@ -67,7 +67,7 @@ auto RowsThere(const D2RL::PluginContext* context) -> bool {
 // ---- Tyrael's menu line (UI thread) ---------------------------------------------------------------------------------------------
 
 void __cdecl OnHireLine(const D2RL::PluginContext* context, const D2RL::Panels::NpcMenuEvent*, void*) noexcept {
-	if (GameHas(context, HireWindowRva, HireWindowBytes)) (void)reinterpret_cast<HireWindowFn>(context->exeBase + HireWindowRva)(static_cast<char>(Tab::Bank::Rotw));
+	if (SkCall::May(context, HireWindowRva, HireWindowBytes)) (void)reinterpret_cast<HireWindowFn>(context->exeBase + HireWindowRva)(static_cast<char>(Tab::Bank::Rotw));
 }
 
 auto QuestDone(const D2RL::PluginContext* context) -> bool {
@@ -109,7 +109,7 @@ void __cdecl OnGameplay(const D2RL::PluginContext* context, const D2RL::Lifecycl
 
 auto Open(const D2RL::PluginContext* context) -> std::string {
 	if (!GameHas(context, RowRva, Stock)) return "the game's NPC table is not the one of build 3.4.95032, or another plugin changed it";
-	if (!GameHas(context, HireWindowRva, HireWindowBytes)) return "the game's hire window function is not the one of build 3.4.95032, or another plugin changed it";
+	if (!SkCall::May(context, HireWindowRva, HireWindowBytes)) return "the game's hire window function is not the one of build 3.4.95032, or another plugin changed it";
 	unsigned char want[sizeof(Stock)];
 	std::memcpy(want, Stock, sizeof(want));
 	want[HiresAt] = 0x01;

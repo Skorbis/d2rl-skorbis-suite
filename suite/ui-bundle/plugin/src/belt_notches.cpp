@@ -3,7 +3,8 @@
 // Small marks on the four HUD belt slots: one per belt ROW (only as many as the worn belt has, 1-4), next potion first.
 // Filled = potion, coloured by type; scrolls = hollow (Town Portal, Identify); an empty row = dark.
 // The data mod (option "Belt notches") adds 16 image widgets SkNotch00-15 to HUDPanel; the plugin places them and points
-// them at our notch sprites (PANEL\Skorbis\Notch_<dot|barh|barv>_<c|h><palette index> / _other / _empty). The game draws
+// them at our notch sprites (PANEL\Skorbis\Notch_<dot|barh|barv>_<fill|ring> / _other / _empty; fill and ring are red and get the
+// colour of the setting, any "r, g, b", through setImageColor). The game draws
 // them in the HUD layer, so windows, menus and tooltips cover them like any HUD part.
 // SDK only (no hooks): UI thread ~10 times a second - equipped belt (body location 8), Belt container items
 // (ItemInfo.x = slot 0..15: column x % 4, row x / 4).
@@ -12,6 +13,7 @@
 
 #include "bundle.h"
 #include "settings_model.h"
+#include "widget_tint.h"
 
 #include <D2RLPlugin/inventory.h>
 #include <D2RLPlugin/item.h>
@@ -45,7 +47,7 @@ struct Settings {
 	float scale   = 1.0f;
 	float offX    = 0.0f;
 	float offY    = 0.0f;
-	int   pal[8]  = {};      // palette index per kind Healing..Identify
+	SkModel::Colour colour[8] {};   // per kind Healing..Identify
 } Cfg;
 std::uint32_t CfgGen = 0xFFFFFFFF;
 
@@ -61,7 +63,7 @@ void ReadSettings() {
 	if (s.scale < 0.1f) s.scale = 1.0f;
 	s.offX    = SkorbisCfgFloat(Sect, "offset_x", 0.0f);
 	s.offY    = SkorbisCfgFloat(Sect, "offset_y", 0.0f);
-	for (int k = 0; k < 8; ++k) s.pal[k] = SkModel::PaletteIndex(SkorbisCfg(Sect, ColourKeys[k], ColourDefaults[k]));
+	for (int k = 0; k < 8; ++k) s.colour[k] = SkModel::RgbOr(SkorbisCfg(Sect, ColourKeys[k], ColourDefaults[k]), ColourDefaults[k]);
 	Cfg = s;
 }
 
@@ -100,8 +102,13 @@ struct Snapshot {
 	bool                 valid = false;
 	int                  rows  = 1;
 	float                unitsPerPx = 1.0f;   // HUD layout units per screen pixel (2952 / HUDPanel width)
+	bool                 pad = false;         // the HUD of the game's controller layout
 	std::array<Kind, 16> slot {};
 };
+
+// the first slot of the belt in HUD layout units and the way to the next one: hudpanelhd.json and controller/hudpanelhd.json
+struct BeltPlace { int widgetX; float x, y, step; };
+constexpr BeltPlace MouseBelt {1704, 1704 + 12, 278 + 6, 125}, PadBelt {1591, 1591 + 12, 263 + 6, 130};
 
 auto CollectBelt(const D2RL::PluginContext*, const D2RL::Items::ItemInfo* item, void* user) noexcept -> D2RL::Inventory::IterationAction {
 	auto* s = static_cast<Snapshot*>(user);
@@ -121,6 +128,10 @@ auto ReadSnapshot(const D2RL::PluginContext* context, Snapshot& s) -> bool {
 	if (widgets->getWidgetState(context, panel, &st) == D2RL::Widgets::Result::Success && !st.visible) return false;
 	D2RL::Widgets::ScreenRect sr {};
 	if (widgets->getWidgetScreenRect(context, panel, &sr) == D2RL::Widgets::Result::Success && sr.width > 0) s.unitsPerPx = 2952.0f / sr.width;
+	D2RL::Widgets::WidgetHandle bar = D2RL::Widgets::InvalidHandle;
+	D2RL::Widgets::Rect         at {};
+	s.pad = widgets->findWidget(context, panel, "Belt", &bar) == D2RL::Widgets::Result::Success
+		&& widgets->getWidgetRect(context, bar, &at) == D2RL::Widgets::Result::Success && at.x == PadBelt.widgetX;
 	D2RL::ItemHandle belt = D2RL::InvalidItemHandle;
 	if (InvSvc->getEquippedItem(context, player, 8, &belt) == D2RL::Inventory::Result::Success && belt != D2RL::InvalidItemHandle) {
 		D2RL::Items::ItemInfo info {};
@@ -139,20 +150,17 @@ auto ReadSnapshot(const D2RL::PluginContext* context, Snapshot& s) -> bool {
 }
 
 // ---- the 16 widgets -------------------------------------------------------------------------------------------------
-struct NotchState { std::string file; D2RL::Widgets::Rect box {}; bool shown = false; };
+struct NotchState { std::string file; D2RL::Widgets::Rect box {}; bool shown = false; SkModel::Colour tint = SkModel::AsDrawn; };
 std::array<NotchState, 16> Cache {};
 int  Rebuilds = 0;
+bool TintOk = true;
 D2RL::Widgets::Rect LastSeen {}, LastSet {};   // skbelt: the rects of the last rebuild seen
 bool MissingLogged = false;
 Snapshot Last {};
 
 auto SpriteFor(Kind kind, const char* shape) -> std::string {
 	std::string file = std::string("PANEL\\Skorbis\\Notch_") + shape + "_";
-	if (kind >= Healing && kind <= Identify) {
-		char pal[8];
-		std::snprintf(pal, sizeof(pal), "%c%02d", (kind == TownPortal || kind == Identify) ? 'h' : 'c', Cfg.pal[kind - Healing]);
-		return file + pal;
-	}
+	if (kind >= Healing && kind <= Identify) return file + (kind == TownPortal || kind == Identify ? "ring" : "fill");
 	return file + (kind == Other ? "other" : "empty");
 }
 
@@ -200,8 +208,9 @@ void Apply(const D2RL::PluginContext* context, const Snapshot& s) {
 			continue;
 		}
 		// HUD layout units; the nudge is in screen pixels
-		const float cellL = 1704 + 12 + col * 125 + Cfg.offX * s.unitsPerPx;
-		const float cellT = 278 + 6 + Cfg.offY * s.unitsPerPx;
+		const BeltPlace& belt = s.pad ? PadBelt : MouseBelt;
+		const float cellL = belt.x + col * belt.step + Cfg.offX * s.unitsPerPx;
+		const float cellT = belt.y + Cfg.offY * s.unitsPerPx;
 		float cx, cy, w, hh;
 		const char* shape;
 		if (Cfg.pos == Settings::Right) {   // bottom-up on the slot's right edge
@@ -214,13 +223,16 @@ void Apply(const D2RL::PluginContext* context, const Snapshot& s) {
 			cx = cellL + 49 - (s.rows - 1) * step / 2 + row * step; cy = Cfg.pos == Settings::Top ? cellT - 9.0f * sc : cellT + 98 + 9.0f * sc;
 			shape = Cfg.bars ? "barh" : "dot";
 		}
-		const std::string file = SpriteFor(s.slot[static_cast<std::size_t>(i)], shape);
+		const Kind kind = s.slot[static_cast<std::size_t>(i)];
+		const std::string file = SpriteFor(kind, shape);
+		const SkModel::Colour tint = kind >= Healing && kind <= Identify ? Cfg.colour[kind - Healing] : SkModel::AsDrawn;
 		const D2RL::Widgets::Rect box {static_cast<int32_t>(cx - w / 2), static_cast<int32_t>(cy - hh / 2), static_cast<int32_t>(w + 0.5f), static_cast<int32_t>(hh + 0.5f)};
 		if (file != c.file || box.x != c.box.x || box.y != c.box.y || box.width != c.box.width || box.height != c.box.height) {
 			widgets->setWidgetRect(context, h, &box);
 			widgets->setImageSprite(context, h, file.c_str(), &box);
 			c.file = file; c.box = box;
 		}
+		if (!(tint == c.tint)) { TintOk = SkTint(context, widgets, h, tint.r, tint.g, tint.b); c.tint = tint; }
 		if (!c.shown) { widgets->setWidgetVisible(context, h, true); c.shown = true; }
 	}
 }
@@ -246,9 +258,9 @@ void __cdecl OnFrame(const D2RL::PluginContext* context, const D2RL::Overlay::Fr
 
 void __cdecl LogNow(const D2RL::PluginContext* context, void*) noexcept {
 	char line[200];
-	std::snprintf(line, sizeof(line), "skbelt: %s, style %s, position %s, scale %.2f, nudge %.0f/%.0f; belt rows %d (%s); UI rebuilds %d",
+	std::snprintf(line, sizeof(line), "skbelt: %s, style %s, position %s, scale %.2f, nudge %.0f/%.0f; belt rows %d (%s); UI rebuilds %d; colours %s",
 		Cfg.enabled ? "on" : "off", Cfg.bars ? "bars" : "dots", Cfg.pos == Settings::Right ? "right" : Cfg.pos == Settings::Top ? "top" : "bottom", Cfg.scale, Cfg.offX, Cfg.offY,
-		Last.rows, Last.valid ? "in game" : "no player / HUD", Rebuilds);
+		Last.rows, Last.valid ? "in game" : "no player / HUD", Rebuilds, TintOk ? "ok" : "REFUSED by the loader");
 	context->LogInfo(line);
 	if (Rebuilds > 0) {
 		std::snprintf(line, sizeof(line), "  last rebuild: set %d,%d %dx%d, found %d,%d %dx%d", LastSet.x, LastSet.y, LastSet.width, LastSet.height,

@@ -12,6 +12,7 @@
 #include <windows.h>
 #endif
 
+#include <algorithm>
 #include <string>
 #include <vector>
 
@@ -94,7 +95,7 @@ void SettingsChanged() noexcept {
 	Act4Refresh(Ctx);
 	SeveralRefresh();
 	try {
-		Ctx->LogInfo(("Settings changed. " + KeeperStatus() + ". " + Act4Status() + ". " + MercAurasStatus() + ". " + MercDistanceStatus() + ". " + SeveralStatus() + ".").c_str());
+		Ctx->LogInfo(("Settings changed. " + KeeperStatus() + ". " + Act4Status() + ". " + MercAurasStatus() + ". " + MercDistanceStatus() + ". " + MercTownStatus() + ". " + SeveralStatus() + ".").c_str());
 	} catch (...) {
 	}
 }
@@ -109,10 +110,12 @@ void __cdecl LogClashes(const D2RL::PluginContext* context, void*) noexcept {
 void __cdecl OnTablesLoaded(const D2RL::PluginContext* context, const D2RL::Lifecycle::DataTablesLoadedEvent*, void*) noexcept {
 	SlotsReadTables(context);
 	Act4ReadTables(context);
+	MercSkillsReadTables(context);
 	IconsInit(context);
 	try {
 		context->LogInfo(SlotsStatus().c_str());
 		context->LogInfo(Act4Status().c_str());
+		if (MercSkillsOff()) context->LogInfo(MercSkillsStatus().c_str());   // at the start of the log it was not known yet
 	} catch (...) {
 	}
 }
@@ -133,7 +136,16 @@ auto SkmercbCommand(D2R::Game::Client*, const D2RL::ConsoleCommandContext* comma
 	if (command == nullptr || command->plugin == nullptr) return D2RL::ConsoleCommandResult::Failed;
 	const auto* context = command->plugin;
 	try {
-		if (command->argsLength > 0 && SeveralCommand(std::string(command->args, command->argsLength))) return D2RL::ConsoleCommandResult::Handled;
+		std::string words = command->args != nullptr ? std::string(command->args, command->argsLength) : std::string();
+		words.erase(0, (std::min)(words.find_first_not_of(' '), words.size()));
+		words.erase(words.find_last_not_of(' ') + 1);
+		if (!words.empty() && words != "status") {
+			if (SeveralCommand(words)) return D2RL::ConsoleCommandResult::Handled;
+			const bool known = words == "next" || words == "dismiss" || words == "store" || words == "items";
+			if (known) Say(context, "skmercb " + words + ": not possible now, only in your own game.");
+			else context->WriteConsoleMessage("Commands: skmercb status | skmercb next (shows the next mercenary) | skmercb dismiss (the shown one goes at once, without a question) | skmercb items (all items into the log) | skmercb store (the stored mercenaries into the log)");
+			return D2RL::ConsoleCommandResult::Handled;
+		}
 		for (const auto& line : HeadLines(context)) Say(context, line);
 		Say(context, SlotsStatus());
 		Say(context, KeeperStatus());
@@ -142,6 +154,7 @@ auto SkmercbCommand(D2R::Game::Client*, const D2RL::ConsoleCommandContext* comma
 		Say(context, MercSkillsStatus());
 		Say(context, MercAurasStatus());
 		Say(context, MercDistanceStatus());
+		Say(context, MercTownStatus());
 		Say(context, MercWarcriesStatus());
 		Say(context, MercWeaponsStatus());
 		Say(context, SeveralStatus());
@@ -179,8 +192,10 @@ D2RL_PLUGIN_EXPORT auto D2RLoaderLoadPlugin(const D2RL::PluginContext* context) 
 	MercSkillsInit(context);
 	MercAurasInit(context);
 	MercDistanceInit(context);
+	MercTownInit(context);
 	MercWarcriesInit(context);
 	MercWeaponsInit(context);
+	MercWindowInit(context);
 	StoreInit(context);
 	StorePublish(context);
 	SeveralInit(context);
@@ -191,6 +206,7 @@ D2RL_PLUGIN_EXPORT auto D2RLoaderLoadPlugin(const D2RL::PluginContext* context) 
 		context->LogInfo(MercSkillsStatus().c_str());
 		context->LogInfo(MercAurasStatus().c_str());
 		context->LogInfo(MercDistanceStatus().c_str());
+		context->LogInfo(MercTownStatus().c_str());
 		context->LogInfo(MercWarcriesStatus().c_str());
 		context->LogInfo(MercWeaponsStatus().c_str());
 		context->LogInfo(SeveralStatus().c_str());
@@ -211,4 +227,4 @@ D2RL_PLUGIN_EXPORT auto D2RLoaderLoadPlugin(const D2RL::PluginContext* context) 
 	return true;
 }
 
-D2RL_PLUGIN_EXPORT void D2RLoaderUnloadPlugin() noexcept {}
+D2RL_PLUGIN_EXPORT void D2RLoaderUnloadPlugin() noexcept { MercTownUnload(); }

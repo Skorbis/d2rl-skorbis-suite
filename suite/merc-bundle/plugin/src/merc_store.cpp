@@ -142,6 +142,7 @@ bool                Joined = false, NewCharacter = false, ToldWriteFailed = fals
 std::string         LastValue, LastParked;        // what the loader has from us
 std::string         Memo;                         // who is in the file, as written into the shared data
 std::vector<Stored> Parked;
+bool                LeftLocked = false;            // they could not be read in this game, and he has left: "none" is not known
 struct Live { std::uint32_t unit; Stored copy; };
 std::vector<Live>   Extras;                       // as written last, the list's order
 Live                First {0, {}};                // the game's own one, only to keep him when he is lost
@@ -259,10 +260,18 @@ auto Copy(void* game, const ListedMerc& merc, Stored& out, const Stored* before 
 
 // ---- writing ----------------------------------------------------------------------------------------------------------------------------
 
+auto Pieces(std::size_t count) -> std::string { return std::to_string(count) + (count == 1 ? " piece" : " pieces"); }
 auto Names(const std::vector<Stored>& list) -> std::string {
 	std::string text;
-	for (const auto& one : list) text += (text.empty() ? "" : ", ") + one.name + " (" + std::to_string(one.pieces.size()) + " pieces)";
+	for (const auto& one : list) text += (text.empty() ? "" : ", ") + one.name + " (" + Pieces(one.pieces.size()) + ")";
 	return text;
+}
+
+// Not running now, and why: the box of the bundle, that of the module, both, or neither (it could not start)
+auto BackWhen() -> std::string {
+	const bool bundle = CfgBool("bundle", "enabled", true), several = CfgBool("several_mercenaries", "enabled", true);
+	if (bundle && several) return "\"Several mercenaries\" is on but could not start (console: skmercb). They come back when it runs again.";
+	return std::string("They come back when you switch ") + (bundle ? "" : "the Skorbis Merc Bundle") + (!bundle && !several ? " and " : "") + (several ? "" : "\"Several mercenaries\"") + " on.";
 }
 
 void WriteParked() {
@@ -398,10 +407,10 @@ auto Bring(void* game, void* player, const Stored& one) -> std::string {
 	const bool samePieces = whole && now.pieces.size() == one.pieces.size() && std::all_of(one.pieces.begin(), one.pieces.end(), there);
 	if (now.head.flags != one.head.flags) Log(one.name + ": dead mark " + std::to_string(one.head.flags) + " became " + std::to_string(now.head.flags));
 	if (samePieces && sameBytes) {
-		Log(one.name + " is back, " + std::to_string(now.pieces.size()) + " pieces, the gear is the same byte for byte");
+		Log(one.name + " is back, " + Pieces(now.pieces.size()) + ", the gear is the same byte for byte");
 		return "";
 	}
-	Log(one.name + ": stored " + std::to_string(one.pieces.size()) + " pieces / " + std::to_string(one.items.size()) + " bytes, back " + std::to_string(now.pieces.size()) + " / " + std::to_string(now.items.size())
+	Log(one.name + ": stored " + Pieces(one.pieces.size()) + " / " + std::to_string(one.items.size()) + " bytes, back " + std::to_string(now.pieces.size()) + " / " + std::to_string(now.items.size())
 		+ ", reader result " + std::to_string(refused) + ", read " + std::to_string(used) + " bytes");
 	Log("stored: " + Hex(one.items));
 	Log("back:   " + Hex(now.items));
@@ -459,7 +468,7 @@ void Restore(void* game, void* player) {
 	if (!SeveralOn()) {   // stays as it is in the file; switched on later in this game = read then
 		LookedOff = true;
 		if (!list.empty()) {
-			KeeperTell("Mercenary: " + std::to_string(list.size()) + " parked with all gear: " + Names(list) + ". They come back when you switch \"several mercenaries\" on.");
+			KeeperTell("Mercenary: " + std::to_string(list.size()) + " parked with all gear: " + Names(list) + ". " + BackWhen());
 		}
 		return;
 	}
@@ -544,7 +553,7 @@ void __cdecl OnData(const D2RL::PluginContext*, const Data::CharacterDataEvent* 
 	Now = Phase::Waiting;
 	Player = event->player;
 	FileFlags = event->flags;
-	Joined = NewCharacter = ToldWriteFailed = LookedOff = false;
+	Joined = NewCharacter = ToldWriteFailed = LookedOff = LeftLocked = false;
 	try {
 		LastValue.clear();
 		LastParked.clear();
@@ -565,6 +574,7 @@ void __cdecl OnPlayer(const D2RL::PluginContext*, const Life::HostPlayerEvent* e
 		if (event->kind != Life::HostEventKind::PlayerLeaving) return;
 		Run();   // the save comes right after this
 		Log("player leaves, " + StoreStatus());
+		LeftLocked = Now == Phase::Waiting || Now == Phase::Locked;
 		Now = Phase::None;
 	} catch (...) {
 	}
@@ -576,7 +586,7 @@ auto StoreCheck() -> std::string {
 	if (!Ready) return "this D2RLoader can not store data for a character (1.4.2 or newer)";
 	if (std::string items = SkItemBytes::Check(Ctx); !items.empty()) return items;
 	for (const GameCode* code : Called) {
-		if (GameHas(Ctx, code->rva, code->bytes)) continue;
+		if (SkCall::May(Ctx, code->rva, code->bytes)) continue;
 		char text[96];
 		std::snprintf(text, sizeof(text), "the game's code for saved mercenaries is not the one of build 3.4.95032 (0x%llX)", static_cast<unsigned long long>(code->rva));
 		return text;
@@ -592,8 +602,17 @@ auto __cdecl IsExtra(std::uint32_t unitId) noexcept -> bool {
 	return std::any_of(Extras.begin(), Extras.end(), [&](const Live& one) { return one.unit == unitId; });
 }
 
+auto __cdecl Kept(std::uint32_t* pieces) noexcept -> std::uint32_t {
+	if (Now == Phase::Waiting || Now == Phase::Locked || LeftLocked) return SkMercs::NotKnown;
+	std::size_t all = 0;
+	for (const auto& one : Extras) all += one.copy.pieces.size();
+	for (const auto& one : Parked) all += one.pieces.size();
+	if (pieces != nullptr) *pieces = static_cast<std::uint32_t>(all);
+	return static_cast<std::uint32_t>(Extras.size() + Parked.size());
+}
+
 void StorePublish(const D2RL::PluginContext* context) noexcept {
-	static constexpr SkMercs::Table        Table {sizeof(SkMercs::Table), IsExtra};
+	static constexpr SkMercs::Table        Table {sizeof(SkMercs::Table), IsExtra, Kept};
 	const D2RL::PluginCommunicationService* comm = nullptr;
 	if (context->QueryService(&comm) != D2RL::ServiceQueryResult::Success || !D2RL::HasPluginCommunicationServiceField(comm, D2RL::PluginCommunicationServiceRequiredSize)) return;
 	D2RL::PluginCommunication::PublishServiceRequest request {};
@@ -619,7 +638,7 @@ void StoreDump() {
 			for (const auto& merc : SeveralList(player)) {
 				Stored     one;
 				const bool ok = Copy(game, merc, one);
-				Log("copy of " + std::to_string(merc.unit) + " " + merc.name + (ok ? "" : " FAILED") + ", " + std::to_string(one.pieces.size()) + " pieces: " + Hex(std::string(reinterpret_cast<const char*>(&one.head), sizeof(Head)) + one.items));
+				Log("copy of " + std::to_string(merc.unit) + " " + merc.name + (ok ? "" : " FAILED") + ", " + Pieces(one.pieces.size()) + ": " + Hex(std::string(reinterpret_cast<const char*>(&one.head), sizeof(Head)) + one.items));
 			}
 		} catch (...) {
 		}

@@ -184,6 +184,7 @@ void MercWeaponsInit(const D2RL::PluginContext* context) noexcept {
 }
 
 auto MercWeaponsStatus() -> std::string {
+	if (MercSkillsOff(Rework::Act5) && MercSkillsOff(Rework::Act1)) return "Throwing (Act 5), Strafe (Act 1): none in the game's tables";
 	return std::string("Throwing (Act 5): ") + (Arrows ? "with his own damage" : "only the weapon's damage (this D2RLoader can not do more, 1.4.2 or newer can)")
 		+ (Throws ? "" : ", nothing without throwing weapons") + (Arrows ? "" : ". Strafe (Act 1) does nothing without a bow");
 }

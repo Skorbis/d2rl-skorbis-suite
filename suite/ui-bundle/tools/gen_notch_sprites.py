@@ -4,17 +4,14 @@
 
 <out folder> = the data mod's hd/global/ui/panel/skorbis (mod.js copies the sprites into the output mod).
 Shapes: dot (18x18), barh (26x11, under a slot), barv (11x26, on a slot's right edge). Per shape:
-  notch_<shape>_c<nn>   filled notch in Extensions palette colour nn (potions)
-  notch_<shape>_h<nn>   hollow notch in palette colour nn (Town Portal / Identify scrolls)
+  notch_<shape>_fill    filled notch, red (potions): the plugin gives it the colour of the setting
+  notch_<shape>_ring    hollow notch, red (Town Portal / Identify scrolls)
   notch_<shape>_other   grey (anything else in the belt)
   notch_<shape>_empty   dark (empty row)
 (+ .lowend at half size). Thin black edge, no rim.
 """
 import os, struct, sys
 from PIL import Image, ImageDraw
-
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from gen_extensions_art import PALETTE
 
 SHAPES = {'dot': (18, 18), 'barh': (26, 11), 'barv': (11, 26)}
 FIXED = {'other': (170, 170, 170), 'empty': (55, 50, 40)}
@@ -62,9 +59,8 @@ def main(out):
     for shape in SHAPES:
         for name, rgb in FIXED.items():
             save(draw(shape, rgb, False), out, 'notch_%s_%s' % (shape, name)); n += 1
-        for i, (_, r, g, b) in enumerate(PALETTE):
-            for hollow in (False, True):
-                save(draw(shape, (r, g, b), hollow), out, 'notch_%s_%s%02d' % (shape, 'h' if hollow else 'c', i)); n += 1
+        for hollow in (False, True):
+            save(draw(shape, (255, 0, 0), hollow), out, 'notch_%s_%s' % (shape, 'ring' if hollow else 'fill')); n += 1
     print('%d notch sprites (+ .lowend) -> %s' % (n, out))
 
 

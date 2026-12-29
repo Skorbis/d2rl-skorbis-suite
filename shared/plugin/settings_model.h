@@ -27,6 +27,7 @@ inline const Named Palette[] = {
 #include "settings_palette.inc"
 };
 inline constexpr int PaletteCount = static_cast<int>(sizeof(Palette) / sizeof(Palette[0]));
+inline constexpr int PaletteGame  = 22;   // the first ones: what the game's own text can have
 
 // ---- items -------------------------------------------------------------------------------------------------------
 enum class T { Head, Text, Bool, Enum, Num, Colour };
@@ -45,7 +46,7 @@ struct Item {
 	int         sect = 0;           // index into Sections() (set by Items)
 	std::string shown {};           // search mode: label with its group ("Colours: Healing")
 	bool        restart = false;    // needs a Diablo II restart -> red * after the label
-	const char* unique  = nullptr;  // Enum: its value may stand in only ONE item of the section with the same unique (the
+	const char* unique  = nullptr;  // Enum: its value may stand in only ONE item of the bundle (all its sections) with the same unique (the
 	                                // "empty" value, e.g. "none"): picking it moves it here, the other item gets the empty value
 	const char* file    = "";       // "" = skorbis-ui-bundle.toml; else another plugin's id = its <id>.toml (other_plugins.cpp)
 	bool        quoted  = false;    // other plugins: the value is a toml string (written back in quotes)
@@ -65,7 +66,6 @@ inline auto N(const char* label, const char* sec, const char* key, const char* d
 inline auto C(const char* label, const char* sec, const char* key, const char* def, bool indent = true) -> Item {
 	Item i {T::Colour, label, sec, key, def}; i.indent = indent; return i;
 }
-inline auto Colours() -> std::vector<Opt> { return {{"orange", "Orange"}, {"blue", "Blue"}, {"purple", "Purple"}}; }   // SkorbisCfgColour
 inline auto H(const char* label) -> Item { return Item {T::Head, label}; }
 inline auto X(const char* label) -> Item { return Item {T::Text, label}; }   // a label starting with \x01 = red note
 inline auto R(Item i) -> Item { i.restart = true; return i; }
@@ -108,7 +108,11 @@ inline auto Remote() -> RemoteFns& { static RemoteFns r; return r; }
 struct Group { std::string name, file; bool open = true; };
 constexpr int GroupOther = 1;
 inline auto Groups() -> std::vector<Group>& { static std::vector<Group> v {{"Skorbis UI Bundle", ""}, {"Other plugins", ""}}; return v; }
-inline auto GroupRank(int g) -> int { return g == GroupOther ? 1 << 20 : g; }
+inline auto GroupRank(int g) -> int {   // the order on the screen: UI, QoL, Merc, any other Skorbis bundle, "Other plugins"
+	if (g == GroupOther) return 1 << 20;
+	const std::string& file = Groups()[static_cast<std::size_t>(g)].file;
+	return g == 0 ? 0 : file == "skorbis-qol-bundle" ? 1 : file == "skorbis-merc-bundle" ? 2 : 10 + g;
+}
 inline auto SectionList() -> std::vector<Section>& { static std::vector<Section> v; return v; }
 inline void RegisterSection(const Section& s) { SectionList().push_back(s); }
 // A-Z by name (overview, tree, skui) - the UI Bundle's main.cpp calls it once after every module's Init, before it publishes the
@@ -170,16 +174,45 @@ inline auto NumStore(const Item& it, float x) -> std::string {
 	std::snprintf(b, sizeof(b), fine ? "%.2f" : "%.1f", x);
 	return b;
 }
-inline auto Rgb(const std::string& v, int& r, int& g, int& b) -> bool { return sscanf_s(v.c_str(), "%d , %d , %d", &r, &g, &b) == 3; }
-inline auto PaletteIndex(const std::string& v) -> int {
-	int r = 255, g = 255, b = 255;
-	(void)Rgb(v, r, g, b);
-	int best = 0, bestD = 1 << 30;
-	for (int i = 0; i < PaletteCount; ++i) {
-		const int d = (Palette[i].r - r) * (Palette[i].r - r) + (Palette[i].g - g) * (Palette[i].g - g) + (Palette[i].b - b) * (Palette[i].b - b);
-		if (d < bestD) { bestD = d; best = i; }
+// a colour setting: "r, g, b", each 0 to 255
+struct Colour { int r = 255, g = 255, b = 255; auto operator==(const Colour&) const -> bool = default; };
+inline constexpr Colour AsDrawn {-1, -1, -1};   // a picture in its own colour
+// the search colours and Perfect Items had these three names before a colour could be any: files and profiles may still have them
+inline auto OldName(const std::string& v) -> std::string { return v == "orange" ? "255,168,0" : v == "blue" ? "130,197,255" : v == "purple" ? "190,100,255" : v; }
+inline auto Rgb(const std::string& text, Colour& c) -> bool {
+	const std::string v = OldName(text);
+	Colour n;
+	if (sscanf_s(v.c_str(), "%d , %d , %d", &n.r, &n.g, &n.b) != 3) return false;
+	c = {std::clamp(n.r, 0, 255), std::clamp(n.g, 0, 255), std::clamp(n.b, 0, 255)};
+	return true;
+}
+inline auto RgbOr(const std::string& v, const char* fallback) -> Colour { Colour c; if (!Rgb(v, c)) (void)Rgb(fallback, c); return c; }
+inline auto RgbText(const Colour& c) -> std::string { return std::to_string(c.r) + "," + std::to_string(c.g) + "," + std::to_string(c.b); }
+// towards black (dark < 1) and then towards white (0 to 1): the shades of an effect made from one colour
+inline auto Shade(const Colour& c, float dark, float white) -> Colour {
+	const auto one = [&](int v) { const float a = static_cast<float>(v) * dark; return static_cast<int>(std::lround(a + (255.0f - a) * white)); };
+	return {one(c.r), one(c.g), one(c.b)};
+}
+// the text colour code of the game that is nearest to a colour, by hue, strength and brightness (order of the palette; never black, it can not be read)
+inline auto GameCode(const Colour& c) -> char {
+	static constexpr char Codes[] = "0=561TV8974N2<:OU3QM;P";
+	static_assert(sizeof(Codes) == PaletteGame + 1);
+	int best = 0;
+	float least = 1e9f;
+	const auto side = [](int r, int g, int b) { return (static_cast<float>(r) - static_cast<float>(g + b) / 2) / 255.0f; };
+	const auto up = [](int g, int b) { return static_cast<float>(g - b) * 0.866f / 255.0f; };
+	const auto light = [](int r, int g, int b) { return static_cast<float>((std::max)({r, g, b})) / 255.0f; };
+	for (int i = 0; i < PaletteGame; ++i) {
+		if (Codes[i] == '6') continue;
+		const Named& p = Palette[i];
+		const float x = side(p.r, p.g, p.b) - side(c.r, c.g, c.b), y = up(p.g, p.b) - up(c.g, c.b), z = light(p.r, p.g, p.b) - light(c.r, c.g, c.b), d = x * x + y * y + z * z;
+		if (d < least) { least = d; best = i; }
 	}
-	return best;
+	return Codes[best];
+}
+inline auto PaletteIndex(const Colour& c) -> int {   // -1 = an own colour
+	for (int i = 0; i < PaletteCount; ++i) if (Palette[i].r == c.r && Palette[i].g == c.g && Palette[i].b == c.b) return i;
+	return -1;
 }
 inline auto Lower(std::string s) -> std::string {
 	for (auto& ch : s) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));

@@ -31,7 +31,6 @@
 	{"burst_of_speed", 157, "timer", 0, 0, 0, 0, 1},
 	{"blade_shield", 158, "timer", 0, 0, 0, 0, 1},
 	{"fade", 159, "timer", 0, 0, 0, 0, 1},
-	{"delirium", 177, "timer", 0, 0, 0, 0, 1},
 	{"antidote_potion", 178, "timer", 0, 0, 0, 0, 1},
 	{"thawing_potion", 179, "timer", 0, 0, 0, 0, 1},
 	{"stamina_potion", 180, "timer", 0, 0, 0, 0, 1},

@@ -11,6 +11,9 @@
 // its tooltips.
 
 const NAME = 'Skorbis Merc Bundle';
+// The plugin: in the release its DLL is in this mod's folder (d2rloader\plugins), so one folder is the whole bundle. D2RMM installs it
+// with the mod. No such folder here (a build from source, the DLL is on D2RMM's Plugins tab) = nothing is copied.
+D2RMM.copyFile('d2rloader\\plugins', '..\\..\\d2rloader\\plugins', true);
 // ==== shared: merc-window v1 ====
 // The tall Mercenary window. The SAME text in the Skorbis UI Bundle and the Skorbis Merc Bundle data mods: never edit it in a mod.js,
 // edit shared/d2rmm/merc_window.js and run tools/sync_shared.py (--check fails when a copy differs).
@@ -87,7 +90,7 @@ const SkorbisMercWindow = (() => {
         if (w && rowY[i] !== null && w.fields.rect && typeof w.fields.rect === 'object') w.fields.rect.y = rowY[i];
       });
     });
-    // Physical Resistance: title + value, outside the screen (x) until the UI Bundle plugin moves them under Fire's x
+    // Physical Resistance: title + value, outside the screen (x) until the plugin (UI Bundle, else Merc Bundle) moves them under Fire's x
     const fireT = findChild(L, 'FireResistanceTitle');
     if (fireT && rowY[4] !== null) {
       const t = JSON.parse(JSON.stringify(fireT));
@@ -125,10 +128,60 @@ const SkorbisMercWindow = (() => {
     D2RMM.writeJson(PATH, L);
     copyArt('merc_panel_ui');
     copyArt('merc_sidebartop');
+    buildPad();
     return true;
   }
 
-  return { PATH, SKILLS, build };
+  // The game's window for a controller keeps its place, width, letters and skill icons. New: the slots stand as in the window above (closer
+  // together, room for the other gear), the bar with the name is lower, five rows of values on both sides, room for the Merc Bundle's bar below.
+  // Picture pad_merc and its numbers: merc-bundle/tools/make_controller_doll.py. Slots, bar and hover areas come from the two mods.
+  const PAD_FILES = ['controller\\hirelinginventorypanelhd.json', 'controller\\pc\\handheld\\hirelinginventorypanelhd.json'];
+  const PAD_SLOTS = { head: { x: 553, y: 26 }, torso: { x: 553, y: 246 }, right_arm: { x: 179, y: 50 }, left_arm: { x: 931, y: 50 } };
+  const PAD_Y = { CharacterName: 665, XpProgress: 774, HireTypeText: 770, Skill0: 713, Skill1: 713, Skill2: 713 };
+  const PAD_ROWS = { top: 876, step: 88 };
+  const PAD_LINES = [['HPTitle', 'HPStat', 'FireResistanceTitle', 'FireText'], ['StrengthTitle', 'StrengthStat', 'ColdResistanceTitle', 'ColdText'],
+    ['DexTitle', 'DexStat', 'LightningResistanceTitle', 'LightningText'], ['DamageTitle', 'Damage', 'PoisonResistanceTitle', 'PoisonText'], ['ArmorClassTitle', 'ArmorClass']];
+  function buildPad() {
+    const M = D2RMM.readJson(PATH), copy = (w) => JSON.parse(JSON.stringify(w));
+    let done = 0;
+    PAD_FILES.forEach((file) => {
+      const path = 'global\\ui\\layouts\\' + file, L = D2RMM.readJson(path);
+      const names = ['Background', ...Object.keys(PAD_SLOTS).map((n) => 'slot_' + n), ...Object.keys(PAD_Y), ...PAD_LINES.reduce((all, line) => all.concat(line), [])];
+      const rectOf = (n) => ((findChild(L, n) || {}).fields || {}).rect;
+      if (!L.fields || L.fields.rect !== '$ConsoleLeftPanelRect' || !findChild(L, 'Background') || names.slice(1).some((n) => !rectOf(n) || typeof rectOf(n).y !== 'number')) {
+        console.warn('Mercenary window: another mod changed ' + file + ', left as it is.');
+        return;
+      }
+      findChild(L, 'Background').fields.filename = 'PANEL\\Skorbis\\Pad_Merc';
+      Object.keys(PAD_SLOTS).forEach((n) => Object.assign(rectOf('slot_' + n), PAD_SLOTS[n]));
+      Object.keys(PAD_Y).forEach((n) => { rectOf(n).y = PAD_Y[n]; });
+      PAD_LINES.forEach((line, i) => line.forEach((n) => { rectOf(n).y = PAD_ROWS.top + PAD_ROWS.step * i + (i < 4 && line.indexOf(n) > 1 ? 11 : 8); }));
+      // two weapons = two values of Damage. The game puts them at the upper and the lower edge of 65, so larger letters come closer together and lie on
+      // each other. Here the middle of each line stands where it is with the normal letters, whatever their size.
+      [['DamageStatTop', -21], ['DamageStatBottom', 11]].forEach(([n, y]) => {
+        const w = findChild(findChild(L, 'Damage'), n), f = (w && w.fields) || {};
+        if (!f.rect || f.rect.y !== -5 || f.rect.height !== 65 || !f.style || typeof f.style !== 'object') return;
+        f.rect.y = y;
+        f.style.alignment = Object.assign({}, f.style.alignment, { v: 'center' });
+      });
+      // Physical Resistance: the fifth row on the right, outside the screen until the UI Bundle plugin brings it in
+      [['SkorbisMercPhysResistTitle', 'FireResistanceTitle'], ['SkorbisMercPhysResistText', 'FireText']].forEach(([name, like]) => {
+        const from = findChild(M, name);
+        if (!from || findChild(L, name)) return;
+        const w = copy(findChild(L, like));
+        w.name = name;
+        w.children = copy(from.children || []);
+        w.fields.text = from.fields.text;
+        Object.assign(w.fields.rect, { x: OUTSIDE, y: PAD_ROWS.top + PAD_ROWS.step * 4 + 11 });
+        L.children.push(w);
+      });
+      D2RMM.writeJson(path, L);
+      done += 1;
+    });
+    if (done) copyArt('pad_merc');
+  }
+
+  return { PATH, SKILLS, PAD_FILES, build, buildPad };
 })();
 // ==== end shared ====
 SkorbisMercWindow.build();   // alone or above the UI Bundle: builds the window; below it: it is there already
@@ -670,6 +723,21 @@ function addAct4Names() {
   D2RMM.writeJson(file, strings);
 }
 
+// the texts of the window's Physical Resistance row (shared block); the Skorbis UI Bundle adds the same two, so the first mod does it
+function addWindowTexts() {
+  const file = 'local\\lng\\strings\\ui.json';
+  const strings = D2RMM.readJson(file);
+  const missing = Object.entries({ skPhysicalResist: 'Physical Resistance', skTipPhysicalResist: 'Reduces Physical damage received.' })
+    .filter(([key]) => !strings.some((s) => s && s.Key === key));
+  if (!missing.length) return;
+  missing.forEach(([key, text]) => {
+    const entry = { id: D2RMM.getNextStringID(), Key: key };
+    ['enUS', 'zhTW', 'deDE', 'esES', 'frFR', 'itIT', 'koKR', 'plPL', 'esMX', 'jaJP', 'ptBR', 'ruRU', 'zhCN'].forEach((lang) => { entry[lang] = text; });
+    strings.push(entry);
+  });
+  D2RMM.writeJson(file, strings);
+}
+
 // small skill icons: the game has only the ones its own mercenaries use. The plugin offers a longer sheet (the game's 29 icons,
 // then these), so the hire window and the mercenary window must look there
 const ICONS = ['teeth', 'bone spear', 'bone spirit', 'decrepify', 'amplify damage', 'lower resist', 'life tap', 'bone armor', 'dim vision',
@@ -710,6 +778,18 @@ function addSkillPlaces(widget, count, right) {
     const at = kids.indexOf(icons[0]);
     widget.children = kids.filter((c) => !icons.includes(c));
     widget.children.splice(at, 0, ...all);
+    // the UI Bundle's hover areas, when it ran first: as many as icons, each one on its icon
+    const areas = widget.children.filter((c) => c && /^SkorbisMercSkill\dTip$/.test(c.name || ''));
+    if (areas.length > 0) {
+      const place = widget.children.indexOf(areas[0]), size = Math.round(all[0].fields.rect.scale * ICON);
+      widget.children = widget.children.filter((c) => !areas.includes(c));
+      widget.children.splice(place, 0, ...all.map((icon, i) => {
+        const area = JSON.parse(JSON.stringify(areas[0]));
+        area.name = 'SkorbisMercSkill' + i + 'Tip';
+        Object.assign(area.fields.rect, { y: icon.fields.rect.y, width: size, height: size });
+        return area;
+      }));
+    }
     return;
   }
   kids.forEach((c) => c && addSkillPlaces(c, count, right));
@@ -848,10 +928,74 @@ function severalBar() {
     children: [{ type: 'ImageWidget', name: p, fields: { rect: { x: 0, y: 0, width: BAR.width, height: full } }, children: ask }] });
 }
 
+// ==== with a controller: slots, their pictures and the bar in the controller's mercenary window ====
+// The window itself is the shared block's (buildPad): the game's own, with our slot places. A bar "Merc 2 / 5 - Name" with two arrows stands under
+// the values: the plugin writes the text and gets the clicks (several_pad.cpp, same names there). It stands on the screen from the start, so
+// that the way of the D-pad never leads out of it. Art: tools/make_controller_doll.py (merc_pad_box_<slot>, places as there).
+// A layout based on another one takes over the fields of widgets with the same name, and no widget it does not name itself.
+const PAD = { bar: { x: 304, y: 1320, width: 697, height: 64 }, frame: { x: 13, y: 11 },
+  slots: { gloves: { x: 179, y: 466 }, feet: { x: 931, y: 466 }, belt: { x: 553, y: 564 }, right_hand: { x: 415, y: 564 }, left_hand: { x: 789, y: 564 }, neck: { x: 789, y: 191 } } };
+function controllerWindow() {
+  const on = (location) => enabled.some((s) => s.location === location);
+  // the first of these slots that is there: a way must never lead to a slot that is switched off
+  const to = (...names) => ({ name: 'slot_' + names.find((n) => ['head', 'torso', 'right_arm', 'left_arm'].includes(n) || on(n)) });
+  const LEFT = { name: 'SkorbisMercPadLeft' }, RIGHT = { name: 'SkorbisMercPadRight' }, OUT = { panelBoundary: true };   // OUT = over to the inventory
+  const low = (locations, other) => { const n = locations.find(on); return n ? { name: 'slot_' + n } : other; };
+  const ways = {
+    right_arm: { right: to('torso'), up: to('head'), down: low(['gloves', 'right_hand'], LEFT) },
+    left_arm: { left: to('neck', 'torso'), right: OUT, up: to('head'), down: low(['feet', 'left_hand'], RIGHT) },
+    head: { left: to('right_arm'), right: to('neck', 'left_arm'), down: to('torso') },
+    torso: { left: to('right_arm'), right: to('left_arm'), up: to('head'), down: low(['belt', 'right_hand', 'left_hand'], LEFT) },
+    gloves: { right: to('right_hand', 'belt', 'left_hand', 'feet', 'torso'), up: to('right_arm'), down: LEFT },
+    belt: { left: to('right_hand', 'gloves', 'right_arm'), right: to('left_hand', 'feet', 'left_arm'), up: to('torso'), down: LEFT },
+    feet: { left: to('left_hand', 'belt', 'right_hand', 'gloves', 'torso'), right: OUT, up: to('left_arm'), down: RIGHT },
+    neck: { left: to('head'), right: to('left_arm'), up: to('head'), down: low(['left_hand'], to('feet', 'belt', 'torso')) },
+    right_hand: { left: to('gloves', 'right_arm'), right: to('belt', 'left_hand', 'feet', 'torso'), up: to('torso'), down: LEFT },
+    left_hand: { left: to('belt', 'right_hand', 'gloves', 'torso'), right: to('feet', 'left_arm'), up: to('neck', 'torso'), down: RIGHT },
+  };
+  const BAR = PAD.bar;
+  const image = (name, x, y, sprite) => ({ type: 'ImageWidget', name, fields: { rect: { x, y }, filename: 'PANEL\\SkorbisMerc\\' + sprite } });
+  const picture = (location) => 'merc_pad_box_' + ({ right_hand: 'rring', left_hand: 'lring' }[location] || location);
+  const arrow = (name, x, file, navigation) => ({ type: 'ButtonWidget', name, fields: { rect: { x, y: 0, width: 64, height: 64 }, filename: 'PANEL\\Stash\\' + file,
+    normalFrame: 0, hoveredFrame: 1, pressedFrame: 2, disabledFrame: 3, navigation } });
+  const plate = (name, inside, c) => ({ type: 'RectangleWidget', name, fields: { rect: { x: inside, y: inside, width: BAR.width - 2 * inside, height: BAR.height - 2 * inside }, color: [c[0] / 255, c[1] / 255, c[2] / 255, 1] } });
+  const bar = { type: 'Widget', name: 'SkorbisMercPad', fields: { rect: BAR }, children: [
+    plate('SkorbisMercPadLine', 0, [126, 100, 48]), plate('SkorbisMercPadLine2', 2, [50, 40, 22]), plate('SkorbisMercPadBack', 4, [6, 6, 7]),
+    { type: 'TextBoxWidget', name: 'SkorbisMercPadText', fields: { rect: { x: 74, y: 0, width: BAR.width - 148, height: BAR.height }, text: '',
+      style: { fontColor: '$FontColorGoldYellow', pointSize: '$MediumFontSize', fontFace: 'Exocet', alignment: { h: 'center', v: 'center' },
+        dropShadow: '$DefaultDropShadow', spacing: '$MinimumSpacing', options: { lineWrap: false } } } },
+    arrow('SkorbisMercPadLeft', 4, 'Stash_LeftArrow', { right: RIGHT, up: to('belt', 'gloves', 'torso') }),
+    arrow('SkorbisMercPadRight', BAR.width - 68, 'Stash_RightArrow', { left: LEFT, right: OUT, up: to('feet', 'left_arm') }),
+  ] };
+  let done = 0;
+  SkorbisMercWindow.PAD_FILES.forEach((file) => {
+    const path = 'global\\ui\\layouts\\' + file;
+    const pad = D2RMM.readJson(path);
+    const kids = pad.children || [];
+    const find = (name) => kids.find((c) => c && c.name === name);
+    const back = find('Background');
+    if (find('SkorbisMercPad') || !back || String(back.fields.filename).indexOf('Pad_Merc') < 0) return;   // another mod's window: the block has said so
+    kids.splice(kids.indexOf(find('slot_left_arm')) + 1, 0, ...enabled.map((s) => ({ type: 'InventorySlotWidget', name: 'slot_' + s.location,
+      fields: { rect: Object.assign({}, s.rect, PAD.slots[s.location]), cellSize: '$ItemCellSize', location: s.location, backgroundFilename: 'PANEL\\Inventory\\' + s.bg, isHireable: true } })));
+    kids.splice(kids.indexOf(back) + 1, 0, ...enabled.map((s) => image('SkorbisMercPadBox_' + s.location, PAD.slots[s.location].x - PAD.frame.x, PAD.slots[s.location].y - PAD.frame.y,
+      picture(s.location))));
+    Object.keys(ways).forEach((location) => {
+      const slot = find('slot_' + location);
+      if (slot) slot.fields.navigation = ways[location];
+    });
+    kids.push(bar);
+    D2RMM.writeJson(path, pad);
+    done += 1;
+  });
+  if (done) enabled.forEach((s) => copyArt(picture(s.location)));
+}
+// ==== end: with a controller ====
+
 if (has('SkorbisMercPaperdoll')) {
   console.warn(NAME + ': the merc window already has the extra slots, skipped.');
 } else {
   addAct4Names();
+  addWindowTexts();
   const classes = ['global\\excel\\', 'global\\excel\\base\\'].map((bank) => {
     removeStandIns(bank);
     editInventory(bank + 'inventory.txt');
@@ -876,9 +1020,135 @@ if (has('SkorbisMercPaperdoll')) {
   if (windowOk) {
     severalBar();
     editMercWindow();
+    controllerWindow();
     console.log(NAME + ': slots ' + (enabled.map((s) => s.location).join(', ') || 'none (all switched off)') + '.');
   } else {
     D2RMM.writeJson(MERC_PATH, layout);
     console.error(NAME + ': no new slots! The mercenary window could not be made taller (another mod changed it too much?).');
   }
 }
+
+// ==== shared: large-font v1 ====
+// The game's option Large Font Mode, made for 2560 x 1440. The SAME text in every Skorbis data mod: never edit it in a mod.js, edit
+// shared/d2rmm/large_font.js and run tools/sync_shared.py.
+// With the option on the game reads the layout profile _profilelv.json on top of _profilehd.json, the layout files stay the same. So a
+// value that must differ becomes a name ($SkorbisLf...) that both profiles know: _profilehd.json gets the value the layout had, so the
+// normal look can not change, _profilelv.json gets the large one. The controller profiles are based on the normal one and keep its values.
+// Runs last in a mod.js, on the finished layouts. A layout that another Skorbis mod has done already is left as it is.
+const SkorbisLargeFont = (() => {
+  // ---- all numbers of the large look ----
+  // The game makes its windows 1.16 times as large, at the screen edges, without side bars, on a strip of art. Ours are 206 taller: at 1.16 the
+  // orbs and statues would stand in front of the gold and the page bars, and the stash with its page grid would reach into the inventory. 1.0909 is
+  // the largest scale that covers nothing (tools/check_large_font.py) and 12 / 11 keeps every 11th unit on a whole pixel. The text makes up the rest.
+  const WINDOW = { scale: 1.0909, top: -857, height: 1713 };
+  const TEXT = 106;   // text in the scaled windows, percent: 1.0909 x 1.06 = 1.16 like the game's
+  const FREE = 115;   // text in boxes that are not scaled: Status HUD, mercenary lists in the middle of the screen
+  const PAGE = 108;   // Options > Extensions: not scaled, full lines
+  // Below every window (not Advanced Stats, it has none in the normal look either: Skorbis) stands a base in the window's own width: the game's strip, made shorter (suite/ui-bundle/tools/gen_large_font_art.py, sprites
+  // LfFoot_<width>). The UI Bundle's plugin hides the game's own strip there, it is wider than our windows (large_strip.cpp).
+  // the game's text sizes (_profilehd.json)
+  const SIZES = { $SmallFontSize: 22, $SmallPanelFontSize: 22, $MediumFontSize: 26, $MediumPanelFontSize: 26, $XMediumFontSize: 28, $XMediumPanelFontSize: 28,
+    $MediumLargeFontSize: 32, $XMediumLargeFontSize: 34, $LargeFontSize: 38, $XLargeFontSize: 40 };
+  const ENOUGH = 32;   // the game's own large size for normal text: nothing of ours grows above it, larger text (titles) stays
+
+  const LAYOUTS = 'global\\ui\\layouts\\', MARK = '$SkorbisLf';
+  const keys = {};
+  const PROFILES = ['_profilehd.json', '_profilelv.json'];
+  // without both profile files the names would mean nothing: then every layout stays as it is
+  const ready = PROFILES.every((file) => {
+    try { return D2RMM.readTxt(LAYOUTS + file).indexOf('{') >= 0; } catch (e) { console.log('Large Font Mode: ' + file + ' can not be read, its large look is left out.'); return false; }
+  });
+  const key = (name, normal, large) => { if (!ready) return normal; keys['SkorbisLf' + name] = [normal, large]; return MARK + name; };
+  const grow = (size, percent) => Math.min(Math.floor((size * percent + 50) / 100), Math.max(size, ENOUGH));   // = SkLargeFont::Pt in the plugins
+  const sizeKey = (value, percent) => {
+    const size = typeof value === 'number' ? value : SIZES[value];
+    if (!size || size >= ENOUGH) return value;
+    return key((typeof value === 'number' ? 'Text' + value : value.slice(1).replace('FontSize', '')) + (percent === TEXT ? '' : 'At' + percent), value, grow(size, percent));
+  };
+  const each = (node, fn) => { (node.children || []).forEach((c) => { if (c) { fn(c); each(c, fn); } }); };
+  // every text size in a widget, tooltips not (the game has its own large ones)
+  const sizes = (fields, percent, value) => Object.keys(fields || {}).forEach((f) => {
+    const v = fields[f];
+    if (f === 'pointSize') { if (!value || v === value) fields[f] = sizeKey(v, percent); }
+    else if (v && typeof v === 'object' && !Array.isArray(v) && !/tooltip/i.test(f)) sizes(v, percent, value);
+  });
+
+  // only = widget names to change (all), at = [[names, percent]] for a tight place, percent for the rest, size = change only this size
+  function text(L, { only, at, percent, size } = {}) {
+    each(L, (w) => {
+      const name = w.name || '';
+      if (!w.fields || (only && !only.test(name))) return;
+      const own = (at || []).find(([re]) => re.test(name));
+      sizes(w.fields, own ? own[1] : percent || TEXT, size);
+    });
+  }
+  // the window at the screen edge; the side bar piece (outside the screen there) becomes the art below the window
+  // (folder = the art folder of the bundle that builds the window, base = how wide the base is if the window is wider than its picture)
+  function place(L, name, side, folder, base) {
+    const r = L.fields && L.fields.rect;
+    if (!r || typeof r !== 'object' || r.y !== WINDOW.top || typeof r.width !== 'number') return typeof r === 'string' && r.indexOf(MARK) === 0;
+    const width = r.width;
+    L.fields.rect = key('Rect' + name, r, Object.assign({}, r, { scale: WINDOW.scale, x: side === 'left' ? 0 : -Math.round(width * WINDOW.scale) }));
+    const piece = (L.children || []).find((c) => c && c.fields && c.type === 'ImageWidget' && /SideBarTopL?$|^Sk[av]Side$/.test(c.name || ''));
+    if (piece) {
+      piece.fields.rect = key('FootRect' + name, piece.fields.rect, { x: 0, y: WINDOW.height });
+      piece.fields.filename = key('Foot' + name, piece.fields.filename, folder + '\\LfFoot_' + (base || width));
+    }
+    return true;
+  }
+  // the sprite for place(), from the bundle's own art folder
+  function art(folder, widths) {
+    if (ready) widths.forEach((w) => ['.sprite', '.lowend.sprite'].forEach((end) => D2RMM.copyFile(folder + 'lffoot_' + w + end, folder + 'lffoot_' + w + end, true)));
+  }
+  // rect of one widget: values that differ in the large look
+  function rect(w, name, large) {
+    if (w && w.fields && w.fields.rect && typeof w.fields.rect === 'object') w.fields.rect = key(name, w.fields.rect, Object.assign({}, w.fields.rect, large));
+  }
+  // number fields of one widget
+  function fields(w, name, large) {
+    if (w && w.fields) Object.keys(large).forEach((f) => { if (typeof w.fields[f] === 'number') w.fields[f] = key(name + f, w.fields[f], large[f]); });
+  }
+  // change one layout file; not there or not readable = nothing to do
+  function edit(file, fn) {
+    if (!ready) return;
+    let L;
+    try { L = D2RMM.readJson(LAYOUTS + file); } catch (e) { return; }
+    if (!L) return;
+    const before = JSON.stringify(L);
+    fn(L);
+    if (JSON.stringify(L) !== before) D2RMM.writeJson(LAYOUTS + file, L);
+  }
+  // the names go into both profiles as TEXT: the game's file has a field twice in one object, reading and writing it as JSON would lose one
+  function finish() {
+    if (!ready) return;
+    key('TextPercent', { pointSize: 100 }, { pointSize: TEXT });   // the plugins read these styles: the relation to TextBase = how much larger our text is
+    key('FreePercent', { pointSize: 100 }, { pointSize: FREE });
+    key('PagePercent', { pointSize: 100 }, { pointSize: PAGE });
+    key('TextBase', { pointSize: 100 }, { pointSize: 100 });
+    PROFILES.forEach((file, i) => {
+      const text = D2RMM.readTxt(LAYOUTS + file);
+      const at = text.indexOf('{') + 1;
+      const add = Object.keys(keys).filter((k) => text.indexOf('"' + k + '"') < 0).map((k) => '\n    "' + k + '": ' + JSON.stringify(keys[k][i]) + ',').join('');
+      if (at > 0 && add) D2RMM.writeTxt(LAYOUTS + file, text.slice(0, at) + add + text.slice(at));
+    });
+  }
+  return { WINDOW, FREE, PAGE, key, text, place, art, rect, fields, edit, finish, each };
+})();
+// ==== end shared ====
+
+// ---------------------------------------------------------------------------------------
+// Large Font Mode (the game's option): last step, on the finished layouts. How it works and all sizes: the shared block above.
+// ---------------------------------------------------------------------------------------
+function largeFont() {
+  const LF = SkorbisLargeFont;
+  LF.edit('hirelinginventorypanelhd.json', (L) => { if (LF.place(L, 'Merc', 'left', 'PANEL\\SkorbisMerc')) LF.text(L); });
+  LF.art(ART, [1162]);
+  LF.edit('hiremenupanelhd.json', (L) => LF.text(L, { only: /^SkorbisReplace/, percent: 100 }));   // the game makes this whole window larger
+  LF.edit('skorbis-merc-bundle\\merclisthd.json', (L) => {   // the same list in the middle of the screen: as large as over the hire window
+    const { width, height } = L.fields.rect, scale = 1.16;
+    LF.rect(L, 'MercListRect', { scale, x: Math.round(-width * scale / 2), y: Math.round(-height * scale / 2) });
+    LF.text(L, { percent: 100 });
+  });
+  LF.finish();
+}
+largeFont();

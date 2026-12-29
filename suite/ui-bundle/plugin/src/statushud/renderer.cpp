@@ -49,7 +49,7 @@ constexpr std::array<Core::BuffIconAtlas, AtlasCount> AtlasOrder {
 	Core::BuffIconAtlas::State, Core::BuffIconAtlas::Global,
 };
 constexpr std::array<const char*, AtlasCount> IconSetNames { "am", "so", "ne", "pa", "ba", "dr", "as", "wa", "st", "gl" };
-constexpr std::array<std::uint16_t, AtlasCount> IconSetFrames { 60, 60, 60, 60, 60, 60, 60, 60, 26, 40 };   // frames per sheet
+constexpr std::array<std::uint16_t, AtlasCount> IconSetFrames { 60, 60, 60, 60, 60, 60, 60, 60, 28, 40 };   // frames per sheet
 constexpr std::array<bool, AtlasCount> GoldSet { false, false, false, true, false, true, false, false, false, false };
 // [status_hud] shrine_icons: look of the shrine + potion icons (atlas State), one icon set each (tools/gen_shrine_icons.py)
 struct ShrineLook { const char* key; const char* set; };
@@ -159,7 +159,7 @@ void ReadSettings() noexcept {
 	Config.frame       = SkorbisCfgBool(Sect, "frame", false);
 	Config.showAuras   = SkorbisCfgBool(Sect, "show_auras", true);
 	Config.showDebuffs = SkorbisCfgBool(Sect, "show_debuffs", true);
-	Config.tooltips    = SkorbisCfgBool(Sect, "tooltips", false);
+	Config.tooltips    = SkorbisCfgBool(Sect, "tooltips", true);
 	const std::string shrines = SkorbisCfg(Sect, "shrine_icons", ShrineLooks[DefaultShrineLook].key);
 	for (std::size_t s = 0; s < ShrineLooks.size(); ++s) if (shrines == ShrineLooks[s].key) Config.shrines = static_cast<int>(s);
 	const std::string level = SkorbisCfg(Sect, "level_color", LevelColours[DefaultLevelColour].key);
@@ -235,6 +235,21 @@ void HideSlotChildren(SlotHandles& s) noexcept {
 void HideAllWidgets() noexcept {
 	for (auto& s : Handles) HideSlotChildren(s);
 	States = {};
+}
+
+// With a controller the game's HUD is another one: its bar stands higher and would lie under the lowest row, so the grid moves up.
+// Only between the two places we know: a grid somewhere else (another layout) stays there.
+constexpr std::int32_t GridY = -677, GridYPad = GridY - 45, PadBeltX = 1591;   // BuffHudhd.json; the belt in controller/hudpanelhd.json
+
+void PlaceGridForHud(const D2RL::Widgets::Rect& now) noexcept {
+	if (now.y != GridY && now.y != GridYPad) return;
+	D2RL::Widgets::WidgetHandle hud { D2RL::Widgets::InvalidHandle }, belt { D2RL::Widgets::InvalidHandle };
+	D2RL::Widgets::Rect at {};
+	if (Widgets->findPanel(Context, "HUDPanel", &hud) != D2RL::Widgets::Result::Success || !Find(hud, "Belt", belt)
+		|| Widgets->getWidgetRect(Context, belt, &at) != D2RL::Widgets::Result::Success) return;
+	D2RL::Widgets::Rect want = now;
+	want.y = at.x == PadBeltX ? GridYPad : GridY;
+	if (want.y != now.y) Widgets->setWidgetRect(Context, GridWidget, &want);
 }
 
 bool ResolveWidgetHandles() noexcept {
@@ -315,6 +330,7 @@ bool HandlesAreStale() noexcept {
 	if (Widgets->findPanel(Context, PanelName, &panel) != D2RL::Widgets::Result::Success || panel != HudPanel) return true;
 	D2RL::Widgets::Rect rect {};
 	if (Widgets->getWidgetRect(Context, GridWidget, &rect) != D2RL::Widgets::Result::Success) return true;
+	PlaceGridForHud(rect);
 	for (std::size_t i = 0; i < SlotCount; ++i) {
 		if (States[i].visible || Handles[i].slot == D2RL::Widgets::InvalidHandle) continue;
 		D2RL::Widgets::State st {};
@@ -596,6 +612,26 @@ void RenderSlot(std::size_t i, const Core::BuffDisplayEntry& entry, std::uint32_
 	if (Config.tooltips) ShowTip(i, BuildTooltip(entry, now, hasClock, st.total));
 }
 
+// "skstatus fill": all 32 slots with made-up timers for a minute, to look at the layout (nothing is added to the character).
+std::atomic<std::uint64_t> FillUntilMs {0};
+
+void FillForTest(Core::BuffDisplaySnapshot& snapshot) noexcept {
+	static constexpr std::int32_t Skills[] = {149, 155, 138, 40, 50, 58, 60, 68, 75, 117, 125, 130, 235, 250, 258, 268};
+	static constexpr std::uint32_t Seconds[] = {3, 9, 27, 59, 60, 119, 208, 599, 888, 1888, 3599, 3600};
+	snapshot.count = SlotCount;
+	for (std::size_t i = 0; i < SlotCount; ++i) {
+		auto& e = snapshot.entries[i];
+		e = {};
+		e.key = 0xF111000000ULL + i;
+		e.sequence = i + 1;
+		e.sourceSkillId = Skills[i % std::size(Skills)];
+		e.skillLevel = static_cast<std::int32_t>(i % 40 + 1);
+		e.stacks = static_cast<std::uint16_t>(i % 9 + 1);
+		e.showStacks = i % 3 == 0 ? 1 : 0;
+		e.expireGameFrame = snapshot.currentGameFrame + Seconds[i % std::size(Seconds)] * 25U + 12U;
+	}
+}
+
 void RenderSnapshot() noexcept {
 	if (HandlesAreStale()) {
 		++RebuildCount;
@@ -622,6 +658,7 @@ void RenderSnapshot() noexcept {
 			snapshot = Core::BuffDisplays().Snapshot();
 		}
 	}
+	if (hasClock && SkorbisNowMs() < FillUntilMs.load()) FillForTest(snapshot);
 	std::array<Core::BuffDisplayEntry, Core::MaximumPublishedBuffs> ordered {};
 	std::size_t count {};
 	for (std::size_t i = 0; i < snapshot.count; ++i) {
@@ -733,6 +770,11 @@ D2RL::ConsoleCommandResult __cdecl StatusCommand(D2R::Game::Client*, const D2RL:
 		InvalidateWidgetHandles();
 		(void)ResolveWidgetHandles();
 		command->plugin->WriteConsoleMessage("skstatus: settings read again.");
+	}
+	if (args == "fill") {
+		FillUntilMs.store(SkorbisNowMs() + 60000);
+		command->plugin->WriteConsoleMessage("skstatus: all 32 slots filled for one minute (test picture only).");
+		return D2RL::ConsoleCommandResult::Handled;
 	}
 	const auto snapshot = Core::BuffDisplays().Snapshot();
 	const auto icons = Internal::SkillIconStatus();
@@ -851,7 +893,7 @@ bool Initialize(const D2RL::PluginContext* context) noexcept {
 		return false;
 	}
 	if (!context->RegisterConsoleCommand("skstatus", &StatusCommand,
-			"Skorbis Status HUD: state + entries; 'skstatus reload' reads [status_hud] again, 'skstatus tips' logs the hover texts.")) {
+			"Skorbis Status HUD: state + entries; 'skstatus reload' reads [status_hud] again, 'skstatus tips' logs the hover texts, 'skstatus fill' fills all slots for a minute (test).")) {
 		context->LogWarn("Status HUD: console command skstatus could not be registered.");
 	}
 	D2RL::LogInfoF(context, "Status HUD renderer on: 32 slots (8 x 4), at most %zu widget handles, animation timer %s, tooltips %s.",

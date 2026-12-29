@@ -1,0 +1,93 @@
+{
+  "name": "Skorbis QoL Bundle",
+  "description": "Skorbis QoL Bundle: signs on the map and in the labels of drops, monster dots, light on good drops, marks on perfect items, coloured item pictures, the deposit button, a taller Waypoint window, a window for charms (Charm Inventory), saved builds (Armory) and many comforts, each with its own switch (Options > Extensions). Options below: the Armory window, several unique charms, a Secret Cow Level waypoint, no story films, the Act IV hall without its roof. Its plugin is in this mod. Works without the other Skorbis bundles. Its settings pages in the game (Options > Extensions) come with the Skorbis Safeguards Bundle; without it the settings are in skorbis-qol-bundle.toml. Charm Inventory: its charms lie on an extra page of the character save. Before you remove this bundle and the Skorbis UI Bundle, take them out or install the Skorbis Safeguards Bundle. Make it smaller only when it is empty. Coming from Dimentio's Charm Inventory: back up your saves first and untick his plugin in D2RMM. Mod list order: Skorbis Safeguards Bundle, Skorbis UI Bundle, Skorbis QoL Bundle, Skorbis Merc Bundle, your other mods, Skorbis Ingame Wiki last.",
+  "author": "Skorbis",
+  "website": "https://github.com/Skorbis/d2rl-skorbis-suite",
+  "version": "0.12.0",
+  "config": [
+    {
+      "id": "waypointWindow",
+      "type": "checkbox",
+      "name": "Waypoint window",
+      "description": "Waypoint window as tall as the windows of the Skorbis UI Bundle, for all acts. The rows are a little taller, with room for one more at the bottom.",
+      "defaultValue": true
+    },
+    {
+      "id": "cowWaypoint",
+      "type": "checkbox",
+      "name": "Secret Cow Level Waypoint",
+      "description": "Gives the Secret Cow Level a waypoint number, a stone plate before the gate of the Cow King's camp, and the Waypoint window the row \"The Secret Cow Level\" in Act I (needs the option above). With Secret Cow Level Waypoint on in Options > Extensions (on at first) a waypoint stands on the plate, the portal comes out there, and once you have clicked it (per difficulty) the row brings you there. Careful, cows are near. Makes the game easier. Change this only with the game closed, then Install Mods.",
+      "defaultValue": true
+    },
+    {
+      "id": "armoryWindow",
+      "type": "checkbox",
+      "name": "Armory window",
+      "description": "The window for saved builds: gear, charms, stat points, skill points, the skill keys and the skills on the mouse buttons. Its button stands on the stash, a key can be picked in Options > Controls > Skorbis. Nothing moves until you save a build and click Equip. The Armory itself is switched off in Options > Extensions > Skorbis QoL Bundle (or [armory] in skorbis-qol-bundle.toml). Off here = no window and no button, only the console commands.",
+      "defaultValue": true
+    },
+    {
+      "id": "carryManyUniqueCharms",
+      "type": "checkbox",
+      "name": "Carry several unique charms",
+      "description": "Carry more than one of each unique charm: Annihilus, Hellfire Torch, Gheed's Fortune and the Crafted Sunder charms. Off = the game's limit of one. CAREFUL: before you switch it off again, put the spare charms in the stash - the game deletes extra ones in the inventory when the character loads. Back up your saves first.",
+      "defaultValue": true
+    },
+    {
+      "id": "colouredJewels",
+      "type": "checkbox",
+      "name": "Coloured pictures: Colossal Jewels",
+      "description": "The six Colossal Jewels in the colour of their damage type, like the Sunder Charms (the game shows all six in grey stone). Change this only with the game closed, then Install Mods.",
+      "defaultValue": true
+    },
+    {
+      "id": "colouredKeys",
+      "type": "checkbox",
+      "name": "Coloured pictures: keys",
+      "description": "Coloured glass behind the star of the three keys: Terror red, Hate blue, Destruction orange (the game has one picture for all three). Change this only with the game closed, then Install Mods.",
+      "defaultValue": true
+    },
+    {
+      "id": "colouredShards",
+      "type": "checkbox",
+      "name": "Coloured pictures: Worldstone Shards",
+      "description": "A colour for each of the five Worldstone Shards, the same as their signs: Act 1 violet, Act 2 teal, Act 3 yellow, Act 4 red, Act 5 green. Change this only with the game closed, then Install Mods.",
+      "defaultValue": true
+    },
+    {
+      "id": "colouredStatues",
+      "type": "checkbox",
+      "name": "Coloured pictures: statues",
+      "description": "A colour for each of the five Colossal Ancient statues, the same as their signs: violet, teal, yellow, red, green. Change this only with the game closed, then Install Mods.",
+      "defaultValue": true
+    },
+    {
+      "id": "runeFireRing",
+      "type": "checkbox",
+      "name": "Runes: ring of fire",
+      "description": "A ring of fire around the middle runes (Ko to Gul) on the ground. An effect of the game itself, made calmer and orange by the plugin. High runes get a light pillar from the plugin (Options > Extensions > Ground Effects).",
+      "defaultValue": true
+    },
+    {
+      "id": "runeSparkles",
+      "type": "checkbox",
+      "name": "Runes: sparkles",
+      "description": "Small sparkles on the low runes (El to Lum) on the ground. An effect of the game itself, made calmer and orange by the plugin.",
+      "defaultValue": true
+    },
+    {
+      "id": "skipStoryVideos",
+      "type": "checkbox",
+      "name": "Skip videos: story",
+      "description": "The films of the story do not play: the opening, between the acts and at the end. The story itself goes on as usual, and so do the credits. They do not play from the Cinematics menu either, also not the old ones (\"View Legacy Cinematics\"). Off = all films play as usual. Change this only with the game closed, then Install Mods.",
+      "defaultValue": false
+    },
+    {
+      "id": "noTownRoofs",
+      "type": "checkbox",
+      "name": "Act IV hall without its roof",
+      "description": "Takes the roof off the hall with the stash in the town of Act IV, and the wall over its pillars, so you see who stands there, also from outside. All else stays as it is. Only looks: you walk the same ways as before. Change this only with the game closed, then Install Mods.",
+      "defaultValue": true
+    }
+  ]
+}

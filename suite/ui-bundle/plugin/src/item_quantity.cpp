@@ -41,7 +41,7 @@ void ReadSettings() {
 	if (CfgGen == SkorbisCfgGeneration()) return;
 	CfgGen = SkorbisCfgGeneration();
 	Enabled = SkorbisCfgBool(Sect, "enabled", true) && SkorbisBundleOn();
-	Equipped = SkorbisCfgBool(Sect, "equipped", false);
+	Equipped = SkorbisCfgBool(Sect, "equipped", true);
 }
 
 auto Code3(std::uint32_t code) -> std::string {
@@ -202,12 +202,12 @@ void __cdecl Poll(const D2RL::PluginContext* context, void*) noexcept {
 	int eqQty[2] = {0, 0};   // right arm (body location 4), left arm (5)
 	if (any && Enabled) {
 		std::vector<D2RL::Items::ItemInfo> all;
+		std::uint32_t mask = Equipped ? D2RL::Items::ContainerBit(D2RL::Items::ItemContainer::Equipment) : 0U;
+		for (const auto& g : grids) if (g.shown) mask |= D2RL::Items::ContainerBit(g.container);   // only what is shown: the shared stash can have thousands of items
 		const D2RL::Inventory::ItemFilter filter {
 			.structSize    = sizeof(D2RL::Inventory::ItemFilter),
 			.flags         = 0,
-			.containerMask = D2RL::Items::ContainerBit(D2RL::Items::ItemContainer::Inventory) | D2RL::Items::ContainerBit(D2RL::Items::ItemContainer::Cube)
-				| D2RL::Items::ContainerBit(D2RL::Items::ItemContainer::PersonalStash) | D2RL::Items::ContainerBit(D2RL::Items::ItemContainer::SharedStash)
-				| (Equipped ? D2RL::Items::ContainerBit(D2RL::Items::ItemContainer::Equipment) : 0U),
+			.containerMask = mask,
 			.reserved      = 0,
 		};
 		InvSvc->forEachInventoryItem(context, player, &filter, CollectAll, &all);
@@ -275,7 +275,7 @@ auto SkqtyCommand(D2R::Game::Client*, const D2RL::ConsoleCommandContext* command
 
 auto Items() -> std::vector<SkModel::Item> {
 	using namespace SkModel;
-	return {B("On equipped weapons", Sect, "equipped", "false"),
+	return {B("On equipped weapons", Sect, "equipped", "true"),
 		X("Stack numbers on keys, quivers, tomes"), X("and throwing weapons: inventory, stash, cube.")};
 }
 

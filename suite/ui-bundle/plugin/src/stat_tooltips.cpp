@@ -5,7 +5,7 @@
 // attributes, resistances, Life / Mana / Stamina and Defense (sources per slot, skills / auras / curses by state, set bonuses,
 // difficulty, block chance). Mercenary window: merc_tips.cpp uses the tooltip builders here.
 // Values: the game's totals (native_stats.cpp) where it has them, item sums (SDK getItemDetails / getItemTooltip) for the parts.
-// Charms: our Charm Inventory module decides (page charms when it is on, inventory charms when it is off or allows them).
+// Charms: the rule of the charm page decides (page charms, inventory charms or both; charm_page.cpp).
 // Weapon / animation tables: weapon_data.h, anim_frames.inc (vanilla 3.4.95032 = 3.3.93847).
 // Console: skbp (totals), "skbp items" (every item to the log), "skbp states".
 
@@ -550,8 +550,8 @@ static auto ReadTotals(const D2RL::PluginContext* context, Totals& totals, std::
 	if (inventory->forEachInventoryItem(context, player, &filter, CollectCharm, &charms) != D2RL::Inventory::Result::Success) {
 		return true;
 	}
-	// our Charm Inventory module: on = page charms (+ inventory charms when it allows them), off = the vanilla rule
-	const bool pageOn = CharmInventoryActive();
+	// Charm Inventory on (or its page held by us) = page charms (+ inventory charms when it allows them), off = the vanilla rule
+	const bool pageOn = CharmInventoryPageCounts();
 	const bool gridOn = !pageOn || CharmInventoryCountsInventory();
 	lastCharmRule = pageOn ? (gridOn ? "charm page + inventory grid" : "charm page") : "inventory grid";
 	for (const CharmEntry& charm : charms) {
@@ -821,6 +821,15 @@ static constexpr StateSource StateSources[] = {
 	{ 226, "Conviction", 0x200 },
 	{ 227, "Bind Demon", 0x6 },
 	{ 229, "Apocalypse", 0x80 },
+	// Shrines (no skill). Speed, attack speed and less physical damage are extras of the QoL Bundle: a shrine only counts for a stat that it really has.
+	{ 128, "Armor Shrine", 0x1100001 },
+	{ 129, "Combat Shrine", 0x4 },
+	{ 130, "Resist Lightning Shrine", 0x100 },
+	{ 131, "Resist Fire Shrine", 0x80 },
+	{ 132, "Resist Cold Shrine", 0x20200 },
+	{ 133, "Resist Poison Shrine", 0x8400 },
+	{ 135, "Mana Recharge Shrine", 0x200000 },
+	{ 136, "Stamina Shrine", 0x400002 },
 };
 static constexpr int ItemSetStateFirst = 165;  // itemset1..itemset6
 static constexpr int ItemSetStateLast  = 170;
@@ -835,6 +844,13 @@ static auto StatMask(int statId) -> int {
 		}
 	}
 	return 0;
+}
+
+// this skill, aura, curse or shrine is on and can change the stat (mask = StatMask)
+static auto StateGives(const StateSource& source, int mask, int statId, bool merc = false) -> bool {
+	if ((source.mask & mask) == 0 || !NativeStateActive(source.state, merc)) return false;
+	std::int32_t raw = 0;
+	return source.state < 128 || source.state > 137 || (NativeStateStat(source.state, statId, raw, merc) && raw != 0);
 }
 
 static auto JoinNames(const std::vector<std::string>& names) -> std::string {
@@ -866,9 +882,7 @@ static auto SkillLines(int statId, int remainder, bool setsPossible, bool merc =
 	const int mask = StatMask(statId);
 	if (skillsFromGame && mask != 0) {
 		for (const StateSource& source : StateSources) {
-			if ((source.mask & mask) == 0 || !NativeStateActive(source.state, merc)) {
-				continue;
-			}
+			if (!StateGives(source, mask, statId, merc)) continue;
 			bool seen = false;
 			for (const Active& a : active) {
 				seen = seen || a.name == source.name;
@@ -1836,6 +1850,12 @@ static auto ItemFlagLine(int statId, const char* label) -> std::string {
 	for (const Part& part : PartsFor(statId)) {
 		slots.push_back(part.label);
 	}
+	if (skillsFromGame) {   // a skill or a shrine that gives it now
+		for (const StateSource& source : StateSources) {
+			std::int32_t raw = 0;
+			if (StateGives(source, StatMask(statId), statId) && NativeStateStat(source.state, statId, raw) && raw != 0) slots.push_back(source.name);
+		}
+	}
 	if (slots.empty()) {
 		return std::string();
 	}
@@ -2034,7 +2054,7 @@ static auto StateParts(int statId, int remainder, bool merc = false) -> std::vec
 	const int mask = StatMask(statId);
 	if (skillsFromGame && mask != 0) {
 		for (const StateSource& source : StateSources) {
-			if ((source.mask & mask) == 0 || !NativeStateActive(source.state, merc)) continue;
+			if (!StateGives(source, mask, statId, merc)) continue;
 			bool seen = false;
 			for (const Active& a : active) seen = seen || a.name == source.name;
 			if (!seen) active.push_back({ source.name, source.state });
@@ -2073,7 +2093,7 @@ static auto StateSum(int statId) -> int {
 	if (!skillsFromGame || mask == 0) return 0;
 	std::vector<int> seen;
 	for (const StateSource& source : StateSources) {
-		if ((source.mask & mask) == 0 || !NativeStateActive(source.state)) continue;
+		if (!StateGives(source, mask, statId)) continue;
 		if (std::find(seen.begin(), seen.end(), source.state) != seen.end()) continue;
 		seen.push_back(source.state);
 		std::int32_t raw = 0;
@@ -2508,7 +2528,7 @@ static auto DescribePool(const D2RL::PluginContext* context, D2RL::Widgets::Widg
 	text += "\n" + CWhite + Bullet + "Increased by:";
 	text += "\n" + CGrey + "Base value (level 1): " + CWhite + Num(base);
 	text += "\n" + CGrey + "Levels: " + CWhite + Plus(levels) + CGrey + " (" + Num(level - 1) + " x " + Quarter(perLevel) + ")";
-	text += "\n" + CGrey + (pool == Pool::Mana ? "Energy: " : "Vitality: ") + CWhite + Plus(fromAttr) + CGrey + " (" + Num(points) + " points x " + Quarter(perPoint) + ")";
+	text += "\n" + CGrey + (pool == Pool::Mana ? "Energy: " : "Vitality: ") + CWhite + Plus(fromAttr) + CGrey + " (" + Num(points) + (points == 1 ? " point x " : " points x ") + Quarter(perPoint) + ")";
 	// Life quests (Potion of Life, +20 per difficulty): up to 60; anything beyond that is shown as "Other".
 	int other = rest;
 	if (pool == Pool::Life && rest >= 18) {
@@ -2569,7 +2589,8 @@ static auto DescribePool(const D2RL::PluginContext* context, D2RL::Widgets::Widg
 		text += "\n";
 		if (drainHundredths > 0) {
 			text += "\n" + CWhite + "Drain: " + CBlue + Tenths(drainHundredths / 10) + CWhite + " per second while running";
-			text += "\n" + CWhite + "Can run for " + CBlue + Num(total * 100 / drainHundredths) + CWhite + " seconds";
+			const auto runs = total * 100 / drainHundredths;
+			text += "\n" + CWhite + "Can run for " + CBlue + Num(runs) + CWhite + (runs == 1 ? " second" : " seconds");
 		}
 		if (slower != 0) {
 			text += "\n" + CWhite + "Slower stamina drain: " + CBlue + Num(slower) + "%" + SlotNames(NativeItemParts(154));
@@ -2585,7 +2606,8 @@ static auto DescribePool(const D2RL::PluginContext* context, D2RL::Widgets::Widg
 			}
 		}
 		if (regenTenths > 0) {
-			text += "\n" + CWhite + "Full stamina in " + CBlue + Num(static_cast<int>((total * 10 + regenTenths / 2) / regenTenths)) + CWhite + " seconds";
+			const int fills = static_cast<int>((total * 10 + regenTenths / 2) / regenTenths);
+			text += "\n" + CWhite + "Full stamina in " + CBlue + Num(fills) + CWhite + (fills == 1 ? " second" : " seconds");
 		}
 	}
 	text += "\n";

@@ -9,11 +9,15 @@
 #include "merc.h"
 
 #include <D2RLPlugin/combat.h>
+#include <D2RLPlugin/data_tables.h>
 #include <D2RLPlugin/skills.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
+#include <cstdint>
 #include <cstdlib>
+#include <iterator>
 #include <string>
 #include <vector>
 
@@ -34,6 +38,8 @@ constexpr double        SpearWorth = 7.0;  // one enemy in Bone Spear's line = s
 const D2RL::CombatService* Combat = nullptr;
 const D2RL::SkillService*  Skills = nullptr;
 bool                       Works = false, NovaWorks = false;
+std::atomic_uint           None {0};   // bit = a Rework of which hireling.txt has nothing. 0 also before it was read
+constexpr std::uint32_t    StrafeSkill = 26, OrdersSkill = 149, DoubleThrowSkill = 140;
 
 auto Info(const D2RL::PluginContext* context, D2RL::UnitHandle unit, Unt::UnitInfo& out) -> bool {
 	out = {};
@@ -191,7 +197,43 @@ void MercSkillsInit(const D2RL::PluginContext* context) noexcept {
 	NovaWorks = Combat->registerSkillStartListener(context, &start, &handle) == Fight::Result::Success;
 }
 
+// The option is one of the data mod, and the plugin sees only the table: in the game's own one nobody in these acts has these skills
+void MercSkillsReadTables(const D2RL::PluginContext* context) noexcept {
+	namespace Tab = D2RL::DataTables;
+	None.store(0);
+	if (Tables == nullptr) return;
+	const char* const names[] = {"Act", "Skill1", "Skill2", "Skill3", "Skill4", "Skill5", "Skill6"};
+	Tab::ColumnInfo   columns[std::size(names)] {};
+	for (std::size_t i = 0; i < std::size(names); ++i) {
+		columns[i].structSize = Tab::ColumnInfoSize;
+		if (Tables->getColumnInfo(context, Tab::TableId::Hireling, names[i], &columns[i]) != Tab::Result::Success) return;
+	}
+	std::uint32_t index = 0;
+	unsigned      none  = 7;
+	const auto    has   = [&none](Rework which) { none &= ~(1U << static_cast<unsigned>(which)); };
+	for (; index < 4096; ++index) {
+		Tab::RowView row {};
+		row.structSize = Tab::RowViewSize;
+		if (Tables->getRow(context, Tab::Bank::Rotw, Tab::TableId::Hireling, index, &row) != Tab::Result::Success) break;
+		std::int64_t act = 0;
+		for (std::size_t i = 0; i < std::size(names); ++i) {
+			Tab::ColumnValue value {};
+			value.structSize = Tab::ColumnValueSize;
+			value.type       = columns[i].type;
+			if (Tables->readColumn(context, &row, &columns[i], &value) != Tab::Result::Success) return;   // not known: then nothing is said about it
+			if (i == 0) act = value.integer;
+			else if ((act == 2 && value.integer == FendSkill) || (act == 3 && value.integer == NovaSkill)) has(Rework::Any);
+			else if (act == 1 && value.integer == StrafeSkill) has(Rework::Act1);
+			else if (act == 5 && (value.integer == OrdersSkill || value.integer == DoubleThrowSkill)) has(Rework::Act5);
+		}
+	}
+	if (index > 0) None.store(none);
+}
+
+auto MercSkillsOff(Rework which) noexcept -> bool { return (None.load() & (1U << static_cast<unsigned>(which))) != 0; }
+
 auto MercSkillsStatus() -> std::string {
+	if (MercSkillsOff()) return std::string("New skills: none in the game's tables (\"Reworked mercenaries\" is off in D2RMM, or another mod changed them)") + (NovaWorks ? ". Teeth or Bone Spear (Act 4) by the fight" : "");
 	return (Works ? "New skills: Fend (Act 2) up to " + std::to_string(MostTargets) + " targets" : std::string("New skills: Fend (Act 2) one target (this D2RLoader can not do more, 1.4.2 or newer can)"))
 		+ (NovaWorks ? ", Nova (Act 3) only with an enemy near, Teeth or Bone Spear (Act 4) by the fight" : ", Nova (Act 3) at any distance");
 }

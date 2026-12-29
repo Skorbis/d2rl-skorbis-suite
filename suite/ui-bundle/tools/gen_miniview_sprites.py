@@ -3,6 +3,8 @@
 Writes into <out folder> (= the data mod's hd/global/ui/panel/skorbis; mod.js copies them into the output mod):
   minigrid_<view>          gold frame + dark cell lines (transparent cells); views charm_<w>x<h> (the 6 Charm Inventory
                            sizes 5x4 10x4 6x6 10x6 10x8 10x12), inv 10x6, cube 6x6, belt1..belt4
+  minigrid_own_<view>      the same with a black frame, for a frame in an own colour (setting "Frame colour")
+  miniframe_<view>         only the frame in pure red, the plugin gives it the colour; the rim is see-through = the dark shade on the black
   minifill_<view>_<a>      dark see-through fill for the cell area, a = 4, 6, 7, 8, 9, 10 (alpha 40 % .. 100 %)
   miniveil_<view>          35 % dark veil over the item pictures ("Dim pictures")
   minitint_<w>x<h>         dark blue item background, w 1..2, h 1..4
@@ -32,7 +34,7 @@ def save(im, out, name):
     write(im, os.path.join(out, name + '.sprite'))
     write(im.resize((max(1, im.width // 2), max(1, im.height // 2)), Image.LANCZOS), os.path.join(out, name + '.lowend.sprite'))
 
-def grid(cols, rows):
+def grid(cols, rows, own=False):
     w, h = cols * CELL + 2 * FRAME, rows * CELL + 2 * FRAME
     im = Image.new('RGBA', (w, h), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
     for c in range(1, cols):   # inner cell lines, 2 px centred on the cell borders
@@ -41,8 +43,18 @@ def grid(cols, rows):
     for r in range(1, rows):
         y = FRAME + r * CELL
         d.rectangle((FRAME, y - 1, w - FRAME - 1, y), fill=LINE + (255,))
+    if own:
+        d.rectangle((0, 0, w - 1, h - 1), outline=(0, 0, 0, 255), width=FRAME)
+        return im
     d.rectangle((0, 0, w - 1, h - 1), outline=GOLD_DARK + (255,), width=FRAME)       # frame: dark rim, gold body
     d.rectangle((1, 1, w - 2, h - 2), outline=GOLD + (255,), width=FRAME - 2)
+    return im
+
+def red_frame(cols, rows):
+    w, h = cols * CELL + 2 * FRAME, rows * CELL + 2 * FRAME
+    im = Image.new('RGBA', (w, h), (255, 0, 0, 0)); d = ImageDraw.Draw(im)
+    d.rectangle((0, 0, w - 1, h - 1), outline=(255, 0, 0, 147), width=FRAME)   # 147 / 255 = GOLD_DARK / GOLD
+    d.rectangle((1, 1, w - 2, h - 2), outline=(255, 0, 0, 255), width=FRAME - 2)
     return im
 
 def main(out):
@@ -52,6 +64,8 @@ def main(out):
     for r in range(1, 5): views['belt%d' % r] = (4, r)
     for name, (c, r) in views.items():
         save(grid(c, r), out, 'minigrid_' + name)
+        save(grid(c, r, True), out, 'minigrid_own_' + name)
+        save(red_frame(c, r), out, 'miniframe_' + name)
         save(Image.new('RGBA', (c * CELL, r * CELL), FILL + (round(255 * VEIL),)), out, 'miniveil_' + name)
         for a in FILL_LEVELS:
             save(Image.new('RGBA', (c * CELL, r * CELL), FILL + (round(255 * a / 10),)), out, 'minifill_%s_%d' % (name, a))

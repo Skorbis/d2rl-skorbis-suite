@@ -14,6 +14,7 @@ def js(f): return {list(x.keys())[0]: list(x.values())[0] for x in json.load(ope
 files = set(l.strip()[:-7] for l in open(flist) if l.strip().endswith('.sprite') and not l.strip().endswith('.lowend.sprite'))
 
 def resolve(asset):
+    if asset.startswith('../'): return asset[3:] if asset[3:] in files else None     # Colossal Jewels: ../misc/body_part/...
     for top in ('misc', 'armor', 'weapon'):
         if top + '/' + asset in files: return top + '/' + asset
     return None

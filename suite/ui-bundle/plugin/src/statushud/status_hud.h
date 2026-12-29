@@ -5,6 +5,8 @@
 
 #include <string>
 
+auto StatusHudOffNote() noexcept -> std::string&;   // why it is off although it is switched on (Options > Extensions), "" = nothing to say
+
 namespace BuffPanel::Systems::BuffTracker {
 [[nodiscard]] bool Initialize(const D2RL::PluginContext* context) noexcept;
 void Shutdown() noexcept;

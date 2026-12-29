@@ -6,12 +6,15 @@
 #include "status_hud.h"
 #include "display_bus.hpp"
 #include "services.hpp"
+#include "../mod_files.h"
 #include "../settings_model.h"
 
 namespace {
 
 constexpr const char* Sect = "status_hud";
 bool Running = false;
+
+auto Note() -> const char* { return StatusHudOffNote().empty() ? nullptr : StatusHudOffNote().c_str(); }
 
 auto Items() -> std::vector<SkModel::Item> {
 	using namespace SkModel;
@@ -25,7 +28,7 @@ auto Items() -> std::vector<SkModel::Item> {
 			{{"gold", "Gold"}, {"gold_colours", "Gold + colours"}, {"silver", "Silver"}, {"silver_colours", "Silver + colours"}}),
 		B("Auras", Sect, "show_auras", "true"),
 		B("Debuffs", Sect, "show_debuffs", "true"),
-		B("Tooltips", Sect, "tooltips", "false"),
+		B("Tooltips", Sect, "tooltips", "true"),
 		X("A port of Buff HUD 1.1.0 by MindH1ve (MIT)."),
 	};
 }
@@ -43,6 +46,8 @@ void ShutdownAll() noexcept {
 
 }  // namespace
 
+auto StatusHudOffNote() noexcept -> std::string& { static std::string why; return why; }
+
 auto StatusHudInit(const D2RL::PluginContext* context) noexcept -> bool {
 	SkModel::RegisterSection({
 		.name = "Status HUD",
@@ -51,14 +56,20 @@ auto StatusHudInit(const D2RL::PluginContext* context) noexcept -> bool {
 		.enKey = "enabled",
 		.apply = Apply,
 		.items = Items,
+		.note = Note,
 		.dataPanel = "skorbis-ui-bundle/BuffHud",
 		.dataWidget = "BuffGrid",
 	});
+	if (context != nullptr && SkMod::HasLayout(L"skorbis-ui-bundle\\buffhudhd.json") == SkMod::Tri::No) {
+		context->LogInfo("Status HUD: off - its part of the data mod is not installed (D2RMM option Status HUD).");
+		return false;
+	}
 	if (context == nullptr || !BuffPanel::Core::InitializeServices(context)) {
 		if (context != nullptr) context->LogInfo("Status HUD: services not available - off.");
 		return false;
 	}
 	if (!BuffPanel::Systems::BuffHud::Initialize(context) || !BuffPanel::Systems::BuffTracker::Initialize(context)) {
+		if (StatusHudOffNote().empty()) StatusHudOffNote() = "Off: could not start (see the log)";
 		ShutdownAll();
 		return false;
 	}

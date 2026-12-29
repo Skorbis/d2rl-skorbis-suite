@@ -1,5 +1,5 @@
-# Status HUD icons for effects that are no skill: the ten shrines and three potions (st_<look>_<frame>.sprite + .lowend.sprite,
-# next to the skill icons of gen_buffhud_icons.py; frame numbers = StateIcons in plugin/src/statushud/tracker.cpp).
+# Status HUD icons for effects that are no skill: the ten shrines, three potions and Delirium (st_<look>_<frame>.sprite + .lowend.sprite,
+# next to the skill icons of gen_buffhud_icons.py; frame numbers = StateIconFrame in plugin/src/statushud/tracker.cpp).
 # Drawn here: every symbol but the four resistances. From the game: the empty plate (gl_00.sprite, made by
 # gen_buffhud_icons.py before) and the shapes of the four resistances (?_elementicons.sprite, data\\hd\\global\\ui\\panel\\hireling).
 # Usage: python gen_shrine_icons.py <icons folder with gl_00.sprite> <hireling folder> [<out folder>] [--mana 1|2|3] [--sheet <png>]
@@ -190,6 +190,23 @@ def stampot():
     s = Shape(); boot(s, -1, 17, 0.36); return s
 
 
+
+def delirium():         # the bone fetish's skull with three feathers, the Gidbinn (Act 3's dagger) on its left
+    s = Shape()
+    def T(pts): return [(61 + (x - 50) * 0.86, 56 + (y - 48) * 0.86) for x, y in pts]
+    for q in (((50, 28), (50, 4)), ((38, 31), (26, 10)), ((62, 31), (74, 10))): s.line(T(q), 4.7)
+    x, y = T([(50, 44)])[0]; s.disc(x, y, 19.8, 18.1).poly(T([(33, 54), (67, 54), (61, 74), (39, 74)]))
+    for q in ([(34, 41), (47, 46), (45, 55), (36, 53)], [(66, 41), (53, 46), (55, 55), (64, 53)], [(50, 53), (46.5, 60), (53.5, 60)]): s.poly(T(q), 0)
+    for t in (43, 47.7, 52.3, 57): s.blade(*T([(t, 65), (t, 75)]), 1.46, 0)
+    def G(pts): return [(23 + x * 0.76, 50 + y * 0.76) for x, y in pts]
+    s.poly(G([(0, -44), (5.6, 2), (8.6, 9), (3, 13), (-3, 13), (-8.6, 9), (-5.6, 2)]))      # blade, its ridge, grip with knobs, ring
+    s.blade(*G([(0, -32), (0, 6)]), 1, 90).blade(*G([(0, 12), (0, 35)]), 4)
+    for t in (16, 23.5, 31):
+        for x, y in G([(-3.4, t), (3.4, t)]): s.disc(x, y, 2.2)
+    x, y = G([(0, 40.5)])[0]
+    return s.disc(x, y, 4.25).disc(x, y, 2, v=0)
+
+
 # frame, name, symbol, (liquid colour, mark on it)
 ICONS = [
     (0, 'Armor Shrine', armor, None), (2, 'Combat Shrine', combat, None), (4, 'Resist Lightning Shrine', element('l'), None),
@@ -197,7 +214,7 @@ ICONS = [
     (12, 'Skill Shrine', skill, None), (14, 'Mana Recharge Shrine', MANA, None), (16, 'Stamina Shrine', stamina, None),
     (18, 'Experience Shrine', experience, None),
     (20, 'Antidote Potion', flask, ((96, 168, 72), antidote)), (22, 'Thawing Potion', flask, ((214, 160, 60), thaw)),
-    (24, 'Stamina Potion', flask, ((190, 186, 170), stampot)),
+    (24, 'Stamina Potion', flask, ((190, 186, 170), stampot)), (26, 'Delirium', delirium, None),
 ]
 METAL = {'silver': ((206, 214, 219), (142, 152, 160)), 'gold': ((252, 240, 192), (206, 174, 100)),
          4: ((255, 240, 140), (222, 186, 66)), 6: ((244, 128, 104), (190, 62, 50)), 8: ((170, 206, 255), (92, 134, 212)),

@@ -111,13 +111,24 @@ constexpr EmberPal EmberPals[ColourCount] {
 	{{.55f, .10f, 1.f}, {.50f, .05f, 1.f}, {.60f, .18f, 1.f}, {.68f, .24f, 1.f}, {.80f, .48f, 1.f}, {.72f, .32f, 1.f}, {.56f, .12f, 1.f},
 		{.86f, .60f, 1.f}, {.55f, .08f, 1.f}, {.78f, .42f, 1.f}, {.93f, .78f, 1.f}}};
 
+// an own colour: the same steps from deep to nearly white, worked out from it (set before each drawing)
+SkModel::Colour Own;
+auto Of(float white) -> Rgb { const auto c = SkModel::Shade(Own, 1, white); return {c.r, c.g, c.b}; }
+auto OfF(float white) -> RgbF { const Rgb c = Of(white); return {static_cast<float>(c.r) / 255.f, static_cast<float>(c.g) / 255.f, static_cast<float>(c.b) / 255.f}; }
+auto StarOf(SkorbisColour c) -> StarPal { return c == ColourOwn ? StarPal {Of(0), Of(.36f), Of(.8f), .19f, .4f} : StarPals[c]; }
+auto OrbitOf(SkorbisColour c) -> OrbitPal { return c == ColourOwn ? OrbitPal {Of(0), Of(.18f), Of(.8f)} : OrbitPals[c]; }
+auto LightOf(SkorbisColour c) -> LightPal { return c == ColourOwn ? LightPal {Of(0), Of(.18f), Of(.42f), Of(.8f)} : LightPals[c]; }
+auto EmberOf(SkorbisColour c) -> EmberPal {
+	return c == ColourOwn ? EmberPal {OfF(0), OfF(0), OfF(.08f), OfF(.14f), OfF(.38f), OfF(.22f), OfF(.03f), OfF(.5f), OfF(0), OfF(.32f), OfF(.66f)} : EmberPals[c];
+}
+
 // ---- search_selection_styles.hpp (orbits + starlight) ----------------------------------------------------------------------
 float Fract(float x) { return x - std::floor(x); }
 float Noise(int index, float salt) { return Fract(std::sin(static_cast<float>(index + 1) * 91.719f + salt) * 17917.271f); }
 float Lerp(float a, float b, float t) { return a + (b - a) * t; }
 
 void Star(V2 pos, float size, float light, SkorbisColour colour, bool glint) {
-	const auto& pal = StarPals[colour];
+	const auto pal = StarOf(colour);
 	const auto glow   = Col(pal.glow, light * pal.glowA);
 	const auto middle = Col(pal.middle, light * pal.middleA);
 	const auto core   = Col(pal.core, light);
@@ -187,7 +198,7 @@ auto MakeOrbitTrack(V4 box, float unit) -> OrbitTrack {
 }
 
 void Orbit(V4 box, float phase, float unit, SkorbisColour colour) {
-	const auto& pal = OrbitPals[colour];
+	const auto pal = OrbitOf(colour);
 	const V2 center {(box.x + box.z) * .5f, (box.y + box.w) * .5f};
 	const float rx = (box.z - box.x) * .5f;
 	const float ry = (box.w - box.y) * .5f;
@@ -226,7 +237,7 @@ void Orbit(V4 box, float phase, float unit, SkorbisColour colour) {
 }
 
 void Starlight(V4 box, float phase, float unit, SkorbisColour colour) {
-	const auto& pal = LightPals[colour];
+	const auto pal = LightOf(colour);
 	const float breath = .5f + .5f * std::sin(phase * Tau);
 	const float radius = unit * (3.f + breath * 2.f);
 	const auto roundedLayer = [&](float inset, float alpha, Rgb c, float thickness) {
@@ -259,7 +270,7 @@ void Starlight(V4 box, float phase, float unit, SkorbisColour colour) {
 struct IR { int x, y, width, height; };
 
 void Embers(IR item, IR grid, std::uint64_t elapsedMs, int cycleMs, SkorbisColour colour) {
-	const auto& pal = EmberPals[colour];
+	const auto pal = EmberOf(colour);
 	if (item.width <= 0 || item.height <= 0 || grid.width <= 0 || grid.height <= 0) return;
 	const auto paint = [&](IR rect, Color color) {
 		const int x = (std::max)(rect.x, grid.x);
@@ -408,6 +419,7 @@ void SelFxMatchFrame(const D2RL::PluginContext* context, const D2RL::OverlayServ
 }
 
 void SelFxPaint(const D2RL::PluginContext* context, const D2RL::OverlayService* overlay, CanvasHandle canvas, const SelFxBox& s) noexcept {
+	Own = s.own;
 	if (context == nullptr || overlay == nullptr || canvas == InvalidCanvasHandle) return;
 	Ctx = context; Ov = overlay; Cv = canvas;
 	// cycles as in the original toml defaults: glow 1800 ms, orbits at 80 % speed = 2250 ms; our "Effect speed" divides them

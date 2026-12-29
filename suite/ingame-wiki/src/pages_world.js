@@ -150,7 +150,7 @@ function build_world_pages() {
   const auraBoost = (_DF[2].unique_mod_chance_boosts || []).find(b => b.unique_mod === 30);
   const rng2 = (a, b) => a === b ? String(a) : `${a}-${b}`;
   const hname = i => i < HNAME.length ? HNAME[i] : 'Herald';           // a mod with more than 5 tiers
-  let tz = [['grey', typeof _DZ.zone_duration_minutes === 'number' ? `One zone group is terrorized at a time and changes every ${d(_DZ.zone_duration_minutes)} minutes.`
+  let tz = [['grey', typeof _DZ.zone_duration_minutes === 'number' ? `One zone group is terrorized at a time and changes every ${d(_DZ.zone_duration_minutes) === 1 ? 'minute' : `${d(_DZ.zone_duration_minutes)} minutes`}.`
       : 'One zone group is terrorized at a time.'],
     ['grey', _rotw ? 'Values from desecratedzones.json (Reign of the Warlock games).' : 'Values from desecratedzones.json (Lord of Destruction games - the file has no Reign of the Warlock values).'],
     ['title', 'Monster Level'],
@@ -241,7 +241,7 @@ function build_world_pages() {
     const ns = m.NameStr !== undefined ? m.NameStr : r.Class, base = has(MONNAME, get(m, 'NameStr')) ? MONNAME[m.NameStr] : ns;
     const mods = [1, 2, 3].map(i => num(r[`Mod${i}`])).filter(v => has(MODN, v)).map(v => MODN[v]);
     const mn = num(r.MinGrp), mx = num(r.MaxGrp);
-    const grp = !mx ? '' : ` - ${mn === mx ? mn : `${mn}-${mx}`} minions`;
+    const grp = !mx ? '' : ` - ${mn === mx ? mn : `${mn}-${mx}`} ${mx === 1 ? 'minion' : 'minions'}`;
     SU[a].push([nm, 'TEXT', `${loc} - ${base} - ${mods.length ? mods.join(', ') : 'no fixed modifiers'}${grp}`]);
   }
   if (SU.other.length) console.log(`Skorbis Ingame Wiki: ${SU.other.length} super unique(s) of other mods on World > Monsters ("Place not known"): ${SU.other.map(x => x[0]).join(', ')}`);

@@ -50,12 +50,13 @@ struct BuffDisplayEntry final {
     std::int16_t priority{};
     std::uint64_t sequence{};
     std::uint32_t stateId{};   // the game state
-    std::int32_t skillLevel{}; // level it was cast at (state list +0x2C, else your level at that moment), 0 = unknown
+    std::int32_t skillLevel{}; // level it was cast at (state list +0x2C, else the caster's level at that moment), 0 = unknown
     std::uint8_t itemProc{};   // 1 = a chance-to-cast proc: the level on the list was not yours at that moment
     std::uint8_t category{};   // 0 buff, 1 aura (no timer), 2 debuff (curse / enemy aura, red icon)
     std::uint8_t sourceKind{}; // 0 own (player), 1 own via item (player has no level in it), 2 a monster
                                // (mercenary / summon / spirit for auras, enemy for debuffs), 3 another player, 4 unknown
-    std::uint32_t ownerId{};   // unit id of the unit that made the state (merc check)
+    std::uint32_t ownerId{};   // unit id of the unit that made the state
+    std::uint8_t ownerMerc{};  // 1 = that unit is a mercenary (any of them, with several mercenaries too)
 };
 
 inline constexpr std::uint8_t BuffCategoryBuff = 0;

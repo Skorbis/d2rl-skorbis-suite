@@ -1,9 +1,9 @@
 {
   "name": "Skorbis UI Bundle",
-  "description": "Data part of the Skorbis UI Bundle. Edits the game's windows so the bundle's features fit. Use together with the d2rl-skorbis-ui-bundle plugin (Plugins tab). Needs D2RLoader 1.4.2 or newer. Its settings page in the game (Options > Extensions) comes with the Skorbis Safeguards Bundle; without it the settings are in skorbis-ui-bundle.toml. Charm Inventory: stores charms in an extra page of the character save. Without the Skorbis UI Bundle the loader backs up the save and takes those charms out; with the Skorbis Safeguards Bundle installed they go into its vault. Do not switch to a smaller size with charms in the page. Coming from Dimentio's Charm Inventory: back up your saves first and untick his plugin in D2RMM.",
+  "description": "Skorbis UI Bundle: bigger windows, stash search, tooltips and HUD. Its plugin is in this mod. Needs D2RLoader 1.4.2 or newer. Its settings page in the game (Options > Extensions) comes with the Skorbis Safeguards Bundle; without it the settings are in skorbis-ui-bundle.toml. The Charm Inventory is in the Skorbis QoL Bundle: install it too if you have charms in there. Without it they are safe, but there is no window for them.",
   "author": "Skorbis",
   "website": "https://github.com/Skorbis/d2rl-skorbis-suite",
-  "version": "0.15.1",
+  "version": "0.10.0",
   "config": [
     {
       "id": "advancedStatsWindow",
@@ -27,10 +27,48 @@
       "defaultValue": true
     },
     {
+      "id": "chronicleTab",
+      "type": "checkbox",
+      "name": "Chronicle tab",
+      "description": "A third stash tab (before Socketables and Materials) with a place for every unique, set item and runeword of the Chronicle and how many you keep of each. The items lie on normal shared stash pages, so they stay there when you turn this off or uninstall. Needs \"Stash 16x12\". Its switch in the game: Options > Extensions > Chronicle Tab (on at first).",
+      "defaultValue": true
+    },
+    {
+      "id": "clockFormat",
+      "type": "select",
+      "name": "Clock",
+      "description": "The clock at the top right (game option \"Show Clock\"). Change this only with the game closed, then Install Mods.",
+      "defaultValue": "24h",
+      "options": [
+        {
+          "label": "Game default",
+          "value": "game",
+          "description": "The format the game has for your language"
+        },
+        {
+          "label": "24 hours",
+          "value": "24h",
+          "description": "23:45"
+        },
+        {
+          "label": "12 hours",
+          "value": "12h",
+          "description": "11:45 PM"
+        }
+      ]
+    },
+    {
       "id": "cubeGrid",
       "type": "checkbox",
       "name": "Horadric Cube 6x6",
       "description": "Horadric Cube 6x6 instead of 3x4 with a redrawn cube window. Needs \"Stash 16x12\" (the stash's Socketables/Materials tabs show the same cube grid). SAVE WARNING: items outside the 3x4 area only exist while this is on. With the Skorbis Safeguards Bundle installed they go into its vault when you turn this off or uninstall (enter the game once with every character first). Without it, move them out before. Back up your saves first.",
+      "defaultValue": true
+    },
+    {
+      "id": "gameTimer",
+      "type": "checkbox",
+      "name": "Game timer",
+      "description": "The time of the current game as one more line of the map text (top right). Load screens and the Esc menu do not count. Needs the Skorbis UI Bundle plugin ([game_timer] in its settings).",
       "defaultValue": true
     },
     {
@@ -58,7 +96,7 @@
       "id": "miniViews",
       "type": "checkbox",
       "name": "Mini views",
-      "description": "See-through copies of the Charm Inventory and the Belt (far left) and the Inventory and Horadric Cube (far right) at the screen edges, with item pictures or quality-coloured boxes, drawn by the game under open windows and tooltips. Needs the Skorbis UI Bundle plugin ([mini_views] in its settings).",
+      "description": "See-through copies of the Charm Inventory (of the Skorbis QoL Bundle) and the Belt (far left) and the Inventory and Horadric Cube (far right) at the screen edges, with item pictures or quality-coloured boxes, drawn by the game under open windows and tooltips. Needs the Skorbis UI Bundle plugin ([mini_views] in its settings).",
       "defaultValue": true
     },
     {
@@ -95,6 +133,13 @@
       "defaultValue": true
     },
     {
+      "id": "smallMap",
+      "type": "checkbox",
+      "name": "Automap",
+      "description": "Room for the small map in the map text (top right), so the text and the warnings stand below it (or above and below), and the text boxes for \"Game Info\" (names before the lines). Needs the Skorbis UI Bundle plugin ([small_map] and [game_info] in its settings).",
+      "defaultValue": true
+    },
+    {
       "id": "stashGrid",
       "type": "checkbox",
       "name": "Stash 16x12",
@@ -105,7 +150,7 @@
       "id": "stashSearch",
       "type": "checkbox",
       "name": "Stash Navigation (page grid + search)",
-      "description": "Widgets of the plugin module Stash Navigation: Shared Page Grid = the shared pages as a 3 x 11 grid between Stash and Inventory with a page search (number or note), jump, notes + 40 colours; Item Search = search all stash pages and the Socketables / Materials tabs (grid box, Personal tab box, pop-up on the page bar arrow), jump + a marker effect, dimming. Needs \"Stash 16x12\" and the Skorbis UI Bundle plugin. Design: Unique OC's Stash Page Grid (our own code, except his marker effects, used with credit).",
+      "description": "Widgets of the plugin module Stash Navigation: Shared Page Grid = the shared pages as a 3 x 11 grid between Stash and Inventory with a page search (number or note), jump, notes in any colour; Item Search = search all stash pages and the Socketables / Materials tabs (grid box, Personal tab box, pop-up on the page bar arrow), jump + a marker effect, dimming. Needs \"Stash 16x12\" and the Skorbis UI Bundle plugin. Design: Unique OC's Stash Page Grid (our own code, except his marker effects, used with credit).",
       "defaultValue": true
     },
     {
@@ -113,6 +158,13 @@
       "type": "checkbox",
       "name": "Status HUD",
       "description": "Icons for your auras, buffs and debuffs above the HUD next to the mana orb, with countdowns and stack numbers, drawn by the game. Needs the Skorbis UI Bundle plugin ([status_hud] in its settings). A port of Buff HUD 1.1.0 by MindH1ve (MIT).",
+      "defaultValue": true
+    },
+    {
+      "id": "xpBar",
+      "type": "checkbox",
+      "name": "XP bar",
+      "description": "Fine marks and a number at every 10 % on the experience bar, and a better tooltip: level, experience, percent, what is left, this game, per hour, time to the next level. Needs the Skorbis UI Bundle plugin ([xp_bar] in its settings).",
       "defaultValue": true
     }
   ]

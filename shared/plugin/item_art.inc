@@ -835,6 +835,12 @@ inline constexpr SkArtOwn SkArtUniques[] = {
 	{410, "ITEMS\\armor\\grimoires\\ars_aldiablolos"},
 	{411, "ITEMS\\armor\\grimoires\\measured_wrath"},
 	{419, "ITEMS\\armor\\helmet\\unique_warlock_helm"},
+	{420, "ITEMS\\misc\\body_part\\fragment_poison"},
+	{421, "ITEMS\\misc\\body_part\\fragment_lightning"},
+	{422, "ITEMS\\misc\\body_part\\fragment_cold"},
+	{423, "ITEMS\\misc\\body_part\\fragment_fire"},
+	{424, "ITEMS\\misc\\body_part\\fragment_physical"},
+	{425, "ITEMS\\misc\\body_part\\fragment_magic"},
 };
 inline constexpr SkArtOwn SkArtSets[] = {
 	{0, "ITEMS\\armor\\shield\\stormguild"},

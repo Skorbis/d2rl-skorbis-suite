@@ -210,6 +210,7 @@
 	{ 278, "Venom" },
 	{ 279, "Shadow Master" },
 	{ 280, "Phoenix Strike" },
+	{ 350, "Delirium" },   // no player skill: the runeword's proc
 	{ 373, "Summon Goatman" },
 	{ 374, "Demonic Mastery" },
 	{ 375, "Death Mark" },

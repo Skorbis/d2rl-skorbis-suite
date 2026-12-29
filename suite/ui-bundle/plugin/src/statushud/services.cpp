@@ -38,6 +38,8 @@ bool InitializeServices(const D2RL::PluginContext* context) noexcept {
     Registry.widgets = Query<D2RL::WidgetService>(context);
     Registry.dataTables = Query<D2RL::DataTableService>(context);
     Registry.localization = Query<D2RL::LocalizationService>(context);
+    Registry.units = Query<D2RL::UnitService>(context);
+    Registry.combat = Query<D2RL::CombatService>(context);
 
     return true;
 }

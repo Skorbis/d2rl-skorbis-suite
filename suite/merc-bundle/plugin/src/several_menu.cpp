@@ -5,7 +5,7 @@
 //   options     a second menu: resurrect mercenary and dismiss mercenary open a list (several_ui.cpp), hire mercenary the game's window
 // To resurrect we tell the game name and price and then run the game's own click on its line "Resurrect", so the game takes the gold and
 // checks everything, one mercenary at a time.
-// With a controller the menu stays the game's own: our lists take the mouse only.
+// With a controller the two lists and the question are menus like this one, see "with a controller": our own lists take the mouse only.
 // The SDK's menu lines come after all lines of the game and have a fixed text, so the lines go in where the game adds its own.
 
 #include "merc.h"
@@ -14,6 +14,7 @@
 #include <array>
 #include <atomic>
 #include <cstring>
+#include <utility>
 
 #ifdef _WIN32
 #include <windows.h>
@@ -135,12 +136,16 @@ void BackToOptions() {
 	FromMenu = false;
 }
 
+void OpenPadList(MercList which);   // below
+auto __fastcall ClickPadHire() noexcept -> std::uint64_t;
+
 template <MercList Which>
 auto __fastcall ClickList() noexcept -> std::uint64_t {
 	try {
 		CloseMenu();
 		FromMenu = true;
-		if (!SeveralListOpen(Which)) BackToOptions();
+		if (SeveralController()) OpenPadList(Which);
+		else if (!SeveralListOpen(Which)) BackToOptions();
 	} catch (...) {
 	}
 	return 1;
@@ -149,10 +154,7 @@ auto __fastcall ClickList() noexcept -> std::uint64_t {
 // It takes the place of the NPC's menu, so the game's own clicks (hire, cancel, Escape) close it and end the talk as always.
 void OpenOptions() {
 	if (Game<std::int32_t>(NpcBusyRva) == 0 || Game<Dialog*>(OpenDialogRva) != nullptr) return;   // the player walked away
-	if (SeveralController()) {   // taken up while a list was open: end the talk as the game's "cancel" does
-		(void)reinterpret_cast<LineFn>(Code(CancelRva))();
-		return;
-	}
+	SeveralCardsAsk(0);   // names, levels and gear for the lists
 	const std::size_t count = SeveralSeen().all.size();
 	const bool        dead  = !SeveralDead().empty();
 	Dialog* const     menu  = reinterpret_cast<NewDialogFn>(Code(NewDialogRva))(MenuX, MenuY, Code(CancelRva), Code(CancelRva), 0, 1);
@@ -160,7 +162,9 @@ void OpenOptions() {
 	Game<Dialog*>(MenuRva) = menu;
 	NextAddLine(menu, Txt::OptionsTitle, 4, 1, nullptr, 0);
 	if (dead) NextAddLine(menu, Txt::OptionResurrect, 0, 1, reinterpret_cast<void*>(&ClickList<MercList::Resurrect>), 1);
-	if (HireThere) NextAddLine(menu, Txt::OptionHire, 0, 1, Code(HireClickRva), 1);
+	// with a controller the hire window can only ask "yes or no" at the maximum, so who leaves is picked before it opens
+	void* const hire = SeveralController() && count > 1 && !SeveralRoom(static_cast<int>(count)) ? reinterpret_cast<void*>(&ClickPadHire) : Code(HireClickRva);
+	if (HireThere) NextAddLine(menu, Txt::OptionHire, 0, 1, hire, 1);
 	if (count > 1) NextAddLine(menu, Txt::OptionDismiss, 0, 1, reinterpret_cast<void*>(&ClickList<MercList::Dismiss>), 1);
 	NextAddLine(menu, Text(nullptr, 0x102E, "cancel").c_str(), 0, 1, Code(CancelRva), 1);
 }
@@ -173,6 +177,110 @@ auto __fastcall ClickOptions() noexcept -> std::uint64_t {
 		}
 		CloseMenu();
 		OpenOptions();
+	} catch (...) {
+	}
+	return 1;
+}
+
+// ---- with a controller: the lists and the question as menus of the game ----------------------------------------------------------------------
+// The game moves the focus in its own menus and presses their lines, so the player can not get stuck, and B is the game's "cancel" as always.
+// A menu has ten lines at most, ours have up to seven. "No" stands first: the focus starts there, so pressing twice never sends anybody away.
+
+constexpr std::size_t                 PadMost = 5;
+std::array<std::uint32_t, PadMost>    PadUnits {};
+std::size_t                           PadCount = 0;
+MercList                              PadKind  = MercList::Dismiss;
+std::uint32_t                         PadAsked = NoUnit;   // the question is about him
+std::uint64_t                         PadSince = 0;        // the question stands there since then
+
+auto NewMenu(const std::string& title) -> Dialog* {
+	if (Game<std::int32_t>(NpcBusyRva) == 0 || Game<Dialog*>(OpenDialogRva) != nullptr) return nullptr;   // the player walked away
+	Dialog* const menu = reinterpret_cast<NewDialogFn>(Code(NewDialogRva))(MenuX, MenuY, Code(CancelRva), Code(CancelRva), 0, 1);
+	if (menu == nullptr) return nullptr;
+	Game<Dialog*>(MenuRva) = menu;
+	NextAddLine(menu, title.c_str(), 4, 1, nullptr, 0);
+	return menu;
+}
+
+// nobody or the picked one: the menu closes and it goes on as after our own lists
+void PadDone(std::uint32_t unit) {
+	if (PadKind == MercList::Replace && unit != NoUnit) {   // he is the shown one now, and the game's hire window replaces that one after its own question
+		SeveralPick(unit);
+		(void)reinterpret_cast<LineFn>(Code(HireClickRva))();   // closes this menu as from its own line
+		return;
+	}
+	CloseMenu();
+	FromMenu = true;
+	SeveralListDone(PadKind, unit);
+}
+
+auto __fastcall ClickPadBack() noexcept -> std::uint64_t {
+	try {
+		PadDone(NoUnit);
+	} catch (...) {
+	}
+	return 1;
+}
+
+auto __fastcall ClickPadYes() noexcept -> std::uint64_t {
+	try {
+		if (GetTickCount64() - PadSince >= 350) PadDone(PadAsked);   // the press that opened the question does not answer it
+	} catch (...) {
+	}
+	return 1;
+}
+
+void PadAsk(std::uint32_t unit) {
+	const std::string name = SeveralCardName(unit);
+	CloseMenu();
+	Dialog* const menu = name.empty() ? nullptr : NewMenu(Txt::Fill(Txt::DismissName, {name}));   // who has no name yet is not sent away
+	if (menu == nullptr) {
+		BackToOptions();
+		return;
+	}
+	PadAsked = unit;
+	PadSince = GetTickCount64();
+	NextAddLine(menu, SeveralCardItems(unit) == 0 ? Txt::WearsNothing : Txt::PadGearFalls, 0, 1, nullptr, 0);
+	NextAddLine(menu, Txt::No, 0, 1, reinterpret_cast<void*>(&ClickPadBack), 1);
+	NextAddLine(menu, Txt::Yes, 0, 1, reinterpret_cast<void*>(&ClickPadYes), 1);
+}
+
+template <std::size_t Row>
+auto __fastcall ClickPadRow() noexcept -> std::uint64_t {
+	try {
+		const std::uint32_t unit = Row < PadCount ? PadUnits[Row] : NoUnit;
+		if (PadKind == MercList::Dismiss && unit != NoUnit && CfgBool("several_mercenaries", "ask_before_dismiss", true)) PadAsk(unit);
+		else PadDone(unit);
+	} catch (...) {
+	}
+	return 1;
+}
+
+void OpenPadList(MercList which) {
+	static constexpr std::array<LineFn, PadMost> Rows {&ClickPadRow<0>, &ClickPadRow<1>, &ClickPadRow<2>, &ClickPadRow<3>, &ClickPadRow<4>};
+	std::vector<std::string> texts;
+	PadKind  = which;
+	PadCount = 0;
+	const auto add = [&](std::uint32_t unit, const std::string& text) {
+		if (PadCount == PadMost || text.empty()) return;
+		PadUnits[PadCount++] = unit;
+		texts.push_back(text);
+	};
+	if (which == MercList::Resurrect) for (const DeadMerc& merc : SeveralDead()) add(merc.unit, Txt::Fill(Txt::PadResurrect, {merc.name, std::to_string(merc.price)}));
+	else for (const SeenMerc& merc : SeveralSeen().all) add(merc.unit, SeveralCardLine(merc.unit, merc.dead));
+	Dialog* const menu = PadCount == 0 ? nullptr : NewMenu(which == MercList::Resurrect ? Txt::ResurrectTitle : which == MercList::Replace ? Txt::PadWhoLeaves : Txt::DismissTitle);
+	if (menu == nullptr) {
+		BackToOptions();
+		return;
+	}
+	for (std::size_t i = 0; i < PadCount; ++i) NextAddLine(menu, texts[i].c_str(), 0, 1, reinterpret_cast<void*>(Rows[i]), 1);
+	NextAddLine(menu, Txt::PadBack, 0, 1, reinterpret_cast<void*>(&ClickPadBack), 1);
+}
+
+auto __fastcall ClickPadHire() noexcept -> std::uint64_t {
+	try {
+		CloseMenu();
+		OpenPadList(MercList::Replace);
 	} catch (...) {
 	}
 	return 1;
@@ -195,7 +303,12 @@ void AddResurrect(Dialog* dialog, const std::vector<DeadMerc>& dead, int kind) {
 
 void __fastcall AddLineWrap(Dialog* dialog, const char* text, int color, int kind, void* click, int selectable) noexcept {
 	try {
-		if (dialog != nullptr && SeveralLive() && !SeveralController()) {
+		// the last line of the game's question before a hire: "Hiring a new one will destroy those items forever." Not while the Gear keeper hands them over
+		if (text != nullptr && color == 4 && selectable == 0 && KeeperHires() && Text("d2r:VerifyTransaction9p3", 0, "") == text) {
+			NextAddLine(dialog, Txt::HireKeepsGear, color, kind, click, selectable);
+			return;
+		}
+		if (dialog != nullptr && SeveralLive()) {
 			const int number = *reinterpret_cast<const int*>(dialog + 0xC);
 			if (number != MenuNumber || Count(dialog) == 0) {
 				MenuNumber = number;
@@ -259,8 +372,17 @@ auto Install() -> std::string {
 void SeveralMenuStart(const D2RL::PluginContext* context) {
 	Ctx = context;
 	if (context->QueryService(&Words) != D2RL::ServiceQueryResult::Success || !D2RL::HasLocalizationServiceField(Words, D2RL::LocalizationServiceRequiredSize)) Words = nullptr;
-	Why = Install();
+	if (NextAddLine == nullptr) Why = Install();
 	Log(SeveralMenuStatus() + ".");
+}
+// "Several mercenaries" is off: the same wrap all the same, for one line of the game's question before a hire. Everything else in it asks SeveralLive() first
+void SeveralMenuQuestion(const D2RL::PluginContext* context) {
+	static bool tried = false;
+	if (NextAddLine != nullptr || std::exchange(tried, true)) return;
+	Ctx = context;
+	if (context->QueryService(&Words) != D2RL::ServiceQueryResult::Success || !D2RL::HasLocalizationServiceField(Words, D2RL::LocalizationServiceRequiredSize)) Words = nullptr;
+	Why = Install();
+	Ctx->LogInfo(("Gear keeper: the game's question before a hire " + (Why.empty() ? std::string("says where the gear goes") : "stays as it is, " + Why) + ".").c_str());
 }
 
 auto SeveralMenuStatus() -> std::string { return Why.empty() ? "mercenary options" : "as in the game - " + Why; }

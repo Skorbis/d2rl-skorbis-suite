@@ -216,6 +216,7 @@
 //   not match, a bound demon shows the stock line until its data arrives.
 
 #include "bundle.h"
+#include "mod_files.h"
 #include "settings_model.h"
 
 #ifndef WIN32_LEAN_AND_MEAN
@@ -356,6 +357,8 @@ constexpr std::uint8_t PrimeEvilMask   = 0x80;   // bit 7
 constexpr std::size_t  GameDataContext = 0x106;  // game+106h, read by 44F6D0/44F8B0
 constexpr std::uint8_t AuraEnchanted   = 30;
 constexpr std::int32_t MaximumUMod     = 44;     // 1DFAE0 names ids 1 to 2Ch
+constexpr std::uint16_t MonTypeSuper    = 0x02;
+constexpr std::uint16_t MonTypeChampion = 0x04;   // champions carry the unique bit (08h) too
 constexpr std::uint16_t MonTypeMinion  = 0x10;
 constexpr std::uint16_t MonTypeBosses  = 0x0F;   // the bits 38E0E0 tests before the minion bit
 constexpr std::int32_t StatLife        = 6;
@@ -994,6 +997,8 @@ struct HoverInfo {
     std::size_t   umodCount{};
     bool          auraEnchanted{};
     bool          minion{};
+    bool          champion{};
+    bool          superUnique{};
     bool          ally{};
     bool          corpse{};   // unit mode 0 (death) / 12 (dead) - hovered with a corpse skill
     std::uint64_t tick{};
@@ -2224,6 +2229,8 @@ struct PanelWidgets {
     void* uniqueFrame{};
     void* normalFrame{};
     void* bossFrame{};
+    void* championFrame{};
+    void* superFrame{};
     void* hpValue{};
     void* hpPercent{};
     std::array<void*, 5> rows{};
@@ -2249,12 +2256,15 @@ auto Collect(void* container) -> PanelWidgets {
     widgets.uniqueFrame = FindChild(container, "UniqueMonsterBackground");
     widgets.normalFrame = FindChild(container, "NormalMonsterBackground");
     widgets.bossFrame   = FindChild(container, "BossMonsterBackground");
+    widgets.championFrame = FindChild(container, "ChampionMonsterBackground");
+    widgets.superFrame    = FindChild(container, "SuperUniqueMonsterBackground");
     return widgets;
 }
 
 void HideOurs(const PanelWidgets& widgets) {
     static const std::string empty;
-    if (widgets.bossFrame != nullptr) SetVisible(widgets.bossFrame, false);
+    for (void* frame : { widgets.bossFrame, widgets.championFrame, widgets.superFrame })
+        if (frame != nullptr) SetVisible(frame, false);
     for (void* box : { widgets.hpValue, widgets.hpPercent }) {
         if (box != nullptr) {
             SetText(box, empty);
@@ -2405,7 +2415,7 @@ void Apply(void* container, const std::uint8_t* payload) {
             SetRect(widgets.health, bar);
             SetHealthValue(widgets.health, std::clamp(Read<std::int32_t>(payload, PayloadHealth), 0, 100));
         }
-        for (void* frame : { widgets.uniqueFrame, widgets.normalFrame }) {
+        for (void* frame : { widgets.uniqueFrame, widgets.normalFrame, widgets.championFrame, widgets.superFrame }) {
             if (frame != nullptr && !FitsParent(frame)) {
                 SetRect(frame, Rect{ bar.x, middle - Config.frameHeight / 2, bar.w, Config.frameHeight });
             }
@@ -2415,11 +2425,16 @@ void Apply(void* container, const std::uint8_t* payload) {
             if (!FitsParent(widgets.bossFrame)) {
                 SetRect(widgets.bossFrame, Rect{ bar.x, middle - bossHeight / 2, bar.w, bossHeight });
             }
-            SetVisible(widgets.bossFrame, boss);
-            if (boss) {
-                if (widgets.uniqueFrame != nullptr) SetVisible(widgets.uniqueFrame, false);
-                if (widgets.normalFrame != nullptr) SetVisible(widgets.normalFrame, false);
-            }
+        }
+        // One frame for each kind. The game picks between normal and unique;
+        // the others are ours and hide both. Champions carry the unique flag too.
+        void* own = nullptr;
+        if (hovering) own = boss ? widgets.bossFrame : Hover.champion ? widgets.championFrame : Hover.superUnique ? widgets.superFrame : nullptr;
+        for (void* frame : { widgets.bossFrame, widgets.championFrame, widgets.superFrame })
+            if (frame != nullptr) SetVisible(frame, frame == own);
+        if (own != nullptr) {
+            if (widgets.uniqueFrame != nullptr) SetVisible(widgets.uniqueFrame, false);
+            if (widgets.normalFrame != nullptr) SetVisible(widgets.normalFrame, false);
         }
     }
 
@@ -2611,6 +2626,8 @@ void CaptureHover(void* unit) {
     Hover.undead = IsUndead(unit) != 0;
     Hover.demon  = IsDemon(unit) != 0;
     Hover.minion = HasMonTypeFlag(unit, MonTypeMinion) && !HasMonTypeFlag(unit, MonTypeBosses);
+    Hover.champion    = HasMonTypeFlag(unit, MonTypeChampion);
+    Hover.superUnique = HasMonTypeFlag(unit, MonTypeSuper);
     const std::uint8_t* umods = GetUMods(unit);
     if (umods != nullptr) {
         for (std::size_t i = 0; i < 9 && umods[i] != 0; ++i) {
@@ -2772,11 +2789,16 @@ struct Witness {
     const std::uint8_t* bytes;
     std::uint32_t       size;
     const char*         name;
+    bool                called;   // we only call it: fine too when another plugin's hook calls the original (game_call.h)
 };
 
 template <std::size_t N>
 constexpr auto W(std::uint64_t rva, const std::uint8_t (&bytes)[N], const char* name) noexcept -> Witness {
-    return { rva, bytes, static_cast<std::uint32_t>(N), name };
+    return { rva, bytes, static_cast<std::uint32_t>(N), name, false };
+}
+template <std::size_t N>
+constexpr auto C(std::uint64_t rva, const std::uint8_t (&bytes)[N], const char* name) noexcept -> Witness {
+    return { rva, bytes, static_cast<std::uint32_t>(N), name, true };
 }
 
 const std::array<Witness, 39> Witnesses{
@@ -2789,31 +2811,31 @@ const std::array<Witness, 39> Witnesses{
     W(GetRectRva, GetRectBytes, "widget rectangle"),
     W(SetWidthRva, SetWidthBytes, "widget width"),
     W(SetXRva, SetXBytes, "widget x"),
-    W(FindChildRva, FindChildBytes, "child widget lookup"),
-    W(GetUModsRva, GetUModsBytes, "monster affix list"),
-    W(MonTypeFlagRva, MonTypeFlagBytes, "monster type flag"),
-    W(UModNamesRva, UModNamesBytes, "affix names"),
-    W(AllocatorRva, AllocatorBytes, "game allocator"),
-    W(UnitTypeRva, UnitTypeBytes, "unit type"),
-    W(UnitIdRva, UnitIdBytes, "unit id"),
-    W(ClassIdRva, ClassIdBytes, "unit class"),
-    W(DataContextRva, DataContextBytes, "data context"),
-    W(MonStatsRva, MonStatsBytes, "monstats record"),
-    W(LocalIndexRva, LocalIndexBytes, "local player index"),
-    W(LocalPlayerRva, LocalPlayerBytes, "local player"),
-    W(ServerGameRva, ServerGameBytes, "server game"),
-    W(ServerUnitRva, ServerUnitBytes, "server unit lookup"),
-    W(SunderRva, SunderBytes, "sunder step"),
-    W(PierceRva, PierceBytes, "enemy resistance step"),
-    W(CheckStateRva, CheckStateBytes, "state check"),
-    W(SkillByIdRva, SkillByIdBytes, "skill lookup"),
-    W(SkillsRecordRva, SkillsRecordBytes, "skills.txt record"),
-    W(SkillDescRva, SkillDescBytes, "skilldesc.txt record"),
+    C(FindChildRva, FindChildBytes, "child widget lookup"),
+    C(GetUModsRva, GetUModsBytes, "monster affix list"),
+    C(MonTypeFlagRva, MonTypeFlagBytes, "monster type flag"),
+    C(UModNamesRva, UModNamesBytes, "affix names"),
+    C(AllocatorRva, AllocatorBytes, "game allocator"),
+    C(UnitTypeRva, UnitTypeBytes, "unit type"),
+    C(UnitIdRva, UnitIdBytes, "unit id"),
+    C(ClassIdRva, ClassIdBytes, "unit class"),
+    C(DataContextRva, DataContextBytes, "data context"),
+    C(MonStatsRva, MonStatsBytes, "monstats record"),
+    C(LocalIndexRva, LocalIndexBytes, "local player index"),
+    C(LocalPlayerRva, LocalPlayerBytes, "local player"),
+    C(ServerGameRva, ServerGameBytes, "server game"),
+    C(ServerUnitRva, ServerUnitBytes, "server unit lookup"),
+    C(SunderRva, SunderBytes, "sunder step"),
+    C(PierceRva, PierceBytes, "enemy resistance step"),
+    C(CheckStateRva, CheckStateBytes, "state check"),
+    C(SkillByIdRva, SkillByIdBytes, "skill lookup"),
+    C(SkillsRecordRva, SkillsRecordBytes, "skills.txt record"),
+    C(SkillDescRva, SkillDescBytes, "skilldesc.txt record"),
     W(SkillDescColumnsRva, SkillDescColumnsBytes, "skilldesc.txt str name column"),
-    W(SetHealthValueRva, SetHealthValueBytes, "health bar value"),
-    W(ColorizeRva, ColorizeBytes, "text colouring"),
-    W(IconKeysRva, IconKeysBytes, "immunity string set"),
-    W(SeparatorRva, SeparatorBytes, "immunity separator style"),
+    C(SetHealthValueRva, SetHealthValueBytes, "health bar value"),
+    C(ColorizeRva, ColorizeBytes, "text colouring"),
+    C(IconKeysRva, IconKeysBytes, "immunity string set"),
+    C(SeparatorRva, SeparatorBytes, "immunity separator style"),
     W(ImmuneClassRva, ImmuneClassBytes, "immunity line class exclusion"),
     W(NameColorRva, NameColorBytes, "nameplate name colour"),
     W(ChildScaleRva, ChildScaleBytes, "child widget scale"),
@@ -2875,19 +2897,24 @@ void LogWitnessBytes(const Witness& witness, const std::uint8_t* live) {
     D2RL::LogInfoF(Context, "MonsterDisplay: live     %s", HexBytes(live, witness.size).c_str());
 }
 
+std::string StandDownNote;   // why the module is off although it is switched on (Extensions tab), empty = nothing to say
+
 auto VerifyBuild() -> bool {
     bool ok = true;
     for (const Witness& witness : Witnesses) {
+        if (witness.called && SkCall::May(Context, witness.rva, witness.bytes, witness.size)) continue;
+        // Looked at here first: the loader writes a red "Hook or patch failed" line for every difference, also for one that is fine.
+        const auto* live = reinterpret_cast<const std::uint8_t*>(Base + witness.rva);
+        if (OnlyBranchTargetsDiffer(witness, live)) {
+            D2RL::LogInfoF(Context, "MonsterDisplay: %s at RVA 0x%llX differs only in call / jump targets (a loader "
+                "redirect) - accepted.", witness.name, static_cast<unsigned long long>(witness.rva));
+            continue;
+        }
         if (!Context->CheckExpectedBytes(witness.rva, witness.bytes, witness.size)) {
-            const auto* live = reinterpret_cast<const std::uint8_t*>(Base + witness.rva);
             LogWitnessBytes(witness, live);
-            if (OnlyBranchTargetsDiffer(witness, live)) {
-                D2RL::LogInfoF(Context, "MonsterDisplay: %s at RVA 0x%llX differs only in call / jump targets (a loader "
-                    "redirect) - accepted.", witness.name, static_cast<unsigned long long>(witness.rva));
-                continue;
-            }
             D2RL::LogErrorF(Context, "MonsterDisplay: %s at RVA 0x%llX does not match what this module expects (D2R 3.4.95032).", witness.name,
                 static_cast<unsigned long long>(witness.rva));
+            if (ok) StandDownNote = SkCall::Reason(Context, witness.rva, witness.bytes, witness.size);
             ok = false;
         }
     }
@@ -3095,51 +3122,7 @@ auto __cdecl StatusCommand(D2R::Game::Client*, const D2RL::ConsoleCommandContext
 // Stand down for D2RLoader's native monster HUD
 // ---------------------------------------------------------------------------
 
-enum class Tri { No, Yes, Unknown };
-std::string StandDownNote;   // short text for the Extensions tab, empty = not stood down
-
-auto LowerW(std::wstring text) -> std::wstring {
-    for (wchar_t& c : text) c = static_cast<wchar_t>(towlower(c));
-    return text;
-}
-
-// <game>\mods\<mod> from this DLL's path (<game>\mods\<mod>\d2rloader\plugins\d2rl-skorbis-ui-bundle.dll).
-auto ModDirectory() -> std::wstring {
-    HMODULE self = nullptr;
-    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-            reinterpret_cast<LPCWSTR>(&ModDirectory), &self)) {
-        return {};
-    }
-    wchar_t path[MAX_PATH]{};
-    const DWORD length = GetModuleFileNameW(self, path, MAX_PATH);
-    if (length == 0 || length >= MAX_PATH) return {};
-    const std::wstring text(path, length);
-    const std::size_t at = LowerW(text).rfind(L"\\d2rloader\\plugins\\");
-    return at == std::wstring::npos ? std::wstring{} : text.substr(0, at);
-}
-
-auto LeafName(const std::wstring& dir) -> std::wstring {
-    const std::size_t slash = dir.find_last_of(L"\\/");
-    return slash == std::wstring::npos ? dir : dir.substr(slash + 1);
-}
-
-auto ParentDir(const std::wstring& dir) -> std::wstring {
-    const std::size_t slash = dir.find_last_of(L"\\/");
-    return slash == std::wstring::npos ? std::wstring{} : dir.substr(0, slash);
-}
-
-// Does the mod ship its own monster bar layout? D2RMM writes the mod unpacked: <mod>\<mod>.mpq\data\global\ui\layouts\...
-// A packed <mod>.mpq (a file) can't be looked into here -> Unknown (= behave as today).
-auto ModHasMonsterLayout(const std::wstring& modDir) -> Tri {
-    if (modDir.empty()) return Tri::Unknown;
-    const std::wstring mpq   = modDir + L"\\" + LeafName(modDir) + L".mpq";
-    const DWORD        attrs = GetFileAttributesW(mpq.c_str());
-    if (attrs == INVALID_FILE_ATTRIBUTES || (attrs & FILE_ATTRIBUTE_DIRECTORY) == 0) return Tri::Unknown;
-    const std::wstring layout = mpq + L"\\data\\global\\ui\\layouts\\hudmonsterhealthhd.json";
-    const DWORD        file   = GetFileAttributesW(layout.c_str());
-    return file != INVALID_FILE_ATTRIBUTES && (file & FILE_ATTRIBUTE_DIRECTORY) == 0 ? Tri::Yes : Tri::No;
-}
-
+using SkMod::LeafName, SkMod::LowerW, SkMod::ParentDir, SkMod::Tri;
 // <game>\d2rloader\config\d2rloader.toml [d2rcore.monster_hud] enabled (the loader's "Show monster details").
 auto NativeMonsterHudOn(const std::wstring& modDir) -> Tri {
     const std::wstring mods = ParentDir(modDir);
@@ -3180,8 +3163,8 @@ auto NativeMonsterHudOn(const std::wstring& modDir) -> Tri {
 
 // true = stay off (State, InactiveReason, StandDownNote set and one log line written).
 auto StandDownForNativeHud() -> bool {
-    const std::wstring modDir = ModDirectory();
-    const Tri          layout = ModHasMonsterLayout(modDir);
+    const std::wstring modDir = SkMod::Directory();
+    const Tri          layout = SkMod::HasLayout(L"hudmonsterhealthhd.json");
     const Tri          native = NativeMonsterHudOn(modDir);
     if (layout == Tri::No) {
         State          = PluginState::NativeHud;
@@ -3280,6 +3263,41 @@ auto MonsterDisplayStandDownNote() noexcept -> const char* {
     return StandDownNote.empty() ? nullptr : StandDownNote.c_str();
 }
 
+// The module is off but our layout is there: the game draws the frames and lines it does not know all the time, empty. They leave the
+// screen; its own name and life bar stay. Asked again and again: every game makes the panel new.
+namespace {
+std::atomic<bool>          ParkQueued{ false };
+std::atomic<std::uint64_t> ParkedAt{ 0 };
+
+void __cdecl ParkFrames(const D2RL::PluginContext* context, void*) noexcept {
+    ParkQueued.store(false);
+    constexpr std::int32_t Outside = -6000;
+    D2RL::Widgets::WidgetHandle panel = D2RL::Widgets::InvalidHandle;
+    if (widgets->findPanel(context, "HUDMonsterHealth", &panel) != D2RL::Widgets::Result::Success) return;
+    const char* const names[] = { "NormalMonsterBackground", "UniqueMonsterBackground", "ChampionMonsterBackground", "SuperUniqueMonsterBackground",
+                                  "BossMonsterBackground", "ResistancesTopLine", "ResistancesBottomLine" };
+    for (const char* const& name : names) {
+        D2RL::Widgets::WidgetHandle widget = D2RL::Widgets::InvalidHandle;
+        D2RL::Widgets::Rect         at{};
+        if (widgets->findWidget(context, panel, name, &widget) != D2RL::Widgets::Result::Success
+            || widgets->getWidgetRect(context, widget, &at) != D2RL::Widgets::Result::Success || at.x == Outside) continue;
+        // the game puts the first two round the bar itself from the first monster on: only as long as they stand where the layout put them
+        if (&name < &names[2] && (at.x != 100 || at.width != 800)) continue;
+        at.x = Outside;
+        (void)widgets->setWidgetRect(context, widget, &at);
+    }
+}
+}  // namespace
+
+void MonsterDisplayOnUiMessage(const D2RL::PluginContext* context) noexcept {
+    if (State == PluginState::Active || State == PluginState::NativeHud || widgets == nullptr || threads == nullptr
+        || !D2RL::HasWidgetServiceField(widgets, D2RL::WidgetServiceSetWidgetRectFieldEnd)) return;
+    const std::uint64_t now = SkorbisNowMs();
+    if (now - ParkedAt.load() < 200 || ParkQueued.exchange(true)) return;
+    ParkedAt.store(now);
+    if (threads->runOnUiThread(context, ParkFrames, nullptr) != D2RL::Threads::Result::Success) ParkQueued.store(false);
+}
+
 // Called once from main.cpp. Returns true when the module is active (hooks installed).
 auto MonsterDisplayInit(const D2RL::PluginContext* context) noexcept -> bool {
     SkModel::RegisterSection({
@@ -3311,6 +3329,7 @@ auto MonsterDisplayInit(const D2RL::PluginContext* context) noexcept -> bool {
     if (!VerifyBuild()) {
         State          = PluginState::UnsupportedBuild;
         InactiveReason = "the game image does not match D2R 3.4.95032 as this module expects";
+        if (StandDownNote.empty()) StandDownNote = "Off: not made for this D2RLoader version";
         return false;
     }
     ResolveFunctions();
@@ -3347,6 +3366,7 @@ auto MonsterDisplayInit(const D2RL::PluginContext* context) noexcept -> bool {
         Active.store(false);
         State          = PluginState::InstallFailed;
         InactiveReason = "a hook was refused (is yin's monsterdisplay.dll still installed?)";
+        StandDownNote  = "Off: another monster HUD plugin is in the way";
         context->LogError("MonsterDisplay: a hook was refused; remove yin's monsterdisplay.dll, which hooks the same "
                           "two functions.");
         return false;

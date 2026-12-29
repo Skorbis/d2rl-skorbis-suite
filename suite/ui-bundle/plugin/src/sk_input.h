@@ -24,6 +24,8 @@ struct SkInput {
 	int  arg;
 	bool left;   // Move: the left button is held
 	bool own;    // the tab click we made ourselves (SkOwnClick)
+	bool ctrl = false;   // mouse: Ctrl was held when it happened (asked later it can be up again after a quick click)
+	bool shift = false;  // the same for Shift
 };
 using SkInputHandler = bool (*)(const SkInput& in) noexcept;   // true = the game does not get the event
 using SkTextWanted = bool (*)() noexcept;                      // true = a box of this module is being typed in

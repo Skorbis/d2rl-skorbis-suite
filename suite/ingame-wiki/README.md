@@ -14,9 +14,10 @@ Recipes, Characters (with Mercenaries), Affixes and World. So the pages always m
 **Mod list order** (D2RMM's Mods tab, top to bottom - the same for every Skorbis bundle):
 1. **Skorbis Safeguards Bundle**
 2. **Skorbis UI Bundle**
-3. **Skorbis Merc Bundle**
-4. Your other mods.
-5. **Skorbis Ingame Wiki** - always last, so its pages show your other mods' items, recipes and changes too.
+3. **Skorbis QoL Bundle**
+4. **Skorbis Merc Bundle**
+5. Your other mods.
+6. **Skorbis Ingame Wiki** - always last, so its pages show your other mods' items, recipes and changes too.
 
 Every bundle works without the others; use the ones you want.
 
@@ -32,6 +33,9 @@ closed). Change another mod later = Install again, the pages follow.
   a gold "One of the following:" line and every option below it.
 - Runewords: a property the runeword formatter cannot show is left out (D2RMM's log names it).
 
+**With a controller** (needs the Skorbis UI Bundle of Skorbis Suite 0.2.0 or newer, its plugin does the work): LB / RB = main tabs, LT / RT = sub tabs, D-pad left / right = third row,
+sticks = scroll, D-pad up / down = sections, A = next level of a mercenary, B = close. Without that bundle the controller's pause menu gets no Wiki button.
+
 **Turn it off:** untick Skorbis Ingame Wiki + Install = no Wiki button, no pages.
 
 **A yellow "An assertion was caught and ignored" line in the console is harmless** when it says `Name of toggled panel is not a
@@ -44,7 +48,7 @@ Sets layout and pictures come from jeffjks' "Item Dictionary for D2RMM" (Nexus 5
 
 ## Development
 
-Status 0.2.0: ALL 99 Wiki pages are written - Items 33, Recipes 18 (incl. Other), Characters 5, Mercenaries 17
+Status 0.2.1: ALL 99 Wiki pages are written - Items 33, Recipes 18 (incl. Other), Characters 5, Mercenaries 17
 (5 pages + 12 level-band pages), Affixes 17, World 9.
 Mercenaries: skills, types, stats and gear come from the tables (hireling, monstats, itemtypes, inventory). A mod that adds a Necromancer for Act 4 gets 4 more pages.
 The tables folder for an offline run needs `inventory.txt` too.
@@ -56,6 +60,9 @@ The tables folder for an offline run needs `inventory.txt` too.
 reads the vanilla pause layouts, ours replace the loader's).
 The root page `d2rmm/global/ui/layouts/skorbis-ingame-wiki/skorbiswikihd.json` is a plain file (copied, not generated).
 Reference for byte checks = the last accepted offline output (or the installed pages).
+
+With a controller: `controller\skorbis-ingame-wiki\skorbiswikihd.json` is the root page with places for the button signs, `pages.txt` beside it the list of pages
+(`pad_page` in `src/layout.js`: neighbours of every tab, height, sections). The UI Bundle's `wiki_pad.cpp` reads it. The pages themselves are the same files as for the mouse.
 
 ## Folders
 | Path | What |

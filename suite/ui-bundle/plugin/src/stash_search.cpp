@@ -1,6 +1,6 @@
 // Skorbis UI Bundle - module "Stash Navigation". Options > Extensions:
 //   Shared Page Grid  3 x 11 page cells in the gap between Stash and Inventory,
-//                     click = jump (Shared tab + page), wheel / scroll bar, right-click = note editor (text + 40
+//                     click = jump (Shared tab + page), wheel (Shift = a page) / scroll bar, right-click = note editor (text + 40
 //                     colours). Number + note in the page colour (default = page-bar gold). Notes in [stash_notes]; once, the notes
 //                     of Unique OC's plugin (stash-page-grid.toml, same folder) are imported.
 //   Three search places, each off / items / pages / both (Skorbis 2026-12-08): the grid's box (default pages), the
@@ -18,10 +18,17 @@
 // typing through sk_input.cpp (shared). Item sizes (dimming, orbit): compiled Items table (DataTableService).
 // Design of the page grid, dimming, grouped results and the orbit marker: Unique OC's "Stash Page Grid" - rebuilt from our own
 // spec, except the marker effects (selection_fx.cpp = his code, ported with credit); none of his art. Console "skstash".
+// With a controller: stash_pad.inc (Personal tab bar and pop-up, no page grid).
 
 #include "bundle.h"
+#include "large_font.h"
 #include "selection_fx.h"
+#include "stash_light_api.h"
+#include "search_colour.h"
 #include "settings_model.h"
+#include "colour_window.h"
+#include "stash_pad_move.h"
+#include "stash_pages.h"
 #include "statbook_fontw.inc"
 
 #include <D2RLPlugin/data_tables.h>
@@ -29,6 +36,7 @@
 #include <D2RLPlugin/inventory.h>
 #include <D2RLPlugin/item.h>
 #include <D2RLPlugin/overlay.h>
+#include <D2RLPlugin/panels.h>
 #include <D2RLPlugin/shared_events.h>
 
 #ifdef _WIN32
@@ -58,17 +66,14 @@ constexpr const char* NoteSect = "stash_notes";
 // ---- geometry (= mod.js stashSearch, stash panel units) ----------------------------------------------------------------
 constexpr float PanelW = 1750.0f;                                  // stash background width
 constexpr int GX = 89, GY = 229, Cell = 98, GCols = 16, GRows = 12;
-constexpr int ColourN = 40, QualN = 7;
-// Shared Page Grid (mod.js SG): search box, 3 x 11 cells, scroll bar, results dropdown, colour pools (gold = index 1 is bigger)
+constexpr int QualN = 7;
+// Shared Page Grid (mod.js SG): search box, 3 x 11 cells, scroll bar, results dropdown
 constexpr int SgBoxX = 1745, SgBoxY = 184, SgBoxW = 465, SgBoxH = 70;
 constexpr int SgX = 1745, SgY = 256, SgCW = 150, SgCH = 131, SgPX = 151, SgPY = 132, SgCols = 3, SgRows = 11, SgN = SgCols * SgRows;
 constexpr int SgGrX = 2200, SgBottom = 1707, SgRowsN = 12, SgRowH = 51;
 constexpr int SgAreaX0 = 1742, SgAreaY0 = 180, SgAreaX1 = 2213, SgAreaY1 = 1707;   // grid 6 units up (Skorbis: last row's bottom line = the stash frame line)
-constexpr int GoldIx = 1;
-constexpr int GreyIx = 7;   // palette grey (110,110,110): page number of an empty page without a note
-constexpr int PoolNN(int c) { return c == GoldIx ? 48 : c == GreyIx ? 36 : 10; }
-constexpr int PoolSN(int c) { return c == GoldIx ? 16 : 6; }
-constexpr int PoolLN(int c) { return c == GoldIx ? 20 : 6; }
+using Rgb = SkModel::Colour;
+constexpr Rgb NoteGold {199, 179, 119}, NoteGrey {110, 110, 110};   // = the page bar; the number of an empty page without a note
 constexpr int WX0 = 57, WX1 = 1217, LX0 = 79, LW = 1116;            // wide panel / its list
 constexpr int BarX0 = 550, BarX1 = 1197, BarY0 = 1427, BarY1 = 1497; // Personal tab search field
 constexpr int ResBottom = 1405, ResMinTop = 245;
@@ -79,11 +84,11 @@ constexpr int PBoxX0 = 544, PBoxX1 = 1207,   // edges = the page bar's outer gol
                      PBoxY0 = 1335, PBoxY1 = 1405, PBarCX = 875;
 constexpr int PCW = 208, PCH = 112, PCPX = 214, PCPad = 15,   // 15 + 4 x 208 + 3 x 6 + 15 = 880 (same gap both sides)
                      PCPY = 118, PCCols = 4, PCRows = 4, PCN = PCCols * PCRows;
-constexpr int PPoolN(int c) { return c == 1 ? 16 : 4; }   // pop-up cell pools per note colour (gold = default is bigger)
 constexpr int BeltX0 = 641, BeltX1 = 1106, BeltY0 = 1398, BeltY1 = 1432;
-constexpr int NavTX0 = 619, NavTX1 = 1134, NavTY0 = 1430, NavTY1 = 1494;   // page bar text (StashNavigation 524,1417 + 95..610)
-// page note editor, design B (gen_stash_art.py NOTE_B = sn_panel): live cell, input box, 8 x 5 swatches, 2 cell buttons
-constexpr int NoteW = 470, NoteH = 552, NSX = 28, NSY = 170, NSW = 40, NSP = 52, NBoxX = 182, NBoxY = 62, NBoxW = 272, NBtnY = 466, NBtnW = 212, NBtnH = 66;
+constexpr int NavTX0 = 619, NavTX1 = 1134, NavTY0 = 1430, NavTY1 = 1494, NavArrow = 67;   // page bar text (StashNavigation 524,1417 + 95..610)
+// page notes: the colour window with the page cell and the note in it (colour_window.h; mod.js CpBg, SsN...)
+constexpr int NoteW = SkColour::Width, NoteH = SkColour::Height, NCellX = 500, NCellY = 338, NBoxX = 670, NBoxY = 384, NBoxW = 356, NBoxH = 70, NoteMax = 18;
+constexpr int SlotsY = 1488;                                        // the row of Stash Buttons (inventory_slots.cpp StashY)
 constexpr int TabX0 = 95, TabY0 = 156, TabW = 390, TabH = 72;       // BankTabs (mod.js STASH_FIELDS)
 // result list (mod.js SL): rows 51, headings 42, all text Exocet 26 (headings 21); the grid's list opens to the LEFT over the stash
 // (our panel - the inventory panel would draw over it on the right)
@@ -108,6 +113,7 @@ const D2RL::ItemService*       ItemSvc = nullptr;
 const D2RL::DataTableService*  Tables = nullptr;
 const D2RL::OverlayService*    Overlay = nullptr;
 const D2RL::InputService*      Input = nullptr;
+const D2RL::PanelService*      Panels = nullptr;   // which shared page is shown (1.4.2+)
 D2RL::Overlay::CallbackHandle  FrameCb = D2RL::Overlay::InvalidCallbackHandle;
 D2RL::Input::KeyListenerHandle KeyListener = D2RL::Input::InvalidKeyListenerHandle;
 
@@ -119,15 +125,17 @@ constexpr int MItems = 1, MPages = 2;
 auto ModeOf(const std::string& v) -> int { return v == "off" ? 0 : v == "items" ? MItems : v == "pages" ? MPages : MItems | MPages; }
 struct Settings {
 	bool gridOn = true, gridAllTabs = true, popOn = true, popPages = true, notesOnBar = true, personal = true, dim = true, orbit = true, itemText = true;
-	SkorbisColour colour = ColourBlue;   // matches, typed text, marked row, marker effect
+	SearchColour colour;   // matches, typed text, marked row, marker effect
 	int gridMode = MItems | MPages, barMode = MItems | MPages, popMode = MItems | MPages, style = 0;   // style = SelFxStyle
 	int minLetters = 2, dim10 = 7;   // dim strength in steps of 10 %
 	bool soc = true, mat = true, advFirst = true;   // search the Socketables / Materials tabs, their groups first or last
 	float speed = 1.0f;
 } Cfg;
 std::uint32_t CfgGen = 0xFFFFFFFF;
+bool ListsOld = true;   // settings, notes, pages or items changed: the result lists are made again
 void ReadCfg() {
 	if (CfgGen == SkorbisCfgGeneration()) return;
+	ListsOld = true;
 	CfgGen = SkorbisCfgGeneration();
 	Cfg.gridOn = SkorbisCfgBool(Sect, "page_grid", true);
 	Cfg.gridAllTabs = SkorbisCfgBool(Sect, "grid_all_tabs", true);   // every tab by default (false = Shared tab only)
@@ -136,7 +144,7 @@ void ReadCfg() {
 	Cfg.popOn = SkorbisCfgBool(Sect, "popup", true);
 	Cfg.popMode = ModeOf(SkorbisCfg(Sect, "popup_search", "both"));
 	Cfg.popPages = SkorbisCfgBool(Sect, "popup_pages", true);
-	Cfg.colour = SkorbisCfgColour(Sect, "highlight", ColourBlue);
+	Cfg.colour = ReadSearchColour(Sect);
 	const std::string st = SkorbisCfg(Sect, "marker_style", "orbit");
 	Cfg.style = st == "starlight" ? 1 : st == "embers" ? 2 : 0;
 	Cfg.notesOnBar = SkorbisCfgBool(Sect, "notes_on_bar", true);
@@ -153,6 +161,9 @@ void ReadCfg() {
 }
 
 // ---- widgets ------------------------------------------------------------------------------------------------------------
+// page numbers and notes: gold and grey as text, any other colour in letters that are pictures (LetterText)
+struct Texts { std::vector<WH> gold, grey; std::size_t g = 0, y = 0; };
+struct Letters { std::vector<WH> all; std::size_t n = 0; };
 struct Widgets {
 	bool ok = false;
 	int found = 0, missing = 0;
@@ -166,15 +177,16 @@ struct Widgets {
 	std::array<WH, ColourCount> pInT {};
 	std::array<WH, PCN> pCell {}, pCnt {};
 	WH pCur = None, pHov = None, pGr = None, pKn = None;
-	std::array<std::vector<WH>, ColourN> pPN {}, pPS {};
-	WH note = None, nTitle = None, nHint = None, nSel = None, nSave = None, nClear = None, nSaveL = None, nClearL = None, nCell = None, nCur = None, nBox = None;
-	std::array<WH, ColourN> nPN {}, nPT {};   // editor's live page cell: number / note per colour
-	std::array<WH, ColourN> nText {};   // note editor text, one per colour
+	Texts pNum, pNote;
+	Letters pLet;
+	WH nHint = None, nLabel = None, nCell = None, nCur = None, nBox = None;
+	Letters nLet;
 	// Shared Page Grid
 	WH gCatch = None, gBox = None, gBoxG = None, gBoxX = None, gCurF = None, gCurB = None, gHov = None, gGr = None, gKn = None;
 	std::array<WH, ColourCount> gBoxT {};
 	std::array<WH, SgN> gCell {}, gM {}, gFade {}, gCnt {};   // fade over empty pages, grey item count
-	std::array<std::vector<WH>, ColourN> gPN {}, gPS {}, gPL {};
+	Texts gNum, gNote, gRow;   // numbers and notes in the cells, small notes, notes in the result list
+	Letters gLet, rLet;
 	// result list
 	WH lHov = None, lHovT = None, lHovB = None, lHovL = None, lHovR = None, lGr = None, lKn = None, lNone = None;
 	struct SelRow { WH bg = None, t = None, b = None, l = None, r = None, arrow = None; };   // the marked item's row (tint, 4 lines, arrow)
@@ -190,9 +202,29 @@ struct Widgets {
 	std::array<BgSet, 2> lB {};
 	std::array<std::array<WH, LUN>, ColourCount> lU {};   // underlines per search colour
 	std::array<std::vector<WH>, XN> lP {};
+	// an own search colour: typed text (bar, pop-up, grid), matches in the list and the preview, their underlines, the marked row (all pictures)
+	Letters barLet, popLet, gridLet, mLet, pvLet, uLine, pvLine, rowPic;
 } W;
 
-struct Cache { int vis = -1; std::string text; D2RL::Widgets::Rect r {-99999, -99999, -1, -1}; };
+// the controller's stash (stash_pad.inc)
+enum PadModes { PadClosed = 0, PadOpen = 1, PadWaits = 2 };   // PadWaits: the next press on A goes one tab further
+std::atomic<int>  PadMode {PadClosed};
+std::atomic<bool> PadThere {false};   // the open stash is the controller's
+void PadLookup();
+void PadHide();
+auto PadLift() -> int;
+auto PadRefresh() -> bool;
+// Where our stash for the mouse is, or would be, on the screen. The picture of the controller's stash begins 86, 78 further in and is 1660 wide (mod.js PAD.stash).
+auto BgRect(D2RL::Widgets::ScreenRect& r) -> bool {
+	if (widgets->getWidgetScreenRect(Ctx, W.bg, &r) != D2RL::Widgets::Result::Success) return false;
+	if (PadThere.load()) {
+		const float s = r.width / 1660.0f;
+		r = {r.x - 86 * s, r.y - 78 * s, PanelW * s, 1713 * s};
+	}
+	return true;
+}
+
+struct Cache { int vis = -1; std::string text; D2RL::Widgets::Rect r {-99999, -99999, -1, -1}; Rgb tint = SkModel::AsDrawn; };
 std::vector<Cache> Cached;
 auto C(WH h) -> Cache& {
 	const auto i = static_cast<std::size_t>(h & 0xFFFF);
@@ -230,6 +262,21 @@ void Move(WH h, int x, int y, int w = 0, int hh = 0) {
 void Show(WH h, int x, int y, int w = 0, int hh = 0) { Move(h, x, y, w, hh); Vis(h, true); }
 void ShowText(WH h, const std::string& t, int x, int y, int w, int hh) { Text(h, t); Show(h, x, y, w, hh); }
 
+// a red picture of ours in a colour (widget_tint.h)
+void Picture(WH h, const std::string& file, int x, int y, int w, int hh, const Rgb& tint) {
+	if (h == None) return;
+	auto& c = C(h);
+	const bool moved = c.r.x != x || c.r.y != y || c.r.width != w || c.r.height != hh;
+	if (moved || c.text != file) {
+		c.r = {x, y, w, hh};
+		(void)widgets->setWidgetRect(Ctx, h, &c.r);
+		if (c.text != file) { c.text = file; (void)widgets->setImageSprite(Ctx, h, file.c_str(), &c.r); }
+	}
+	if (!(c.tint == tint)) { c.tint = tint; (void)SkTint(Ctx, widgets, h, tint.r, tint.g, tint.b); }
+	Vis(h, true);
+}
+
+SkColour::Window Pick;   // the note window
 auto Find(const char* name) -> WH {
 	WH h = None;
 	if (widgets->findWidget(Ctx, W.root, name, &h) != D2RL::Widgets::Result::Success) { ++W.missing; return None; }
@@ -242,6 +289,7 @@ auto Lookup() -> bool {
 	W = Widgets {};
 	SlotH.clear();
 	if (widgets->findPanel(Ctx, "BankExpansionLayout", &W.root) != D2RL::Widgets::Result::Success) return false;
+	PadLookup();
 	char n[32];
 	auto f = [&](const char* fmt, int a, int b = 0) { std::snprintf(n, sizeof(n), fmt, a, b); return Find(n); };
 	W.bg = Find("background"); W.grid = Find("grid"); W.navText = Find("CurrentSharedStashText");
@@ -254,15 +302,11 @@ auto Lookup() -> bool {
 	W.pInT = {Find("SsPInTO"), Find("SsPInTB"), Find("SsPInTP")};
 	for (int i = 0; i < PCN; ++i) { W.pCell[static_cast<std::size_t>(i)] = f("SpCell%d", i); W.pCnt[static_cast<std::size_t>(i)] = f("SpCnt%d", i); }
 	W.pCur = Find("SpCur"); W.pHov = Find("SsPHov"); W.pGr = Find("SpGr"); W.pKn = Find("SpKn");
-	for (int c = 0; c < ColourN; ++c) {
-		const auto cc = static_cast<std::size_t>(c);
-		for (int k = 0; k < PPoolN(c); ++k) { W.pPN[cc].push_back(f("SpN%d_%d", c, k)); W.pPS[cc].push_back(f("SpS%d_%d", c, k)); }
-	}
-	W.note = Find("SsNote"); W.nTitle = Find("SsNTitle"); W.nHint = Find("SsNHint"); W.nSel = Find("SsNSel");
-	W.nSave = Find("SsNSave"); W.nClear = Find("SsNClear"); W.nSaveL = Find("SsNSaveL"); W.nClearL = Find("SsNClearL");
-	for (int c = 0; c < ColourN; ++c) W.nText[static_cast<std::size_t>(c)] = f("SsNT%d", c);
-	W.nCell = Find("SsNCell"); W.nCur = Find("SsNCur"); W.nBox = Find("SsNBox");
-	for (int c = 0; c < ColourN; ++c) { W.nPN[static_cast<std::size_t>(c)] = f("SsNPN%d", c); W.nPT[static_cast<std::size_t>(c)] = f("SsNPT%d", c); }
+	auto many = [&](std::vector<WH>& to, const char* fmt, int count) { for (int i = 0; i < count; ++i) to.push_back(f(fmt, i)); };
+	many(W.pNum.gold, "SpNG%d", 16); many(W.pNote.gold, "SpSG%d", 16); many(W.pLet.all, "SpK%d", 272);
+	Pick.Lookup(Ctx, widgets, Find);
+	W.nCell = Find("SsNCell"); W.nCur = Find("SsNCur"); W.nBox = Find("SsNBox"); W.nHint = Find("SsNHint"); W.nLabel = Find("SsNLabel");
+	many(W.nLet.all, "SsNK%d", 44);
 	W.gCatch = Find("SgCatch"); W.gBox = Find("SgBox"); W.gBoxG = Find("SgBoxG"); W.gBoxX = Find("SgBoxX");
 	W.gBoxT = {Find("SgBoxTO"), Find("SgBoxTB"), Find("SgBoxTP")};
 	W.gCurF = Find("SgCurF"); W.gCurB = Find("SgCurB"); W.gHov = Find("SgHov"); W.gGr = Find("SgGr"); W.gKn = Find("SgKn");
@@ -270,12 +314,8 @@ auto Lookup() -> bool {
 		const auto ii = static_cast<std::size_t>(i);
 		W.gCell[ii] = f("SgCell%d", i); W.gM[ii] = f("SgM%d", i); W.gFade[ii] = f("SgFade%d", i); W.gCnt[ii] = f("SgCnt%d", i);
 	}
-	for (int c = 0; c < ColourN; ++c) {
-		const auto cc = static_cast<std::size_t>(c);
-		for (int k = 0; k < PoolNN(c); ++k) W.gPN[cc].push_back(f("SgN%d_%d", c, k));
-		for (int k = 0; k < PoolSN(c); ++k) W.gPS[cc].push_back(f("SgS%d_%d", c, k));
-		for (int k = 0; k < PoolLN(c); ++k) W.gPL[cc].push_back(f("SgL%d_%d", c, k));
-	}
+	many(W.gNum.gold, "SgNG%d", 48); many(W.gNum.grey, "SgNY%d", 36); many(W.gNote.gold, "SgSG%d", 16); many(W.gRow.gold, "SgLG%d", 20);
+	many(W.gLet.all, "SgK%d", 440); many(W.rLet.all, "SgLK%d", 288);
 	W.lHov = Find("SlHov"); W.lHovT = Find("SlHovT"); W.lHovB = Find("SlHovB"); W.lHovL = Find("SlHovL"); W.lHovR = Find("SlHovR");
 	static const char* ColKey[ColourCount] = {"O", "B", "P"};   // mod.js: orange, blue, purple
 	auto fc = [&](const char* fmt, int c, int i = 0) { std::snprintf(n, sizeof(n), fmt, ColKey[c], i); return Find(n); };
@@ -300,8 +340,10 @@ auto Lookup() -> bool {
 	}
 	for (int c = 0; c < XN; ++c)
 		for (int k = 0; k < XPoolN(c); ++k) W.lP[static_cast<std::size_t>(c)].push_back(f("SlX%d_%d", c, k));
-	W.ok = W.bg != None && W.grid != None && W.bar != None && W.gBox != None && W.gCell[SgN - 1] != None && W.gCnt[SgN - 1] != None && W.pPS[ColourN - 1].back() != None
-		&& W.gPL[ColourN - 1].back() != None && W.lB[1].bits[6] != None && W.lP[XN - 1].back() != None;
+	many(W.barLet.all, "SsBarK%d", 32); many(W.popLet.all, "SsPInK%d", 32); many(W.gridLet.all, "SgBoxK%d", 32);
+	many(W.mLet.all, "SlMK%d", 480); many(W.pvLet.all, "SlPvK%d", 288); many(W.uLine.all, "SlUK%d", 96); many(W.pvLine.all, "SlPvUK%d", 72); many(W.rowPic.all, "SlSelK%d", 12);
+	W.ok = W.bg != None && W.grid != None && W.bar != None && W.gBox != None && W.gCell[SgN - 1] != None && W.gCnt[SgN - 1] != None && W.pLet.all.back() != None
+		&& W.rLet.all.back() != None && W.nLet.all.back() != None && W.lB[1].bits[6] != None && W.lP[XN - 1].back() != None;
 	return W.ok;
 }
 
@@ -309,7 +351,7 @@ auto Lookup() -> bool {
 auto TextW(const std::string& t, const short* table, int pt) -> int {
 	long sum = 0;
 	for (unsigned char ch : t) sum += (ch >= 32 && ch < 127) ? table[ch - 32] : table[0];
-	return static_cast<int>(sum * pt * 1.3f / 1000.0f);
+	return static_cast<int>(sum * SkLargeFont::Pt(pt) * 1.3f / 1000.0f);
 }
 auto Fit(std::string t, int room, int pt, const short* table = FormalW) -> std::string {
 	if (TextW(t, table, pt) <= room) return t;
@@ -391,6 +433,9 @@ struct Entry {
 	int adv = 0, count = 0;           // 2 Socketables / 3 Materials (= the stash tab), stack size there (0 = unknown)
 	int order = 0;                    // order inside the group (runes El..Zod, gems grade then colour, skulls grade)
 	std::string slot;                 // the tab's slot widget (layout name) - for the marker
+	std::uint64_t sign = 0;           // what the item is (Sign): the same handle with another sign is another item
+	D2RL::Items::Quality quality = D2RL::Items::Quality::Normal;
+	int read = 0, fails = 0;          // the item text: 0 not read yet, 1 from an earlier opening, 2 read
 };
 // Socketables / Materials items have no page; their groups sort before Personal (or after the last page)
 constexpr int PageSoc = -2, PageMat = -1;
@@ -407,9 +452,17 @@ auto AdvOrder(const char* c) -> int {
 	return 0;   // Materials: by name
 }
 struct TipInfo { std::string name, base, tip, hay; int q = 0, col = -1; };
-std::unordered_map<std::uint64_t, TipInfo> TipCache;
 std::vector<Entry> Index;
-int IndexMicros = 0, TipCalls = 0;
+std::vector<std::vector<int>> OnPage;      // page -> its items (places in Index); 0 = the personal stash
+std::array<std::vector<int>, 4> OnAdv;     // the same for the tabs Socketables (2) and Materials (3)
+std::vector<std::uint64_t> LastScan;       // every item with its place at the last look
+int IndexMicros = 0, TipCalls = 0, TipsLeft = 0, TipsOld = 0;   // Left = items without a text yet, Old = texts from an earlier opening
+std::size_t TipAt = 0;                     // where the reading goes on
+auto ItemsOnAdv(int tab) -> const std::vector<int>& { return OnAdv[static_cast<std::size_t>(tab == 2 || tab == 3 ? tab : 0)]; }
+auto ItemsOn(int page) -> const std::vector<int>& {
+	static const std::vector<int> none;
+	return page >= 0 && page < static_cast<int>(OnPage.size()) ? OnPage[static_cast<std::size_t>(page)] : none;
+}
 
 // D2R colour codes: U+E07E + code char (what getItemTooltip gives in 3.4), "\xC3\xBF" "c" + char (UTF-8 of 0xFF 'c' x), or the byte 0xFF 'c' x
 auto StripCodes(const std::string& s) -> std::string {
@@ -451,28 +504,28 @@ auto Quality(D2RL::Items::Quality q) -> int {
 	}
 }
 // 3.4: getItemTooltip gives the lines bottom-up (name last), so they are reversed here.
-auto MakeTip(const D2RL::Items::ItemInfo& it) -> TipInfo {
+auto MakeTip(D2RL::ItemHandle item, D2RL::Items::Quality quality) -> TipInfo {
 	TipInfo t;
 	std::string raw;
 	if (ItemSvc != nullptr && D2RL::HasItemServiceField(ItemSvc, D2RL::ItemServiceTooltipFieldEnd)) {
 		std::vector<char> buf(2048);
 		std::uint32_t need = 0;
-		auto r = ItemSvc->getItemTooltip(Ctx, it.handle, buf.data(), static_cast<std::uint32_t>(buf.size()), &need);
+		auto r = ItemSvc->getItemTooltip(Ctx, item, buf.data(), static_cast<std::uint32_t>(buf.size()), &need);
 		if (r == D2RL::Items::Result::BufferTooSmall && need > buf.size() && need < 65536) {
 			buf.resize(need);
-			r = ItemSvc->getItemTooltip(Ctx, it.handle, buf.data(), static_cast<std::uint32_t>(buf.size()), &need);
+			r = ItemSvc->getItemTooltip(Ctx, item, buf.data(), static_cast<std::uint32_t>(buf.size()), &need);
 		}
 		++TipCalls;
 		if (r == D2RL::Items::Result::Success) raw = buf.data();
 	}
 	auto lines = Lines(StripCodes(raw));
 	std::reverse(lines.begin(), lines.end());
-	t.q = Quality(it.quality);
+	t.q = Quality(quality);
 	bool runeword = false;
 	if (ItemSvc != nullptr && D2RL::HasItemServiceField(ItemSvc, D2RL::ItemServiceDetailsFieldEnd)) {
 		D2RL::Items::ItemDetails d {};
 		d.structSize = D2RL::Items::ItemDetailsSize;
-		if (ItemSvc->getItemDetails(Ctx, it.handle, &d, nullptr, 0) == D2RL::Items::Result::Success || d.statCount > 0) runeword = (d.flags & D2RL::Items::ItemDetailRuneword) != 0;
+		if (ItemSvc->getItemDetails(Ctx, item, &d, nullptr, 0) == D2RL::Items::Result::Success || d.statCount > 0) runeword = (d.flags & D2RL::Items::ItemDetailRuneword) != 0;
 	}
 	if (runeword) t.q = 5;
 	if (!lines.empty()) t.name = lines[0];
@@ -535,70 +588,144 @@ auto MakeTip(const D2RL::Items::ItemInfo& it) -> TipInfo {
 	return t;
 }
 
-struct Collect { std::vector<D2RL::Items::ItemInfo> list; };
 auto __cdecl OnItem(const D2RL::PluginContext*, const D2RL::Items::ItemInfo* it, void* user) noexcept -> D2RL::Inventory::IterationAction {
-	if (it != nullptr) static_cast<Collect*>(user)->list.push_back(*it);
+	if (it != nullptr) static_cast<std::vector<D2RL::Items::ItemInfo>*>(user)->push_back(*it);
 	return D2RL::Inventory::IterationAction::Continue;
 }
+void Mix(std::uint64_t& h, std::uint64_t v) { h = (h ^ v) * 0x9E3779B97F4A7C15ULL; h ^= h >> 29; }
+auto Sign(const D2RL::Items::ItemInfo& it) -> std::uint64_t {   // everything the item text comes from, not the place
+	std::uint64_t h = it.handle;
+	for (const std::uint64_t v : {static_cast<std::uint64_t>(it.code), static_cast<std::uint64_t>(it.runtimeId), static_cast<std::uint64_t>(it.quality), static_cast<std::uint64_t>(it.itemLevel),
+			static_cast<std::uint64_t>(static_cast<std::uint32_t>(it.quantity)), static_cast<std::uint64_t>(static_cast<std::uint32_t>(it.qualityRecordId)), static_cast<std::uint64_t>(it.generationSeed),
+			static_cast<std::uint64_t>(it.itemSeed), static_cast<std::uint64_t>(it.stateFlags), static_cast<std::uint64_t>(it.socketCount), static_cast<std::uint64_t>(it.socketedItemCount)}) Mix(h, v);
+	for (const auto id : it.prefixIds) Mix(h, id);
+	for (const auto id : it.suffixIds) Mix(h, id);
+	return h;
+}
 
-void BuildIndex() {
+// the texts of one item, from its tooltip
+void ReadTip(Entry& e) {
+	TipInfo t = MakeTip(e.h, e.quality);
+	if (t.name.empty() && ++e.fails < 3) return;   // not now: asked again
+	(e.read == 0 ? TipsLeft : TipsOld) -= 1;
+	e.read = 2;
+	if (t.name.empty()) return;
+	e.q = t.q; e.name = std::move(t.name); e.base = std::move(t.base); e.tip = std::move(t.tip); e.hay = std::move(t.hay);
+	e.grade.clear();
+	e.col = t.col >= 0 ? t.col : e.q;
+	e.plain = e.q != 5 && (e.quality == D2RL::Items::Quality::Normal || e.quality == D2RL::Items::Quality::Superior || e.quality == D2RL::Items::Quality::Inferior);   // runewords are named
+	if (e.plain && e.base.empty()) {   // "Superior Thresher" -> Thresher | Superior
+		for (const char* g : {"Superior ", "Low Quality ", "Crude ", "Cracked ", "Damaged "}) {
+			const std::string gs = g;
+			if (e.name.rfind(gs, 0) == 0) { e.grade = gs.substr(0, gs.size() - 1); e.name = e.name.substr(gs.size()); break; }
+		}
+	}
+}
+// A full stash has thousands of items, so their texts are read a few milliseconds at a time: the page that is shown first, then the items without a
+// text, then those from an earlier opening again (another character can see another text). true = a list may look different now.
+auto ReadTips(int shownPage) -> bool {
+	if (TipsLeft <= 0 && TipsOld <= 0) return false;
+	const int want = TipsLeft > 0 ? 0 : 1;
+	const auto until = std::chrono::steady_clock::now() + std::chrono::milliseconds(want == 0 ? 8 : 3);
+	int asked = 0;
+	const auto done = [&] { return ++asked % 4 == 0 && std::chrono::steady_clock::now() > until; };
+	for (const int i : ItemsOn(shownPage)) if (auto& e = Index[static_cast<std::size_t>(i)]; e.read == want) { ReadTip(e); if (done()) return true; }
+	for (std::size_t n = 0; n < Index.size() && (want == 0 ? TipsLeft : TipsOld) > 0; ++n) {
+		if (TipAt >= Index.size()) TipAt = 0;
+		if (auto& e = Index[TipAt++]; e.read == want) { ReadTip(e); if (done()) break; }
+	}
+	return asked > 0;
+}
+
+// Looks at every item of the stash. true = something is not as it was at the last look: only then the index is made again, and every item that is
+// still the same keeps its texts.
+auto BuildIndex() -> bool {
 	const auto t0 = std::chrono::steady_clock::now();
-	if (InvSvc == nullptr) return;
+	const auto took = [&] { IndexMicros = static_cast<int>(std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - t0).count()); };
+	const auto clear = [] { const bool had = !Index.empty(); Index.clear(); OnPage.clear(); OnAdv = {}; LastScan.clear(); TipsLeft = TipsOld = 0; return had; };
+	if (InvSvc == nullptr) return false;
 	D2RL::PlayerHandle player = D2RL::InvalidPlayerHandle;
-	if (InvSvc->getLocalPlayer(Ctx, &player) != D2RL::Inventory::Result::Success) { Index.clear(); return; }
-	Collect col;
+	if (InvSvc->getLocalPlayer(Ctx, &player) != D2RL::Inventory::Result::Success) return clear();
+	static std::vector<D2RL::Items::ItemInfo> list;   // keeps its room
+	list.clear();
 	const D2RL::Inventory::ItemFilter f {D2RL::Inventory::ItemFilterSize, 0,
 		D2RL::Items::ContainerBit(D2RL::Items::ItemContainer::PersonalStash) | D2RL::Items::ContainerBit(D2RL::Items::ItemContainer::SharedStash), 0};
-	(void)InvSvc->forEachInventoryItem(Ctx, player, &f, OnItem, &col);
+	(void)InvSvc->forEachInventoryItem(Ctx, player, &f, OnItem, &list);
+	std::vector<std::uint64_t> scan;
+	scan.reserve(list.size() * 2 + 1);
+	scan.push_back(static_cast<std::uint64_t>(SizeState.load()));   // the item sizes come a moment later
+	for (const auto& it : list) {
+		const std::uint64_t sign = Sign(it);
+		std::uint64_t place = static_cast<std::uint64_t>(it.container);
+		for (const std::uint64_t v : {static_cast<std::uint64_t>(it.sharedStashPage), static_cast<std::uint64_t>(static_cast<std::uint32_t>(it.inventoryPage)),
+				static_cast<std::uint64_t>(static_cast<std::uint32_t>(it.x)), static_cast<std::uint64_t>(static_cast<std::uint32_t>(it.y))}) Mix(place, v);
+		if (it.container == D2RL::Items::ItemContainer::SharedStash && it.sharedStashPage == 0xFFFFFFFFu) Mix(place, static_cast<std::uint64_t>(static_cast<std::uint32_t>(SkorbisStackCount(it.runtimeId))));
+		scan.push_back(sign);
+		scan.push_back(place);
+	}
+	if (scan == LastScan) { took(); return false; }
+	std::unordered_map<std::uint64_t, std::size_t> before;
+	before.reserve(Index.size());
+	for (std::size_t i = 0; i < Index.size(); ++i) before.emplace(Index[i].sign, i);
 	std::vector<Entry> idx;
-	idx.reserve(col.list.size());
-	for (const auto& it : col.list) {
+	idx.reserve(list.size());
+	OnPage.clear();
+	OnAdv = {};
+	TipsLeft = TipsOld = 0;
+	for (std::size_t n = 0; n < list.size(); ++n) {
+		const auto& it = list[n];
+		const std::uint64_t sign = scan[1 + n * 2];
+		bool shared = it.container == D2RL::Items::ItemContainer::SharedStash;
+		if (!shared && it.container != D2RL::Items::ItemContainer::PersonalStash) continue;
+		const bool slot = shared && it.sharedStashPage == 0xFFFFFFFFu;   // Socketables / Materials slots (SharedStash, inventoryPage 4, no page, x = slot index)
+		if (slot && it.inventoryPage != 4) continue;
+		if (shared && !slot && it.sharedStashPage >= static_cast<std::uint32_t>(StashPages::Most)) continue;
 		Entry e;
+		if (const auto old = before.find(sign); old != before.end()) { e = std::move(Index[old->second]); before.erase(old); }
 		e.h = it.handle;
-		e.shared = it.container == D2RL::Items::ItemContainer::SharedStash;
-		if (!e.shared && it.container != D2RL::Items::ItemContainer::PersonalStash) continue;
+		e.sign = sign;
+		e.quality = it.quality;
+		e.shared = shared && !slot;
 		e.page = e.shared ? static_cast<int>(it.sharedStashPage) + 1 : 0;   // sharedStashPage starts at 0
-		if (e.shared && it.sharedStashPage == 0xFFFFFFFFu) {
-			// Socketables / Materials slots (SharedStash, inventoryPage 4, no page, x = slot index)
-			if (it.inventoryPage != 4) continue;
+		e.adv = 0;
+		if (slot) {
 			char code[5] = {static_cast<char>(it.code & 0xFF), static_cast<char>((it.code >> 8) & 0xFF), static_cast<char>((it.code >> 16) & 0xFF), static_cast<char>((it.code >> 24) & 0xFF), 0};
 			for (int k = 3; k >= 0 && (code[k] == ' ' || code[k] == 0); --k) code[k] = 0;
-			e.shared = false;
 			e.adv = AdvOfCode(code);
 			e.page = e.adv == 2 ? PageSoc : PageMat;
 			e.count = SkorbisStackCount(it.runtimeId);
 			e.order = AdvOrder(code);
 			e.slot = (e.adv == 2 && code[0] == 'r' ? "s_" : "") + std::string(code);   // runes: our s_rNN slots in the gems block (mod.js)
-		} else if (e.shared && e.page < 1) continue;
+		} else { e.count = e.order = 0; e.slot.clear(); }
 		e.x = it.x; e.y = it.y;
 		ItemSize(it.code, e.w, e.hh);
 		e.sockets = static_cast<int>(it.socketCount);
 		e.eth = (it.stateFlags & D2RL::Items::ItemStateEthereal) != 0;
-		auto c = TipCache.find(it.handle);
-		if (c == TipCache.end()) c = TipCache.emplace(it.handle, MakeTip(it)).first;
-		e.q = c->second.q; e.name = c->second.name; e.base = c->second.base; e.tip = c->second.tip; e.hay = c->second.hay;
-		e.col = c->second.col >= 0 ? c->second.col : e.q;
-		e.plain = e.q != 5 && (it.quality == D2RL::Items::Quality::Normal || it.quality == D2RL::Items::Quality::Superior || it.quality == D2RL::Items::Quality::Inferior);   // runewords are named
-		if (e.plain && e.base.empty()) {   // "Superior Thresher" -> Thresher | Superior
-			for (const char* g : {"Superior ", "Low Quality ", "Crude ", "Cracked ", "Damaged "}) {
-				const std::string gs = g;
-				if (e.name.rfind(gs, 0) == 0) { e.grade = gs.substr(0, gs.size() - 1); e.name = e.name.substr(gs.size()); break; }
-			}
+		if (e.read == 0) ++TipsLeft; else if (e.read == 1) ++TipsOld;
+		const int at = static_cast<int>(idx.size());
+		if (e.adv != 0) OnAdv[static_cast<std::size_t>(e.adv)].push_back(at);
+		else {
+			if (e.page >= static_cast<int>(OnPage.size())) OnPage.resize(static_cast<std::size_t>(e.page) + 1);
+			OnPage[static_cast<std::size_t>(e.page)].push_back(at);
 		}
 		idx.push_back(std::move(e));
 	}
 	Index = std::move(idx);
-	IndexMicros = static_cast<int>(std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - t0).count());
+	LastScan = std::move(scan);
+	took();
+	return true;
 }
 
 // ---- state -------------------------------------------------------------------------------------------------------------------
 enum Owner { ONone = 0, OBar = 1, OGrid = 2, OPop = 3, ONote = 4 };
 std::atomic<int> Typing {ONone};
-bool PopupOpen = false, Shown = false;
+bool PopupOpen = false, PopupPinned = false, PopupHush = false, Shown = false;   // Pinned: opened by a click (or used since), it stays; else the mouse opened it and it goes with the mouse. Hush: just closed by a click on the bar
 int Tab = -1, CurPage = 0, Pages = 0;     // Tab 0 personal, 1 shared, 2 other
+bool PagesExact = false;   // Pages is the real count, not a guess
 // the three search places, each with its own text, list lines and scroll
 enum PlaceId { PGrid = 0, PBar = 1, PPop = 2 };
-struct LLine { int kind; int page; int res; };   // kind: 0 "Pages" heading, 1 page row, 2 group heading (page, 0 = personal), 3 item row
+struct LLine { int kind; int page; int res; };   // kind: 0 "Pages" heading, 1 page row, 2 group heading (page, 0 = personal), 3 item row, 4 "still reading" heading, 5 "only the first ones" heading (page = all of them)
+auto IsHead(const LLine& l) -> bool { return l.kind != 1 && l.kind != 3; }
 struct Place { std::string q; int scroll = 0; bool open = false; std::vector<LLine> lines; bool any = false; };
 std::array<Place, 3> Pl;
 int DimPlace = -1;                         // whose item search dims the grid / marks (the last one typed in)
@@ -606,12 +733,19 @@ auto PlaceOf(int owner) -> int { return owner == OGrid ? PGrid : owner == OBar ?
 auto PlaceMode(int p) -> int { return p == PGrid ? Cfg.gridMode : p == PBar ? Cfg.barMode : Cfg.popOn ? Cfg.popMode : 0; }
 int GridScroll = 0, PageScroll = 0, LastCur = -1;
 struct Mark { bool on = false; D2RL::ItemHandle h = D2RL::InvalidItemHandle; bool shared = false; int page = 0, x = 0, y = 0, w = 1, hh = 1; } Marked;
-int JumpTarget = -1, JumpTries = 0, JumpWaits = 0;   // -1 none, 0 personal, 1..N shared page, JumpSoc / JumpMat
+int JumpTarget = -1, JumpTries = 0, JumpWaits = 0;   // -1 none, 0 personal, 1..N shared page, JumpSoc / JumpMat; tries = polls without a step forward
+std::string JumpInfo = "none";
+// scroll bars that the mouse can drag: 0 the page grid, 1 the open list or the page cells of the pop-up
+struct ScrollBar : StashPages::Bar { int* at = nullptr; };
+std::array<ScrollBar, 2> Bars {};
+int DragBar = -1;
+float DragGrab = 0;                                  // where the knob is held
+std::atomic<bool> Dragging {false}, Jumping {false};   // for the input thread
 constexpr int JumpSoc = 1000002, JumpMat = 1000003;
 auto JumpTab(int t) -> int { return t == 0 ? 0 : t == JumpSoc ? 2 : t == JumpMat ? 3 : 1; }
-struct Note { std::string text; int colour = 1; };
+struct Note { std::string text; Rgb colour = NoteGold; };
 std::map<int, Note> Notes;
-struct Editor { bool open = false; int page = 0, x = 0, y = 0, colour = 1; std::string text; } Ed;
+struct Editor { bool open = false, fresh = false; int page = 0, x = 0, y = 0; std::string text; } Ed;   // its colour: Pick.now
 
 // hit areas of the last refresh (local units)
 struct Hit { int x0, y0, x1, y1, kind, arg; };   // kind: 0 item row (arg = Index pos), 1 grid cell (page), 2 popup page (page), 3 page row (page)
@@ -622,15 +756,18 @@ float MouseX = -1, MouseY = -1;               // last mouse position (local unit
 struct LArea { bool on = false; int x0 = 0, y0 = 0, x1 = 0, y1 = 0; };
 struct Areas {
 	D2RL::Widgets::ScreenRect bg {};
-	bool open = false, grid = false, gridBox = false, bar = false, belt = false, popup = false, note = false, escUse = false;
+	bool open = false, grid = false, gridBox = false, bar = false, belt = false, nav = false, popup = false, pinned = false, note = false, escUse = false;   // nav = the page bar with its arrows is there
 	int noteX = 0, noteY = 0;
 	std::array<LArea, 3> list {};
 	LArea pv {};    // the preview box
 	std::array<bool, GCols * GRows> dim {};   // grid cells the search darkens
 	float dimLight = 1.0f;                    // what is left of an effect there
+	LArea keys {};  // the letters to pick with a controller
 	LArea pop {};   // the pop-up's box + page cells (its result list is list[PPop])
 } Ar;
 std::mutex ArLock;
+std::atomic<bool> DialogUp {false};   // a dialog of the game lies over the stash (gold): mouse and keys are the game's
+auto PadKeysArea() -> LArea;   // stash_pad.inc
 
 // marked item on screen (overlay)
 struct MarkScreen {
@@ -640,42 +777,37 @@ struct MarkScreen {
 std::mutex MarkLock;
 std::atomic<D2RL::ItemHandle> HoverItem {D2RL::InvalidItemHandle};   // stash item under the cursor (HoverUpdate, TipUp)
 
+// the 40 colours a note could have once, saved as their number: never change them
+constexpr Rgb OldColours[] = {
+	{215, 215, 215}, {199, 179, 119}, {0, 255, 0}, {255, 255, 100}, {110, 110, 255}, {255, 168, 0}, {220, 90, 70}, {110, 110, 110},
+	{255, 140, 140}, {255, 190, 120}, {255, 235, 160}, {180, 240, 140}, {140, 230, 200}, {150, 215, 255}, {180, 170, 255}, {230, 160, 255},
+	{230, 60, 60}, {240, 130, 30}, {230, 200, 40}, {90, 200, 60}, {40, 190, 160}, {60, 150, 240}, {120, 100, 240}, {200, 80, 220},
+	{150, 30, 30}, {160, 80, 20}, {150, 130, 30}, {40, 120, 40}, {20, 110, 100}, {30, 80, 160}, {70, 50, 150}, {120, 40, 130},
+	{255, 255, 255}, {170, 170, 170}, {120, 120, 120}, {80, 80, 80}, {160, 130, 90}, {120, 95, 60}, {196, 156, 100}, {240, 220, 180}};
 auto LoadNotes() -> void {
 	Notes.clear();
-	for (int p = 1; p <= 200; ++p) {
+	for (int p = 1; p <= StashPages::Most; ++p) {
 		const std::string v = SkorbisCfg(NoteSect, ("page_" + std::to_string(p)).c_str(), "");
 		if (v.empty()) continue;
 		const auto bar = v.find('|');
 		Note n;
-		if (bar != std::string::npos) { n.colour = std::clamp(std::atoi(v.substr(0, bar).c_str()), 0, ColourN - 1); n.text = v.substr(bar + 1); }
+		if (bar != std::string::npos) {   // "r,g,b|text"; older ones "number|text"
+			const std::string colour = v.substr(0, bar);
+			if (!SkModel::Rgb(colour, n.colour)) n.colour = OldColours[static_cast<std::size_t>(std::clamp(std::atoi(colour.c_str()), 0, static_cast<int>(std::size(OldColours)) - 1))];
+			n.text = v.substr(bar + 1);
+		}
 		else n.text = v;
 		if (!n.text.empty()) Notes[p] = n;
 	}
 }
 
 // Once: the page notes + colours of Unique OC's Stash Page Grid (stash-page-grid.toml next to our toml: [stash_notes] tab_N =
-// "text", [stash_colors] tab_N_color = "#RRGGBB") -> ours, nearest of the 40 colours; pages that already have a note keep ours.
+// "text", [stash_colors] tab_N_color = "#RRGGBB") -> ours; pages that already have a note keep ours.
 auto Hex(const std::string& v, int& r, int& g, int& b) -> bool {
 	if (v.size() != 7 || v[0] != '#') return false;
 	const long x = std::strtol(v.c_str() + 1, nullptr, 16);
 	r = static_cast<int>((x >> 16) & 255); g = static_cast<int>((x >> 8) & 255); b = static_cast<int>(x & 255);
 	return true;
-}
-constexpr std::array<std::array<int, 3>, ColourN> Palette {{
-	{215, 215, 215}, {199, 179, 119}, {0, 255, 0}, {255, 255, 100}, {110, 110, 255}, {255, 168, 0}, {220, 90, 70}, {110, 110, 110},
-	{255, 140, 140}, {255, 190, 120}, {255, 235, 160}, {180, 240, 140}, {140, 230, 200}, {150, 215, 255}, {180, 170, 255}, {230, 160, 255},
-	{230, 60, 60}, {240, 130, 30}, {230, 200, 40}, {90, 200, 60}, {40, 190, 160}, {60, 150, 240}, {120, 100, 240}, {200, 80, 220},
-	{150, 30, 30}, {160, 80, 20}, {150, 130, 30}, {40, 120, 40}, {20, 110, 100}, {30, 80, 160}, {70, 50, 150}, {120, 40, 130},
-	{255, 255, 255}, {170, 170, 170}, {120, 120, 120}, {80, 80, 80}, {160, 130, 90}, {120, 95, 60}, {196, 156, 100}, {240, 220, 180}}};
-auto Nearest(int r, int g, int b) -> int {
-	int best = GoldIx;
-	long bd = 1L << 30;
-	for (int i = 0; i < ColourN; ++i) {
-		const auto& p = Palette[static_cast<std::size_t>(i)];
-		const long d = (p[0] - r) * (p[0] - r) + (p[1] - g) * (p[1] - g) + (p[2] - b) * (p[2] - b);
-		if (d < bd) { bd = d; best = i; }
-	}
-	return best;
 }
 std::string ImportInfo = "not run";
 void ImportTheirNotes() {
@@ -703,7 +835,7 @@ void ImportTheirNotes() {
 		while (!val.empty() && val.front() == ' ') val.erase(val.begin());
 		if (val.size() >= 2 && val.front() == '"') val = val.substr(1, val.find('"', 1) - 1);
 		const int page = std::atoi(key.c_str() + 4);
-		if (page < 1 || page > 200 || val.empty()) continue;
+		if (page < 1 || page > StashPages::Most || val.empty()) continue;
 		if (section == "stash_notes" && key.find('_', 4) == std::string::npos) notes[page] = val.substr(0, 18);
 		else if (key.size() > 6 && key.compare(key.size() - 6, 6, "_color") == 0) colours[page] = val;
 	}
@@ -711,9 +843,9 @@ void ImportTheirNotes() {
 	for (const auto& [page, note] : notes) {
 		const std::string k = "page_" + std::to_string(page);
 		if (!SkorbisCfg(NoteSect, k.c_str(), "").empty()) continue;
-		int r = 0, g = 0, b = 0, c = GoldIx;
-		if (auto it = colours.find(page); it != colours.end() && Hex(it->second, r, g, b)) c = Nearest(r, g, b);
-		(void)SkorbisCfgSet(NoteSect, k.c_str(), std::to_string(c) + "|" + note);
+		Rgb c = NoteGold;
+		if (auto it = colours.find(page); it != colours.end()) (void)Hex(it->second, c.r, c.g, c.b);
+		(void)SkorbisCfgSet(NoteSect, k.c_str(), SkModel::RgbText(c) + "|" + note);
 		++n;
 	}
 	(void)SkorbisCfgSet(Sect, "notes_imported", "1");
@@ -752,6 +884,7 @@ auto DimWords() -> std::vector<std::string> {
 	return Words(Pl[static_cast<std::size_t>(DimPlace)].q);
 }
 
+constexpr std::size_t MostHits = 300;   // item rows in a list
 // one place's list: "Pages" heading + page rows (both mode), then items grouped by page (Personal first)
 void RunPlace(int p) {
 	auto& P = Pl[static_cast<std::size_t>(p)];
@@ -788,18 +921,21 @@ void RunPlace(int p) {
 			if (x.y != y.y) return x.y < y.y;
 			return x.x < y.x;
 		});
-		if (res.size() > 300) res.resize(300);
+		const std::size_t all = res.size();
+		if (all > MostHits) res.resize(MostHits);
+		if (TipsLeft > 0) P.lines.push_back({4, 0, -1});
 		int last = -1000;   // not -1 = PageMat (the Materials heading was missing when it came first)
 		for (int r : res) {
 			const int pg = Index[static_cast<std::size_t>(r)].page;
 			if (pg != last) { P.lines.push_back({2, pg, -1}); last = pg; }
 			P.lines.push_back({3, pg, r});
 		}
+		if (all > MostHits) P.lines.push_back({5, static_cast<int>(all), -1});
 	}
 	for (const auto& l : P.lines) if (l.kind == 1 || l.kind == 3) P.any = true;
 	P.scroll = std::clamp(P.scroll, 0, (std::max)(0, static_cast<int>(P.lines.size()) - 1));
 }
-void RunAll() { for (int p = 0; p < 3; ++p) RunPlace(p); }
+void RunAll(int but = -1) { for (int p = 0; p < 3; ++p) if (p != but) RunPlace(p); }
 
 // ---- drawing ---------------------------------------------------------------------------------------------------------------------
 auto Hovered(int x0, int y0, int x1, int y1) -> bool { return MouseX >= x0 && MouseX < x1 && MouseY >= y0 && MouseY < y1; }
@@ -816,39 +952,69 @@ auto ExFit(std::string t, int room) -> std::string {
 	return t + "..";
 }
 
-// items per shared page (the page grid shows it too) - counted once per Refresh from the item index
-std::vector<int> PageCnt;
-void CountPages() {
-	PageCnt.assign(static_cast<std::size_t>((std::max)(Pages, 0)) + 2, 0);
-	for (const auto& e : Index) if (e.shared && e.page >= 1 && e.page <= Pages) ++PageCnt[static_cast<std::size_t>(e.page)];
-}
-auto PageItems(int page) -> int { return page >= 0 && page < static_cast<int>(PageCnt.size()) ? PageCnt[static_cast<std::size_t>(page)] : 0; }
+// items per shared page (the page grid shows it too)
+auto PageItems(int page) -> int { return page >= 1 && page <= Pages ? static_cast<int>(ItemsOn(page).size()) : 0; }
 
-auto GridShown() -> bool { return Cfg.gridOn && (Cfg.gridAllTabs || Tab == 1); }
-// colour pools of the grid: N (26, centred), S (21, centred), L (26, left)
-std::array<int, ColourN> GN {}, GS {}, GL {};
-void GPool(std::array<std::vector<WH>, ColourN>& pool, std::array<int, ColourN>& next, int colour, const std::string& t, int x, int y, int w, int h) {
-	colour = std::clamp(colour, 0, ColourN - 1);
-	auto& v = pool[static_cast<std::size_t>(colour)];
-	auto& n = next[static_cast<std::size_t>(colour)];
-	if (n >= static_cast<int>(v.size())) { if (colour != GoldIx) GPool(pool, next, GoldIx, t, x, y, w, h); return; }
-	ShowText(v[static_cast<std::size_t>(n++)], t, x, y, w, h);
+auto GridShown() -> bool { return Cfg.gridOn && !ChronicleOnly() && !PadThere.load() && (Cfg.gridAllTabs || Tab == 1); }
+// A text in letters that are pictures (tools/gen_note_letters.py: nl26_ / nl21_ + the character): the size, the place and the way between two letters
+// are the ones of the game's own text at that point size. right = the room; centred, or from the left edge.
+void LetterText(Letters& l, const Rgb& colour, int pt, bool centred, const std::string& t, int x, int y, int room, int high) {
+	constexpr int Pad = 6, PictureHigh = 48;
+	const float em = pt == NumPt ? 35.1f : 27.3f, gap = pt == NumPt ? 0.2f : 0.75f, step = SkLetterStep(pt);
+	const auto  wide = [&](unsigned char ch) { return static_cast<float>(ExocetW[ch >= 32 && ch < 127 ? ch - 32 : 0]) * em / 1000.0f; };
+	float at = static_cast<float>(x);
+	if (centred) {
+		float sum = -gap;
+		for (unsigned char ch : t) sum += wide(ch) * step + gap;
+		at += (static_cast<float>(room) - sum) / 2;
+	}
+	char file[40];
+	for (unsigned char ch : t) {
+		if (ch > 32 && ch < 127 && l.n < l.all.size()) {
+			std::snprintf(file, sizeof(file), "PANEL\\Skorbis\\nl%d_%02x", pt, ch);
+			Picture(l.all[l.n++], file, static_cast<int>(std::lround(at)) - Pad, y + high / 2 - PictureHigh / 2, static_cast<int>(wide(ch) + 0.999f) + 2 * Pad, PictureHigh, colour);
+		}
+		at += wide(ch) * step + gap;
+	}
 }
-void GPoolEnd(std::array<std::vector<WH>, ColourN>& pool, std::array<int, ColourN>& next) {
-	for (int c = 0; c < ColourN; ++c)
-		for (int k = next[static_cast<std::size_t>(c)]; k < static_cast<int>(pool[static_cast<std::size_t>(c)].size()); ++k) Vis(pool[static_cast<std::size_t>(c)][static_cast<std::size_t>(k)], false);
+void LettersEnd(Letters& l) {
+	for (std::size_t k = l.n; k < l.all.size(); ++k) Vis(l.all[k], false);
+	l.n = 0;
 }
-void GPoolL(int colour, const std::string& t, int x, int y) { GPool(W.gPL, GL, colour, t, x, y, ExW(t) + 40, LRowH); }
+void TextsEnd(Texts& t) {
+	for (std::size_t k = t.g; k < t.gold.size(); ++k) Vis(t.gold[k], false);
+	for (std::size_t k = t.y; k < t.grey.size(); ++k) Vis(t.grey[k], false);
+	t.g = t.y = 0;
+}
+void NoteText(Texts& t, Letters& l, const Rgb& colour, int pt, bool centred, const std::string& s, int x, int y, int w, int h) {
+	if (colour == NoteGold && t.g < t.gold.size()) ShowText(t.gold[t.g++], s, x, y, w, h);
+	else if (colour == NoteGrey && t.y < t.grey.size()) ShowText(t.grey[t.y++], s, x, y, w, h);
+	else LetterText(l, colour, pt, centred, s, x, y, w, h);
+}
+void RowNote(const Rgb& colour, const std::string& t, int x, int y) { NoteText(W.gRow, W.rLet, colour, NumPt, false, t, x, y, ExW(t) + 40, LRowH); }
 
 // typed text of a search box: highlight colour + caret; placeholder grey until the first click
-auto HlIx() -> std::size_t { return static_cast<std::size_t>(Cfg.colour); }
-void SearchBox(WH g, const std::array<WH, ColourCount>& t, WH x, int owner, const std::string& q, const char* hint, int tx, int y, int tw, int h, int xx) {
+auto HlIx() -> std::size_t { return Cfg.colour.Box(); }
+auto OwnLetters() -> bool { return Cfg.colour.Own() && W.rowPic.all.back() != None; }   // the pictures are there
+void HideTyped(const std::array<WH, ColourCount>& t, Letters& l) { for (WH h : t) Vis(h, false); LettersEnd(l); }
+// the matched text in letters, bold = a second copy 2 units right (not when the letters would run out)
+void OwnMatch(Letters& l, const std::string& m, int x, int y) {
+	LetterText(l, Cfg.colour.rgb, NumPt, false, m, x, y, 0, LRowH);
+	if (l.n + 8 * m.size() < l.all.size()) LetterText(l, Cfg.colour.rgb, NumPt, false, m, x + 2, y, 0, LRowH);
+}
+void OwnLine(Letters& l, const char* name, int x, int y, int w, int h, const Rgb& colour) {   // name = the picture without its width
+	SkPieces(x, w, [&](int at, int size) { if (l.n < l.all.size()) Picture(l.all[l.n++], name + std::to_string(size), at, y, size, h, colour); });
+}
+void SearchBox(WH g, const std::array<WH, ColourCount>& t, Letters& l, WH x, int owner, const std::string& q, const char* hint, int tx, int y, int tw, int h, int xx) {
 	const bool typing = Typing.load() == owner;
 	const WH on = t[HlIx()];
 	for (WH o : t) if (o != on) Vis(o, false);
-	if (q.empty() && !typing) { Text(g, hint); Show(g, tx, y, tw, h); Vis(on, false); Vis(x, false); return; }
+	if (q.empty() && !typing) { Text(g, hint); Show(g, tx, y, tw, h); Vis(on, false); LettersEnd(l); Vis(x, false); return; }
 	Vis(g, false);
-	ShowText(on, ExFit(q, tw - 20) + (typing ? "_" : ""), tx, y, tw, h);
+	const std::string shown = ExFit(q, tw - 20) + (typing ? "_" : "");
+	if (OwnLetters()) { Vis(on, false); LetterText(l, Cfg.colour.rgb, NumPt, false, shown, tx, y, tw, h); }
+	else ShowText(on, shown, tx, y, tw, h);
+	LettersEnd(l);
 	if (!q.empty()) Show(x, xx, y, 40, h); else Vis(x, false);
 }
 // placeholders + no-match texts: Skorbis 2026-12-08
@@ -871,16 +1037,23 @@ void XEnd() {
 	for (int k = HeadNext; k < LHeadN; ++k) { Vis(W.lHead[static_cast<std::size_t>(k)], false); Vis(W.lDiv[static_cast<std::size_t>(k)], false); }
 	for (int k = UNext; k < LUN; ++k) for (auto& u : W.lU) Vis(u[static_cast<std::size_t>(k)], false);
 	for (int k = TipNext; k < LRowsN; ++k) Vis(W.lTip[static_cast<std::size_t>(k)], false);
+	LettersEnd(W.mLet);
+	LettersEnd(W.uLine);
 }
 // the matched part: highlight colour, bold (a second copy 2 units right), underlined
 void Match(const std::string& m, int x, int y) {
-	const int c = Cfg.colour == ColourOrange ? XHlO : Cfg.colour == ColourPurple ? XHlP : XHlB;
-	XText(c, m, x, y);
-	XText(c, m, x + 2, y);
-	if (UNext < LUN) {
+	const int under = y + LRowH / 2 + SkLargeFont::Room(14);
+	if (OwnLetters()) OwnMatch(W.mLet, m, x, y);
+	else {
+		const int c = HlIx() == ColourOrange ? XHlO : HlIx() == ColourPurple ? XHlP : XHlB;
+		XText(c, m, x, y);
+		XText(c, m, x + 2, y);
+	}
+	if (Cfg.colour.Own()) OwnLine(W.uLine, "PANEL\\Skorbis\\sl_ln_", x, under, ExW(m) - ExSp, 2, Cfg.colour.rgb);
+	else if (UNext < LUN) {
 		const auto k = static_cast<std::size_t>(UNext++);
 		for (std::size_t i = 0; i < ColourCount; ++i) if (i != HlIx()) Vis(W.lU[i][k], false);
-		Show(W.lU[HlIx()][k], x, y + LRowH / 2 + 14, ExW(m) - ExSp, 2);
+		Show(W.lU[HlIx()][k], x, under, ExW(m) - ExSp, 2);
 	}
 }
 // text with its first match of any word highlighted; returns x after it
@@ -900,16 +1073,16 @@ auto Seg(int c, const std::string& t, int x, int y, const std::vector<std::strin
 	if (!b.empty()) XText(c, b, x, y);
 	return x + ExW(b);
 }
-// a page note in its colour (grid pool L), match highlighted
-auto NoteSeg(int col, const std::string& t, int x, int y, const std::string& q) -> int {
+// a page note in its colour, match highlighted
+auto NoteSeg(const Rgb& col, const std::string& t, int x, int y, const std::string& q) -> int {
 	const auto i = q.empty() ? std::string::npos : SkModel::Lower(t).find(q);
-	if (i == std::string::npos) { GPoolL(col, t, x, y); return x + ExW(t); }
+	if (i == std::string::npos) { RowNote(col, t, x, y); return x + ExW(t); }
 	const std::string a = t.substr(0, i), m = t.substr(i, q.size()), b = t.substr(i + q.size());
-	if (!a.empty()) GPoolL(col, a, x, y);
+	if (!a.empty()) RowNote(col, a, x, y);
 	x += ExW(a);
 	Match(m, x, y);
 	x += ExW(m);
-	if (!b.empty()) GPoolL(col, b, x, y);
+	if (!b.empty()) RowNote(col, b, x, y);
 	return x + ExW(b);
 }
 
@@ -971,7 +1144,7 @@ void ListBg(int set, int x, int y, int h) {
 }
 // preview of the hovered item row: its tooltip text (colour codes kept) in a black 75 % box beside the list
 struct PvReq { bool on = false; int res = -1, rowY = 0, x0 = 0, x1 = 0, side = 1, place = 0; } Pv;   // side -1 = left of the list
-constexpr int PvLineH = 34, PvPad = 24;   // line height, padding
+constexpr int PvLine = 34, PvPad = 24;   // line height (normal look), padding
 // colour codes for a TextBox: 3.4 tooltips give U+E07E + code, which a TextBox prints as text -> classic "ÿc" + code
 auto PvText(const std::string& s) -> std::string {
 	std::string o;
@@ -1024,6 +1197,8 @@ void DrawPreview() {
 			for (int i = c == HlIx() ? hn : 0; i < PvHN; ++i) Vis(W.pvH[c][static_cast<std::size_t>(i)], false);
 			for (int i = c == HlIx() ? un : 0; i < PvUN; ++i) Vis(W.pvU[c][static_cast<std::size_t>(i)], false);
 		}
+		LettersEnd(W.pvLet);
+		LettersEnd(W.pvLine);
 	};
 	PvArea = {};
 	if (!Pv.on || !Cfg.itemText || Pv.res < 0 || Pv.res >= static_cast<int>(Index.size()) || Index[static_cast<std::size_t>(Pv.res)].tip.empty()) {
@@ -1031,6 +1206,7 @@ void DrawPreview() {
 		hideFrom({});
 		return;
 	}
+	const int PvLineH = SkLargeFont::Room(PvLine);
 	const auto& e = Index[static_cast<std::size_t>(Pv.res)];
 	const auto raw = Lines(e.tip);
 	std::vector<std::string> lines;
@@ -1039,9 +1215,12 @@ void DrawPreview() {
 	for (const auto& l : lines) tw = (std::max)(tw, ExW(l));
 	const int pw = tw + 2 * PvPad, ph = static_cast<int>(lines.size()) * PvLineH + 2 * PvPad;
 	int px = Pv.side < 0 ? Pv.x0 - pw - 8 : Pv.x1 + 8;
-	if (Pv.side > 0 && px + pw > 1745) px = 1745 - pw;   // stays in the stash panel (the inventory panel would cover it)
-	px = (std::max)(px, 4);
-	const int py = std::clamp(Pv.rowY + LRowH / 2 - ph / 2, 160, (std::max)(160, SgBottom - ph));
+	const bool pad = PadThere.load();
+	const int right = pad ? 1655 : 1745;
+	if (Pv.side > 0 && px + pw > right) px = right - pw;   // stays in the stash panel (the inventory panel would cover it)
+	px = (std::max)(px, pad ? 94 : 4);
+	const LArea letters = PadKeysArea();   // it ends above them
+	const int py = std::clamp(Pv.rowY + LRowH / 2 - ph / 2, 160, (std::max)(160, (letters.on ? letters.y0 - 4 : pad ? 1555 : SgBottom) - ph));
 	Show(W.pvBg, px, py, pw, ph);
 	PvArea = {true, px, py, px + pw, py + ph};
 	Vis(W.pv, false);
@@ -1073,10 +1252,12 @@ void DrawPreview() {
 					if (at == std::string::npos) break;
 					const std::string m = t.substr(at, len);
 					auto& hp = W.pvH[HlIx()];
-					for (int b = 0; b < 2; ++b) if (hn < PvHN) ShowText(hp[static_cast<std::size_t>(hn++)], m, x + 2 * b, y, ExW(m) + 40, LRowH);
-					if (un < PvUN) {
+					if (OwnLetters()) OwnMatch(W.pvLet, m, x, y);
+					else for (int b = 0; b < 2; ++b) if (hn < PvHN) ShowText(hp[static_cast<std::size_t>(hn++)], m, x + 2 * b, y, ExW(m) + 40, LRowH);
+					if (Cfg.colour.Own()) OwnLine(W.pvLine, "PANEL\\Skorbis\\sl_ln_", x, y + LRowH / 2 + SkLargeFont::Room(14), ExW(m) - ExSp, 2, Cfg.colour.rgb);
+					else if (un < PvUN) {
 						const auto u = static_cast<std::size_t>(un++);
-						Show(W.pvU[HlIx()][u], x, y + LRowH / 2 + 14, ExW(m) - ExSp, 2);
+						Show(W.pvU[HlIx()][u], x, y + LRowH / 2 + SkLargeFont::Room(14), ExW(m) - ExSp, 2);
 					}
 					x += ExW(m);
 					from = at + len;
@@ -1089,20 +1270,35 @@ void DrawPreview() {
 // the marked item's row: hide every colour's pieces (but keep's)
 void HideSel(std::size_t keep = ColourCount) {
 	for (std::size_t c = 0; c < ColourCount; ++c) if (c != keep) for (WH h : {W.lSel[c].bg, W.lSel[c].t, W.lSel[c].b, W.lSel[c].l, W.lSel[c].r, W.lSel[c].arrow}) Vis(h, false);
+	if (keep == ColourCount) LettersEnd(W.rowPic);
+}
+void OwnRow(int x, int y, int w) {   // the same in an own colour: dark area, four lines, arrow
+	const auto deep = [&](float power, float most) {   // like the three hand made rows: darker and stronger
+		const auto one = [&](int v) { return static_cast<int>(std::lround(std::pow(static_cast<float>(v) / 255.0f, power) * most)); };
+		return Rgb {one(Cfg.colour.rgb.r), one(Cfg.colour.rgb.g), one(Cfg.colour.rgb.b)};
+	};
+	const Rgb dark = deep(1.8f, 48), line = deep(1.5f, 112);
+	OwnLine(W.rowPic, "PANEL\\Skorbis\\sl_row_", x + 2, y, w - 4, LRowH, dark);
+	OwnLine(W.rowPic, "PANEL\\Skorbis\\sl_ln_", x + 2, y, w - 4, 2, line);
+	OwnLine(W.rowPic, "PANEL\\Skorbis\\sl_ln_", x + 2, y + LRowH - 2, w - 4, 2, line);
+	const auto one = [&](const char* file, int l, int t, int wide, int high, const Rgb& c) { if (W.rowPic.n < W.rowPic.all.size()) Picture(W.rowPic.all[W.rowPic.n++], file, l, t, wide, high, c); };
+	one("PANEL\\Skorbis\\sl_ln_v", x + 2, y, 2, LRowH, line);
+	one("PANEL\\Skorbis\\sl_ln_v", x + w - 4, y, 2, LRowH, line);
+	one("PANEL\\Skorbis\\sl_sel_arrow_r", x + 12, y + LRowH / 2 - 8, 10, 16, Cfg.colour.rgb);
 }
 auto DrawList(int p, int x0, int y, int w, int yLimit, bool up) -> Span {
 	auto& P = Pl[static_cast<std::size_t>(p)];
 	const auto& lines = P.lines;
 	const std::string q = Trimmed(P.q);
 	const auto words = Words(P.q);
-	auto hOf = [](const LLine& l) { return l.kind == 0 || l.kind == 2 ? LHeadH : LRowH; };
+	auto hOf = [](const LLine& l) { return IsHead(l) ? LHeadH : LRowH; };
 	// how many lines fit from the scroll position (rows and headings each have their own widget count)
 	const int room = up ? y - yLimit : yLimit - y;
 	auto fitFrom = [&](int s) {
 		int h = 8, rows = 0, heads = 0, n = 0;
 		for (int li = s; li < static_cast<int>(lines.size()); ++li) {
 			const auto& l = lines[static_cast<std::size_t>(li)];
-			const bool head = l.kind == 0 || l.kind == 2;
+			const bool head = IsHead(l);
 			if (h + hOf(l) > room || (head ? heads >= LHeadN : rows >= LRowsN)) break;
 			h += hOf(l); (head ? heads : rows)++; ++n;
 		}
@@ -1117,16 +1313,18 @@ auto DrawList(int p, int x0, int y, int w, int yLimit, bool up) -> Span {
 	ListBg(w >= 1000 ? 0 : 1, x0, top, height);
 	if (lines.empty()) {
 		const int mode = PlaceMode(p);
-		ShowText(W.lNone, (mode & MItems) && !ItemsActive(P.q) && mode != (MItems | MPages) ? "Type " + std::to_string(Cfg.minLetters) + " characters or more"
+		ShowText(W.lNone, (mode & MItems) && !ItemsActive(P.q) && mode != (MItems | MPages) ? "Type " + std::to_string(Cfg.minLetters) + (Cfg.minLetters == 1 ? " character or more" : " characters or more")
 			: mode == MPages ? "No pages or notes matches" : mode == MItems ? "No items in stash matches" : "No matches found in stash", x0 + 16, top + 4, w - 32, LRowH);
 	} else Vis(W.lNone, false);
 	int yy = top + 4;
 	bool hov = false, selShown = false;
 	for (int li = P.scroll; li < P.scroll + count; ++li) {
 		const auto& l = lines[static_cast<std::size_t>(li)];
-		if (l.kind == 0 || l.kind == 2) {
+		if (IsHead(l)) {
 			const auto k = static_cast<std::size_t>(HeadNext++);
-			ShowText(W.lHead[k], l.kind == 0 ? "Pages" : l.page == PageSoc ? "Socketables" : l.page == PageMat ? "Materials" : l.page == 0 ? "Personal" : "Shared " + std::to_string(l.page), x0 + 14, yy, w - 28, LHeadH - 4);
+			ShowText(W.lHead[k], l.kind == 4 && TipsLeft <= 0 ? std::string("All items are read: move off the list to see all")
+				: l.kind == 4 ? "Still reading: " + std::to_string(Index.size() - static_cast<std::size_t>((std::max)(TipsLeft, 0))) + " of " + std::to_string(Index.size()) + " items"
+				: l.kind == 5 ? "The first " + std::to_string(MostHits) + " of " + std::to_string(l.page) + ", type more" : l.kind == 0 ? "Pages" : l.page == PageSoc ? "Socketables" : l.page == PageMat ? "Materials" : l.page == 0 ? "Personal" : "Shared " + std::to_string(l.page), x0 + 14, yy, w - 28, LHeadH - 4);
 			Show(W.lDiv[k], x0 + 12, yy + LHeadH - 4, w - 24 - (maxScroll > 0 ? 14 : 0), 2);
 			yy += LHeadH;
 			continue;
@@ -1134,8 +1332,15 @@ auto DrawList(int p, int x0, int y, int w, int yLimit, bool up) -> Span {
 		const int rw = w - (maxScroll > 0 ? 14 : 0);
 		// the marked item's row = tint + small arrow in the search colour, indented; it wins over the hover green
 		const bool sel = l.kind == 3 && Marked.on && Index[static_cast<std::size_t>(l.res)].h == Marked.h;
-		if (sel) {
+		if (sel && Cfg.colour.Own()) {
 			selShown = true;
+			W.rowPic.n = 0;
+			HideSel();
+			OwnRow(x0, yy, rw);
+			LettersEnd(W.rowPic);
+		} else if (sel) {
+			selShown = true;
+			LettersEnd(W.rowPic);
 			const auto& S = W.lSel[HlIx()];
 			HideSel(HlIx());
 			Show(S.bg, x0 + 2, yy, rw - 4, LRowH);
@@ -1163,7 +1368,8 @@ auto DrawList(int p, int x0, int y, int w, int yLimit, bool up) -> Span {
 	if (maxScroll > 0) {
 		const int gy0 = top + 4, gy1 = top + height - 4, kh = (std::max)(30, (gy1 - gy0) * count / static_cast<int>(lines.size()));
 		Show(W.lGr, x0 + w - 12, gy0, 6, gy1 - gy0);
-		Show(W.lKn, x0 + w - 12, gy0 + (gy1 - gy0 - kh) * P.scroll / maxScroll, 6, kh);
+		Bars[1] = {{x0 + w - 14, x0 + w, gy0, gy1, kh, maxScroll}, &P.scroll};
+		Show(W.lKn, x0 + w - 12, StashPages::Knob(Bars[1], P.scroll), 6, kh);
 	} else { Vis(W.lGr, false); Vis(W.lKn, false); }
 	return {top, top + height};
 }
@@ -1197,6 +1403,7 @@ auto DimLight() -> float {
 	return light;
 }
 
+auto ShownPage() -> int { return Tab == 0 ? 0 : Tab == 1 && CurPage > 0 ? CurPage : -1; }   // for ItemsOn
 void DrawGrid() {
 	// which items are on the shown grid (Personal tab = personal stash, Shared tab = the current page)
 	std::array<bool, GCols * GRows> dim {};
@@ -1208,9 +1415,8 @@ void DrawGrid() {
 		const bool active = Cfg.dim && !words.empty();
 		// Skorbis 2026-12-08: the WHOLE page darkens - empty cells too - except the matching items
 		if (active) dim.fill(true);
-		for (const auto& e : Index) {
-			const bool here = e.adv == 0 && (Tab == 1 ? (e.shared && e.page == CurPage) : !e.shared);
-			if (!here) continue;
+		for (const int i : ItemsOn(ShownPage())) {
+			const auto& e = Index[static_cast<std::size_t>(i)];
 			if (Marked.on && e.h == Marked.h) { markShown = true; Marked.x = e.x; Marked.y = e.y; Marked.w = e.w; Marked.hh = e.hh; }
 			if (!active || !Matches(e, words)) continue;
 			if (!(Marked.on && e.h == Marked.h)) GridMatches.push_back({e.x, e.y, e.w, e.hh});
@@ -1264,8 +1470,8 @@ void AdvMarks(MarkScreen& ms, const std::array<LArea, 3>& lists) {
 		return hit(PvArea);
 	};
 	bool any = false;
-	for (const auto& e : Index) {
-		if (e.adv != Tab) continue;
+	for (const int i : ItemsOnAdv(Tab)) {
+		const auto& e = Index[static_cast<std::size_t>(i)];
 		const bool marked = Marked.on && e.h == Marked.h;
 		if (!marked && !(frames && Matches(e, words))) continue;
 		D2RL::Widgets::ScreenRect r {};
@@ -1284,19 +1490,20 @@ constexpr int AdvX0 = 83, AdvY0 = 223, AdvX1 = 1660, AdvY1 = 728;   // measured 
 void AdvDim() {
 	const auto words = DimWords();
 	D2RL::Widgets::ScreenRect bg {};
-	if (Tab >= 2 && Cfg.dim && !words.empty() && widgets->getWidgetScreenRect(Ctx, W.bg, &bg) == D2RL::Widgets::Result::Success && bg.width > 1) {
+	if ((Tab == 2 || Tab == 3) && Cfg.dim && !words.empty() && BgRect(bg) && bg.width > 1) {
 		const float s = bg.width / PanelW;
 		// every edge on a whole pixel (at 2560 x 1440 one unit = 2/3 px -> multiples of 3)
 		int step = 1;
-		for (int k = 1; k <= 12; ++k) if (std::fabs(k * s - std::round(k * s)) < 0.02f) { step = k; break; }
+		const int steps = SkLargeFont::TextPercent.load() > 100 ? 6 : 12;   // Large Font Mode: only every 11th unit is a whole pixel, too coarse for the slots
+		for (int k = 1; k <= steps; ++k) if (std::fabs(k * s - std::round(k * s)) < 0.02f) { step = k; break; }
 		auto sn = [&](int u) { return static_cast<int>(std::lround(static_cast<double>(u) / step)) * step; };
 		const int ax0 = sn(AdvX0), ay0 = sn(AdvY0), ax1 = sn(AdvX1), ay1 = sn(AdvY1);
 		auto piece = [](int x0, int y0, int x1, int y1) { DimPiece(x0, y0, x1 - x0, y1 - y0); };
 		// one dark cell per slot that does not match (= the grid's cells), the
 		// stone around the slots in tall strips (bands around ALL slots, merged down) - every join lies on a slot edge
 		std::vector<std::array<int, 4>> slots;
-		for (const auto& e : Index) {
-			if (e.adv != Tab) continue;
+		for (const int i : ItemsOnAdv(Tab)) {
+			const auto& e = Index[static_cast<std::size_t>(i)];
 			D2RL::Widgets::ScreenRect r {};
 			if (!SlotRect(e.slot, r)) continue;
 			const int l = std::clamp(sn(static_cast<int>(std::lround((r.x - bg.x) / s))), ax0, ax1), t = std::clamp(sn(static_cast<int>(std::lround((r.y - bg.y) / s))), ay0, ay1);
@@ -1340,17 +1547,17 @@ void HoverUpdate() {
 	D2RL::ItemHandle h = D2RL::InvalidItemHandle;
 	const int mx = static_cast<int>(MouseX), my = static_cast<int>(MouseY);
 	if (Tab == 0 || Tab == 1) {
-		for (const auto& e : Index) {
-			if (e.adv != 0 || (Tab == 1 ? !(e.shared && e.page == CurPage) : e.shared)) continue;
+		for (const int i : ItemsOn(ShownPage())) {
+			const auto& e = Index[static_cast<std::size_t>(i)];
 			const int l = GX + e.x * Cell, t = GY + e.y * Cell;
 			if (mx >= l && mx < l + e.w * Cell && my >= t && my < t + e.hh * Cell) { h = e.h; break; }
 		}
-	} else if (Tab >= 2) {
+	} else if (Tab == 2 || Tab == 3) {
 		D2RL::Widgets::ScreenRect bg {};
-		if (widgets->getWidgetScreenRect(Ctx, W.bg, &bg) == D2RL::Widgets::Result::Success && bg.width > 1) {
+		if (BgRect(bg) && bg.width > 1) {
 			const float s = bg.width / PanelW;
-			for (const auto& e : Index) {
-				if (e.adv != Tab) continue;
+			for (const int i : ItemsOnAdv(Tab)) {
+				const auto& e = Index[static_cast<std::size_t>(i)];
 				D2RL::Widgets::ScreenRect r {};
 				if (!SlotRect(e.slot, r)) continue;
 				const float l = (r.x - bg.x) / s, t = (r.y - bg.y) / s;
@@ -1392,9 +1599,9 @@ void PublishMarks(const std::array<LArea, 3>& lists) {
 void DrawBar() {
 	const bool on = Cfg.barMode != 0 && Tab == 0;
 	Vis(W.bar, on);
-	if (!on) { Vis(W.barG, false); for (WH h : W.barT) Vis(h, false); Vis(W.barX, false); return; }
+	if (!on) { Vis(W.barG, false); HideTyped(W.barT, W.barLet); Vis(W.barX, false); return; }
 	Show(W.bar, 528, 1413);
-	SearchBox(W.barG, W.barT, W.barX, OBar, Pl[PBar].q, Hint(Cfg.barMode), 585, 1433, 540, 58, 1136);
+	SearchBox(W.barG, W.barT, W.barLet, W.barX, OBar, Pl[PBar].q, Hint(Cfg.barMode), 585, PadThere.load() ? 1421 : 1433, 540, 58, 1136);
 }
 
 // the width a list line needs to show in full (ItemRow / PageRow without cutting)
@@ -1421,7 +1628,7 @@ LArea DrawPersonalResults() {   // Personal tab: the list opens upward from the 
 	for (const auto& l : Pl[PBar].lines) need = (std::max)(need, RowNeed(l));
 	const int w = need <= GListW ? GListW : LW;
 	const int x0 = (BarX0 + BarX1) / 2 - w / 2;
-	const auto s = DrawList(PBar, x0, ResBottom, w, ResMinTop, true);
+	const auto s = DrawList(PBar, x0, ResBottom - PadLift(), w, ResMinTop, true);
 	return {true, x0, s.top, x0 + w, s.bottom};
 }
 
@@ -1429,7 +1636,6 @@ LArea DrawPersonalResults() {   // Personal tab: the list opens upward from the 
 // belt arrow on the page bar -> search box right above the bar; typed = the result list grows UP from the box (Items + Pages);
 // nothing typed = "Pages with notes or items" as page cells (number + note in the page colour, grey item count), click = jump,
 // right-click = note, wheel = scroll
-std::array<int, ColourN> PN {}, PS {};
 void HideCells() {
 	for (WH h : {W.pHint, W.pCur, W.pHov, W.pGr, W.pKn}) Vis(h, false);
 	for (WH h : W.pCell) Vis(h, false);
@@ -1437,24 +1643,23 @@ void HideCells() {
 }
 void HidePopup() {
 	for (WH h : {W.pIn, W.pInG, W.pInX}) Vis(h, false);
-	for (WH h : W.pInT) Vis(h, false);
+	HideTyped(W.pInT, W.popLet);
 	HideCells();
-	PN.fill(0); PS.fill(0);
-	GPoolEnd(W.pPN, PN); GPoolEnd(W.pPS, PS);
+	TextsEnd(W.pNum); TextsEnd(W.pNote); LettersEnd(W.pLet);
 	PopR = {};
 }
 LArea DrawPopup() {
 	const bool on = Cfg.popOn && Tab == 1 && PopupOpen;
 	if (!on) { HidePopup(); return {}; }
-	PN.fill(0); PS.fill(0);
 	PopR = {};
 	int base = PBoxY1;   // the list / cells end here (no search box = right above the page bar)
 	if (Cfg.popMode != 0) {
 		Show(W.pIn, PBoxX0, PBoxY0);
-		SearchBox(W.pInG, W.pInT, W.pInX, OPop, Pl[PPop].q, Hint(Cfg.popMode), PBoxX0 + 18, PBoxY0, PBoxX1 - PBoxX0 - 78, PBoxY1 - PBoxY0, PBoxX1 - 50);
+		SearchBox(W.pInG, W.pInT, W.popLet, W.pInX, OPop, Pl[PPop].q, Hint(Cfg.popMode), PBoxX0 + 18, PBoxY0, PBoxX1 - PBoxX0 - 78, PBoxY1 - PBoxY0, PBoxX1 - 50);
 		PopR = {true, PBoxX0, PBoxY0, PBoxX1, PBoxY1};
 		base = PBoxY0 - 10;
-	} else { for (WH h : {W.pIn, W.pInG, W.pInX}) Vis(h, false); for (WH h : W.pInT) Vis(h, false); }
+	} else { for (WH h : {W.pIn, W.pInG, W.pInX}) Vis(h, false); HideTyped(W.pInT, W.popLet); }
+	base -= PadLift();
 	LArea la;
 	if (Cfg.popMode != 0 && ListOpen(PPop)) {
 		// A: the result list, centred on the page bar like the Personal list (1116 when a row needs it)
@@ -1482,9 +1687,13 @@ LArea DrawPopup() {
 		const int y0 = base - h, cy0 = y0 + 4 + LHeadH + 6;
 		ListBg(1, x0, y0, h);
 		const auto hk = static_cast<std::size_t>(HeadNext++);
-		ShowText(W.lHead[hk], "Pages with notes or items", x0 + 14, y0 + 4, GListW - 220, LHeadH - 4);
+		const std::string of = std::to_string(total) + " of " + std::to_string(Pages);
+		const auto wide = [](const std::string& t) { return TextW(t, ExocetW, 21) + (ExSp + 1) * static_cast<int>(t.size()); };
+		const int ofW = (std::max)(190, wide(of) + 12);   // three digits, Large Font Mode
+		const std::string title = "Pages with notes or items";
+		ShowText(W.lHead[hk], 14 + wide(title) + 10 + ofW + 24 <= GListW ? title : "Notes or items", x0 + 14, y0 + 4, GListW - 30 - ofW, LHeadH - 4);
 		Show(W.lDiv[hk], x0 + 12, y0 + LHeadH, GListW - 24, 2);
-		ShowText(W.pHint, std::to_string(total) + " of " + std::to_string(Pages), x0 + GListW - 214, y0 + 4, 190, LHeadH - 4);
+		ShowText(W.pHint, of, x0 + GListW - 24 - ofW, y0 + 4, ofW, LHeadH - 4);
 		if (total == 0) ShowText(W.lNone, "No pages with notes or items yet", x0 + 16, cy0, GListW - 32, LRowH); else Vis(W.lNone, false);
 		bool curShown = false, hovShown = false;
 		for (int i = 0; i < PCN; ++i) {
@@ -1498,12 +1707,12 @@ LArea DrawPopup() {
 			else if (!hovShown && !Ed.open && Hovered(x, y, x + PCW, y + PCH)) { Show(W.pHov, x + 6, y + 6, PCW - 12, PCH - 12); hovShown = true; }
 			const auto note = Notes.find(n);
 			const bool hasNote = note != Notes.end(), hasCnt = PageItems(n) > 0;
-			const int col = hasNote ? note->second.colour : GoldIx;
+			const Rgb col = hasNote ? note->second.colour : NoteGold;
 			// number, note, item count stacked in the middle of the cell
 			int ty = y + (PCH - (34 + (hasNote ? 32 : 0) + (hasCnt ? 30 : 0) + (hasNote || hasCnt ? 0 : 6))) / 2 - 2;
-			GPool(W.pPN, PN, col, std::to_string(n), x, ty, PCW, 40);
+			NoteText(W.pNum, W.pLet, col, NumPt, true, std::to_string(n), x, ty, PCW, 40);
 			ty += 34;
-			if (hasNote) { GPool(W.pPS, PS, col, Fit(note->second.text, PCW - 20, NoteSmallPt, ExocetW), x, ty, PCW, 36); ty += 32; }
+			if (hasNote) { NoteText(W.pNote, W.pLet, col, NoteSmallPt, true, Fit(note->second.text, PCW - 20, NoteSmallPt, ExocetW), x, ty, PCW, 36); ty += 32; }
 			const int c = PageItems(n);
 			if (hasCnt) ShowText(W.pCnt[ii], std::to_string(c) + (c == 1 ? " item" : " items"), x, ty, PCW, 32); else Vis(W.pCnt[ii], false);
 			Hits.push_back({x, y, x + PCW, y + PCH, 2, n});
@@ -1513,44 +1722,51 @@ LArea DrawPopup() {
 		if (maxScroll > 0) {
 			const int gy0 = cy0, gy1 = cy0 + body, kh = (std::max)(30, (gy1 - gy0) * PCRows / totalRows);
 			Show(W.pGr, x0 + GListW - 11, gy0, 6, gy1 - gy0);   // inside the right gap
-			Show(W.pKn, x0 + GListW - 11, gy0 + (gy1 - gy0 - kh) * PageScroll / maxScroll, 6, kh);
+			Bars[1] = {{x0 + GListW - 14, x0 + GListW, gy0, gy1, kh, maxScroll}, &PageScroll};
+			Show(W.pKn, x0 + GListW - 11, StashPages::Knob(Bars[1], PageScroll), 6, kh);
 		} else { Vis(W.pGr, false); Vis(W.pKn, false); }
 		la = {true, x0, y0, x0 + GListW, base};
 	} else HideCells();
-	GPoolEnd(W.pPN, PN); GPoolEnd(W.pPS, PS);
+	TextsEnd(W.pNum); TextsEnd(W.pNote); LettersEnd(W.pLet);
 	return la;
 }
 
 // ---- Shared Page Grid ---------------------------------------------------------------------------------------------------------
-auto NoteColour(int page) -> int { const auto it = Notes.find(page); return it != Notes.end() ? it->second.colour : GoldIx; }
-
 // a note in the cell: full size, else smaller, else cut with "..."
-void CellNote(int colour, const std::string& note, int x, int y) {
+void CellNote(const Rgb& colour, const std::string& note, int x, int y) {
 	const int room = SgCW - 14;
-	if (TextW(note, ExocetW, NumPt) <= room) { GPool(W.gPN, GN, colour, note, x, y, SgCW, 44); return; }
-	GPool(W.gPS, GS, colour, Fit(note, room, NoteSmallPt, ExocetW), x, y + 2, SgCW, 40);
+	if (TextW(note, ExocetW, NumPt) <= room) { NoteText(W.gNum, W.gLet, colour, NumPt, true, note, x, y, SgCW, 44); return; }
+	NoteText(W.gNote, W.gLet, colour, NoteSmallPt, true, Fit(note, room, NoteSmallPt, ExocetW), x, y + 2, SgCW, 40);
 }
 
 constexpr int NumY = 28, NoteY = 62;   // number / note text in a page cell (cell-relative, units)
+// The part under the grid that keeps clicks from the ground. Hidden it still takes them, so it is switched off and goes away from the window too: the
+// gap beside the stash is the game's then, as without us (a click on the stash chest there counts).
+void Catch(bool on) {
+	if (W.gCatch == None) return;
+	if (on) Move(W.gCatch, SgAreaX0, SgAreaY0, SgAreaX1 - SgAreaX0, SgAreaY1 - SgAreaY0);
+	else Move(W.gCatch, -6000, SgAreaY0, 1, 1);
+	if (C(W.gCatch).vis != (on ? 1 : 0)) (void)widgets->setWidgetEnabled(Ctx, W.gCatch, on);
+	Vis(W.gCatch, on);
+}
 void HideGrid() {
-	for (WH h : {W.gCatch, W.gBox, W.gBoxG, W.gBoxX, W.gCurF, W.gCurB, W.gHov, W.gGr, W.gKn}) Vis(h, false);
-	for (WH h : W.gBoxT) Vis(h, false);
+	Catch(false);
+	for (WH h : {W.gBox, W.gBoxG, W.gBoxX, W.gCurF, W.gCurB, W.gHov, W.gGr, W.gKn}) Vis(h, false);
+	HideTyped(W.gBoxT, W.gridLet);
 	for (WH h : W.gCell) Vis(h, false);
 	for (WH h : W.gFade) Vis(h, false);
 	for (WH h : W.gCnt) Vis(h, false);
 	for (WH h : W.gM) Vis(h, false);
-	GN.fill(0); GS.fill(0);
-	GPoolEnd(W.gPN, GN); GPoolEnd(W.gPS, GS);
+	TextsEnd(W.gNum); TextsEnd(W.gNote); LettersEnd(W.gLet);
 }
 
 LArea DrawPageGrid() {
-	GN.fill(0); GS.fill(0);
 	if (!GridShown()) { HideGrid(); return {}; }
-	Show(W.gCatch, SgAreaX0, SgAreaY0, SgAreaX1 - SgAreaX0, SgAreaY1 - SgAreaY0);
+	Catch(true);
 	if (Cfg.gridMode != 0) {
 		Show(W.gBox, SgBoxX, SgBoxY);
-		SearchBox(W.gBoxG, W.gBoxT, W.gBoxX, OGrid, Pl[PGrid].q, Hint(Cfg.gridMode), SgBoxX + 18, SgBoxY, 400, SgBoxH, SgBoxX + SgBoxW - 46);
-	} else { for (WH h : {W.gBox, W.gBoxG, W.gBoxX}) Vis(h, false); for (WH h : W.gBoxT) Vis(h, false); }
+		SearchBox(W.gBoxG, W.gBoxT, W.gridLet, W.gBoxX, OGrid, Pl[PGrid].q, Hint(Cfg.gridMode), SgBoxX + 18, SgBoxY, 400, SgBoxH, SgBoxX + SgBoxW - 46);
+	} else { for (WH h : {W.gBox, W.gBoxG, W.gBoxX}) Vis(h, false); HideTyped(W.gBoxT, W.gridLet); }
 	// cells
 	const int totalRows = (Pages + SgCols - 1) / SgCols;
 	const int maxScroll = (std::max)(0, totalRows - SgRows);
@@ -1583,11 +1799,11 @@ LArea DrawPageGrid() {
 		const auto note = Notes.find(n);
 		const bool hasNote = note != Notes.end();
 		const int cnt = PageItems(n);
-		const int col = hasNote ? note->second.colour : cnt > 0 ? GoldIx : GreyIx;
+		const Rgb col = hasNote ? note->second.colour : cnt > 0 ? NoteGold : NoteGrey;
 		if (!hasNote && cnt == 0) Show(W.gFade[ii], x + 4, y + 4, SgCW - 8, SgCH - 8); else Vis(W.gFade[ii], false);
 		const int total = 34 + (hasNote ? 32 : 0) + (cnt > 0 ? 28 : 0);
 		int ty = y + (SgCH - total) / 2;
-		GPool(W.gPN, GN, col, std::to_string(n), x, ty + 17 - 22, SgCW, 44);
+		NoteText(W.gNum, W.gLet, col, NumPt, true, std::to_string(n), x, ty + 17 - 22, SgCW, 44);
 		ty += 34;
 		if (hasNote) { CellNote(col, note->second.text, x, ty + 16 - 22); ty += 32; }
 		if (cnt > 0) ShowText(W.gCnt[ii], std::to_string(cnt) + (cnt == 1 ? " item" : " items"), x, ty, SgCW, 28); else Vis(W.gCnt[ii], false);
@@ -1599,9 +1815,10 @@ LArea DrawPageGrid() {
 	if (maxScroll > 0) {
 		const int gy0 = SgY, gy1 = SgBottom, kh = (std::max)(40, (gy1 - gy0) * SgRows / totalRows);
 		Show(W.gGr, SgGrX, gy0, 10, gy1 - gy0);
-		Show(W.gKn, SgGrX + 2, gy0 + (gy1 - gy0 - kh) * GridScroll / maxScroll, 6, kh);
+		Bars[0] = {{SgX + 2 * SgPX + SgCW, SgAreaX1, gy0, gy1, kh, maxScroll}, &GridScroll};
+		Show(W.gKn, SgGrX + 2, StashPages::Knob(Bars[0], GridScroll), 6, kh);
 	} else { Vis(W.gGr, false); Vis(W.gKn, false); }
-	GPoolEnd(W.gPN, GN); GPoolEnd(W.gPS, GS);
+	TextsEnd(W.gNum); TextsEnd(W.gNote); LettersEnd(W.gLet);
 	// results: under the box, opening to the LEFT (right edge = the box's right edge)
 	if (!listOn) return {};
 	// Skorbis 2026-12-08: the list starts at the page grid's left edge and runs right, over the Inventory if needed
@@ -1616,36 +1833,30 @@ LArea DrawPageGrid() {
 
 void DrawEditor() {
 	if (!Ed.open) {
-		for (WH h : {W.note, W.nTitle, W.nHint, W.nSel, W.nSave, W.nClear, W.nSaveL, W.nClearL, W.nCell, W.nCur, W.nBox}) Vis(h, false);
-		for (WH h : W.nText) Vis(h, false);
-		for (WH h : W.nPN) Vis(h, false);
-		for (WH h : W.nPT) Vis(h, false);
+		for (WH h : {W.nHint, W.nLabel, W.nCell, W.nCur, W.nBox}) Vis(h, false);
+		LettersEnd(W.nLet);
+		Pick.Place(false, 0, 0);
 		return;
 	}
-	// design B (Skorbis 2026-12-08): the page cell as it will look in the grid (live), title + input box beside it, swatches, cell buttons
 	const int ex = Ed.x, ey = Ed.y;
-	Show(W.note, ex, ey);
-	Show(W.nCell, ex + 16, ey + 16); Show(W.nCur, ex + 16, ey + 16);
-	ShowText(W.nTitle, "Page " + std::to_string(Ed.page) + " note", ex + NBoxX, ey + 16, NBoxW, 40);
+	if (Ed.fresh || !Pick.shown) Pick.Place(true, ex, ey);
+	Ed.fresh = false;
+	Pick.Text(SkColour::Title, "Page " + std::to_string(Ed.page) + " note");
+	// the page cell as it will look in the grid, the field of the note; the text shows its end (the caret side) when it is long
+	Show(W.nCell, ex + NCellX, ey + NCellY); Show(W.nCur, ex + NCellX, ey + NCellY);
+	ShowText(W.nLabel, "Note", ex + NBoxX, ey + NCellY + 4, 300, 42);
 	Show(W.nBox, ex + NBoxX, ey + NBoxY);
-	const bool typing = Typing.load() == ONote;
-	if (Ed.text.empty() && !typing) Show(W.nHint, ex + NBoxX + 14, ey + NBoxY, NBoxW - 28, 70); else Vis(W.nHint, false);
-	// typed text in the picked colour; a long note shows its end (the caret side)
+	const bool typing = Typing.load() == ONote && Pick.field < 0;
+	if (Ed.text.empty() && !typing) Show(W.nHint, ex + NBoxX + 14, ey + NBoxY, NBoxW - 28, NBoxH); else Vis(W.nHint, false);
 	std::string shown = Ed.text + (typing ? "_" : "");
 	while (shown.size() > 3 && ExW(".." + shown) > NBoxW - 28) shown.erase(shown.begin());
 	if (shown.size() < Ed.text.size() + (typing ? 1 : 0)) shown = ".." + shown;
-	const auto num = std::to_string(Ed.page);
-	const std::string cellNote = Ed.text.empty() ? "" : ExFit(Ed.text, SgCW - 14);
-	for (int c = 0; c < ColourN; ++c) {
-		const auto k = static_cast<std::size_t>(c);
-		const bool on = c == Ed.colour;
-		if (on && (!Ed.text.empty() || typing)) ShowText(W.nText[k], shown, ex + NBoxX + 14, ey + NBoxY, NBoxW - 28, 70); else Vis(W.nText[k], false);
-		if (on) ShowText(W.nPN[k], num, ex + 16, ey + 16 + (cellNote.empty() ? (SgCH - 44) / 2 : NumY), SgCW, 44); else Vis(W.nPN[k], false);
-		if (on && !cellNote.empty()) ShowText(W.nPT[k], cellNote, ex + 16, ey + 16 + NoteY, SgCW, 44); else Vis(W.nPT[k], false);
-	}
-	Show(W.nSel, ex + NSX + (Ed.colour % 8) * NSP - 4, ey + NSY + (Ed.colour / 8) * NSP - 4);
-	Show(W.nSave, ex + 16, ey + NBtnY); Show(W.nClear, ex + NoteW - 16 - NBtnW, ey + NBtnY);
-	Show(W.nSaveL, ex + 16, ey + NBtnY, NBtnW, NBtnH); Show(W.nClearL, ex + NoteW - 16 - NBtnW, ey + NBtnY, NBtnW, NBtnH);
+	LetterText(W.nLet, Pick.now, NumPt, false, shown, ex + NBoxX + 14, ey + NBoxY, NBoxW - 28, NBoxH);
+	const int cx = ex + NCellX, cy = ey + NCellY;
+	LetterText(W.nLet, Pick.now, NumPt, true, std::to_string(Ed.page), cx, cy + (Ed.text.empty() ? (SgCH - 44) / 2 : NumY), SgCW, 44);
+	if (const int room = SgCW - 14; TextW(Ed.text, ExocetW, NumPt) <= room) LetterText(W.nLet, Pick.now, NumPt, true, Ed.text, cx, cy + NoteY, SgCW, 44);
+	else LetterText(W.nLet, Pick.now, NoteSmallPt, true, Fit(Ed.text, room, NoteSmallPt, ExocetW), cx, cy + NoteY + 2, SgCW, 40);
+	LettersEnd(W.nLet);
 }
 
 // page bar text: "Page 12 / 99" (+ " - note")
@@ -1660,15 +1871,21 @@ void DrawNavText() {
 	if (dash != std::string::npos) t = t.substr(0, dash);
 	NavBase = t;
 	std::string want = t;
-	if (Cfg.notesOnBar) if (auto it = Notes.find(CurPage); it != Notes.end()) want += " - " + it->second.text;
+	if (JumpTarget > 0 && JumpTarget < JumpSoc && JumpTarget != CurPage) want += " - to " + std::to_string(JumpTarget);
+	else if (Cfg.notesOnBar) if (auto it = Notes.find(CurPage); it != Notes.end()) {   // as much of the note as fits between the arrows
+		const int room = NavTX1 - NavTX0 - 10 - TextW(t + " - ", ExocetW, NumPt);
+		std::string note = Fit(it->second.text, room, NumPt, ExocetW);
+		if (note != it->second.text) while (note.size() > 3 && note[note.size() - 3] == ' ') note.erase(note.size() - 3, 1);   // "Eighteen .." -> "Eighteen.."
+		want += " - " + note;
+	}
 	if (want != buf) { C(W.navText).text.clear(); Text(W.navText, want); }
 }
 
 void Refresh() {
 	if (!W.ok) return;
 	Hits.clear();
-	CountPages();
-	XNext.fill(0); GL.fill(0);
+	Bars = {};
+	XNext.fill(0);
 	HeadNext = UNext = TipNext = 0;
 	Pv = {};
 	DimNext = 0;
@@ -1678,7 +1895,7 @@ void Refresh() {
 	HoverUpdate();
 	DrawBar();
 	const bool belt = Cfg.popOn && (Cfg.popMode != 0 || Cfg.popPages) && Tab == 1;
-	if (belt) Show(W.belt, 641, 1407); else Vis(W.belt, false);
+	if (belt) Show(W.belt, 641, PadThere.load() ? 1403 : 1407); else Vis(W.belt, false);
 	std::array<LArea, 3> lists {};
 	bool listShown = false;
 	lists[PBar] = DrawPersonalResults();   // Personal tab only
@@ -1688,18 +1905,30 @@ void Refresh() {
 	for (const auto& l : lists) listShown = listShown || l.on;
 	if (!listShown) HideList();
 	XEnd();
-	GPoolEnd(W.gPL, GL);
+	TextsEnd(W.gRow); LettersEnd(W.rLet);
 	DrawPreview();
 	DrawEditor();
 	PublishMarks(lists);
 	DrawNavText();
+	static bool again = false;
+	if (!PadRefresh() && !again) {
+		again = true;
+		Refresh();
+		again = false;
+		return;
+	}
 	std::lock_guard<std::mutex> g(ArLock);
+	Jumping.store(JumpTarget >= 0);
+	Dragging.store(DragBar >= 0);
 	Ar.grid = GridShown();
 	Ar.gridBox = GridShown() && Cfg.gridMode != 0;
 	Ar.bar = Cfg.barMode != 0 && Tab == 0;
 	Ar.belt = belt;
+	Ar.nav = Tab == 1 && CurPage > 0;
 	Ar.popup = belt && PopupOpen;
+	Ar.pinned = Ar.popup && PopupPinned;
 	Ar.pop = PopR;
+	Ar.keys = PadKeysArea();
 	Ar.pv = PvArea;
 	Ar.dim = GridDim;
 	Ar.dimLight = DimLight();
@@ -1707,23 +1936,24 @@ void Refresh() {
 	Ar.note = Ed.open; Ar.noteX = Ed.x; Ar.noteY = Ed.y;
 	bool anyQ = false;
 	for (const auto& p : Pl) anyQ = anyQ || !p.q.empty();
-	Ar.escUse = Ed.open || Typing.load() != ONone || anyQ || PopupOpen;
+	Ar.escUse = Ed.open || Typing.load() != ONone || anyQ || (PopupOpen && PopupPinned);
 }
 
 void HideAll() {
 	DimNext = 0;
 	DimEnd();
 	for (WH h : {W.belt, W.bar, W.barG, W.barX}) Vis(h, false);
-	for (WH h : W.barT) Vis(h, false);
+	HideTyped(W.barT, W.barLet);
 	HidePopup();
 	HideGrid();
+	PadHide();
 	HideList();
 	Pv = {};
 	DrawPreview();
-	XNext.fill(0); GL.fill(0);
+	XNext.fill(0);
 	HeadNext = UNext = TipNext = 0;
 	XEnd();
-	GPoolEnd(W.gPL, GL);
+	TextsEnd(W.gRow); LettersEnd(W.rLet);
 	Ed.open = false;
 	DrawEditor();
 	{ std::lock_guard<std::mutex> g(MarkLock); MarkScr = {}; }
@@ -1761,12 +1991,13 @@ std::chrono::steady_clock::time_point RestoreAt {};
 #endif
 std::atomic<bool> FastPoll {false};   // a jump runs: poll every ~25 ms
 void SelectTab(int tab) {
+	if (ChronicleOnly()) return;
 #ifdef _WIN32
 	D2RL::Widgets::ScreenRect r {};
 	{ std::lock_guard<std::mutex> g(ArLock); r = Ar.bg; }
 	if (r.width <= 1) return;
 	const float s = r.width / PanelW;
-	POINT p {static_cast<LONG>(r.x + (TabX0 + TabW * tab + TabW / 2) * s), static_cast<LONG>(r.y + (TabY0 + TabH / 2) * s)};
+	POINT p {static_cast<LONG>(r.x + (TabX0 + ChronicleTabWidth(TabW) * ChronicleTabOnBar(tab) + ChronicleTabWidth(TabW) / 2) * s), static_cast<LONG>(r.y + (TabY0 + TabH / 2) * s)};
 	const POINT client = p;
 	HWND w = GameWnd();
 	if (w == nullptr || !ClientToScreen(w, &p)) return;
@@ -1795,36 +2026,94 @@ void RestoreMouse(bool force) {
 #endif
 }
 std::chrono::steady_clock::time_point JumpStartAt {};
-int JumpLogged = -1;
-void StartJump(int page) { JumpTarget = page; JumpTries = 0; JumpWaits = 0; JumpStartAt = std::chrono::steady_clock::now(); JumpLogged = 0; }
-// how long a jump took (console log), to find the slow part (Skorbis: "make the clicks happen faster")
-void JumpDone(const char* how) {
+int JumpLogged = -1, JumpSent = 0, JumpFollows = -1, PagesRound = -1;   // Follows: the shown page changes at once with a turn (1) or later (0); Round: see StashPages::Way
+long long JumpTurnUs = 0;
+void StartJump(int page) { JumpTarget = ChronicleOnly() ? -1 : page; JumpTries = 0; JumpWaits = 0; JumpStartAt = std::chrono::steady_clock::now(); JumpLogged = 0; JumpSent = 0; JumpFollows = -1; JumpTurnUs = 0; }
+void StopJump() { JumpTarget = -1; JumpWaits = 0; }
+// how long a jump took (log and "skstash"), to find the slow part (Skorbis: "make the clicks happen faster")
+void JumpDone(const std::string& how) {
 	if (JumpLogged != 0) return;
 	JumpLogged = 1;
-	const auto ms = [](std::chrono::steady_clock::time_point t) { return static_cast<long long>(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t).count()); };
-	Log(std::string("jump ") + how + " in " + std::to_string(ms(JumpStartAt)) + " ms (" + std::to_string(JumpTries) + " polls)");
+	const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - JumpStartAt).count();
+	JumpInfo = how + " in " + std::to_string(ms) + " ms, " + std::to_string(JumpSent) + " turns";
+	if (JumpSent > 0) JumpInfo += " of " + std::to_string(JumpTurnUs / JumpSent) + " us" + (JumpFollows == 1 ? "" : ", the page follows later") + (PagesRound == 1 ? ", the ends are joined" : PagesRound == 0 ? ", the ends are not joined" : "");
+	Log("jump " + JumpInfo);
+}
+// the shared page that is shown now, 0 = none
+auto PageNow() -> int {
+	if (Panels == nullptr) return CurPage;
+	D2RL::Panels::ContainerView view {};
+	view.structSize = D2RL::Panels::ContainerViewSize;
+	if (Panels->getContainerView(Ctx, &view) != D2RL::Panels::Result::Success || view.kind != D2RL::Panels::ContainerKind::SharedStash) return CurPage;
+	return static_cast<int>(view.page) + 1;
+}
+// The game turns the shared pages one by one (each turn fills the grid again), there is no message with a page number. So a long way goes in
+// portions of a few milliseconds, one per poll, and the page bar counts along; from the first page back to the last one it is one turn.
+void TurnPages() {
+	constexpr int Blind = 40;   // turns per poll when the shown page follows later
+	static int left = 0;        // the page the last portion ended on
+	const auto t0 = std::chrono::steady_clock::now();
+	int here = PageNow();
+	if (JumpSent > 0 && JumpFollows == 1 && here != left) {   // the player turned a page meanwhile (an arrow, a key, LB / RB): he wants to stay here
+		JumpDone("to page " + std::to_string(JumpTarget) + " ended by a page turn on page " + std::to_string(here));
+		StopJump();
+		CurPage = here;
+		return;
+	}
+	if (JumpSent > 2 * Pages + 200) { JumpDone("to page " + std::to_string(JumpTarget) + " gave up on page " + std::to_string(here)); StopJump(); return; }
+	const int from = here;
+	for (int n = 0; here != JumpTarget && std::chrono::steady_clock::now() - t0 < std::chrono::milliseconds(8); ++n) {
+		// the first turn shows if the page changes at once: only then an end can be tried
+		const int way = StashPages::Way(here, JumpTarget, Pages, JumpFollows == 1 && PagesExact ? PagesRound : 0);
+		Dispatch("BankPanelMessage", way > 0 ? "SharedStashRight" : "SharedStashLeft");
+		++JumpSent;
+		if (JumpFollows == 0) {
+			here += way;   // where it will be
+			if (n + 1 >= Blind) break;
+			continue;
+		}
+		const int next = PageNow();
+		const bool end = StashPages::OverEnd(here, way, Pages);
+		if (next == here) {
+			if (JumpFollows == 1 && end) { PagesRound = 0; continue; }   // stands still at the end: straight from here
+			if (JumpFollows == -1) JumpFollows = 0;
+			break;
+		}
+		JumpFollows = 1;
+		if (end) PagesRound = 1;
+		here = next;
+	}
+	JumpTurnUs += std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - t0).count();
+	if (JumpFollows == 0) { JumpWaits = 2; return; }   // ~50 ms for the page to follow
+	if (here != from) JumpTries = 0;
+	CurPage = left = here;
 }
 void StepJump() {
+	if (ChronicleOnly()) JumpTarget = -1;
 	if (JumpTarget < 0) return;
 	const int wantTab = JumpTab(JumpTarget);
 	if (JumpWaits > 0) { --JumpWaits; return; }
-	if (++JumpTries > 40) { Log("jump to page " + std::to_string(JumpTarget) + " gave up (tab " + std::to_string(Tab) + ", page " + std::to_string(CurPage) + ")"); JumpTarget = -1; return; }
+	if (++JumpTries > 40) { Log("jump to page " + std::to_string(JumpTarget) + " gave up (tab " + std::to_string(Tab) + ", page " + std::to_string(CurPage) + ")"); StopJump(); return; }
+	if (Tab != wantTab && PadThere.load()) { JumpTries = 0; return; }   // with a controller the game's own button changes the tab (stash_pad.inc)
 	if (Tab != wantTab) { if (JumpTries == 1 || JumpTries % 12 == 0) SelectTab(wantTab); return; }   // click once, again only if it did not take
-	if (wantTab == 1 && CurPage != JumpTarget && CurPage > 0) {
-		const int d = JumpTarget - CurPage;
-		for (int i = 0; i < std::abs(d); ++i) Dispatch("BankPanelMessage", d > 0 ? "SharedStashRight" : "SharedStashLeft");
-		JumpWaits = 2;   // ~50 ms for the page text to follow
-		return;
+	if (wantTab == 1 && CurPage > 0) {
+		static int before = 0;
+		if (JumpSent == 0) before = CurPage;
+		else if (CurPage != before) { before = CurPage; JumpTries = 0; }   // it goes on
+		if (PageNow() != JumpTarget) TurnPages();
+		if (JumpTarget < 0 || PageNow() != JumpTarget) return;
+		CurPage = JumpTarget;
 	}
-	if (wantTab != 1 || CurPage == JumpTarget) { JumpTarget = -1; JumpDone(wantTab == 0 ? "to Personal" : wantTab == 1 ? "to the shared page" : "to the tab"); }
+	if (wantTab != 1 || CurPage == JumpTarget) { StopJump(); JumpDone(wantTab == 0 ? "to Personal" : wantTab == 1 ? "to page " + std::to_string(CurPage) : "to the tab"); }
 }
 
 // ---- input ----------------------------------------------------------------------------------------------------------------------
-struct Ev { int kind; float x, y; int arg; };   // 0 press, 1 right press, 2 move, 3 wheel, 4 char, 5 backspace, 6 return, 7 escape, 8 outside press, 9 the keys are gone
+struct Ev { int kind; float x, y; int arg; };   // 0 press, 1 right press, 2 move, 3 wheel, 4 char, 5 backspace, 6 return, 7 escape, 8 outside press, 9 the keys are gone, 10 a button of the controller, 12 the left button is up, 13 Tab in the note window, 11 the controller opens the search, 14 a press that ends a jump, 15 the wheel with Shift: a page of rows, 16 the wheel over the page bar
 std::mutex EvLock;
 std::vector<Ev> Events;
 std::atomic<bool> EvQueued {false};
 std::atomic<bool> Active {false};
+std::atomic<bool> OnBarName {false}, OnPopup {false};   // the mouse is on the name in the page bar; on the bar, the pop-up or between them
 void __cdecl HandleEvents(const D2RL::PluginContext*, void*) noexcept;
 void Queue(int kind, float x, float y, int arg) {
 	{
@@ -1854,7 +2143,7 @@ auto AreaAt(const Areas& a, float x, float y) -> int {
 // on the panel's title strip (no item there).
 constexpr float HoverFakeX = 0.5F, HoverFakeY = 40.F;      // the stand-in position: panel width share, panel units from the top
 auto CursorFilter(long& cx, long& cy) noexcept -> bool {
-	if (!Active.load()) return false;
+	if (!Active.load() || PadThere.load() || DialogUp.load()) return false;
 	Areas a;
 	{ std::lock_guard<std::mutex> g(ArLock); a = Ar; }
 	if (!a.open || a.bg.width <= 1) return false;
@@ -1867,7 +2156,7 @@ auto CursorFilter(long& cx, long& cy) noexcept -> bool {
 }
 auto TextWanted() noexcept -> bool { return Active.load() && Typing.load() != ONone; }
 auto OnInput(const SkInput& in) noexcept -> bool {
-	if (!Active.load()) return false;
+	if (!Active.load() || DialogUp.load()) return false;
 	Areas a;
 	{ std::lock_guard<std::mutex> g(ArLock); a = Ar; }
 	const int typing = Typing.load();
@@ -1877,13 +2166,14 @@ auto OnInput(const SkInput& in) noexcept -> bool {
 			if (in.arg == VK_BACK) Queue(5, 0, 0, 0);
 			else if (in.arg == VK_RETURN) Queue(6, 0, 0, 0);
 			else if (in.arg == VK_ESCAPE) Queue(7, 0, 0, 0);
+			else if (in.arg == VK_TAB && a.note) Queue(13, 0, 0, 0);
 			return true;
 		}
 		if (in.kind == SkIn::KeyUp) return true;
 		if (in.kind == SkIn::TextLost) { Queue(9, 0, 0, 0); return true; }
 	} else if (in.kind == SkIn::KeyDown && in.arg == VK_ESCAPE && a.escUse) { Queue(7, 0, 0, 0); return true; }
 	else if (in.kind == SkIn::KeyUp && in.arg == VK_ESCAPE && a.escUse) return true;
-	if (in.kind > SkIn::Wheel) return false;   // mouse and wheel from here
+	if (in.kind > SkIn::Wheel || PadThere.load()) return false;   // mouse and wheel from here
 	if (a.bg.width <= 1) return false;
 	const float s = PanelW / a.bg.width;
 	const float x = (in.x - a.bg.x) * s, y = (in.y - a.bg.y) * s;
@@ -1891,18 +2181,28 @@ auto OnInput(const SkInput& in) noexcept -> bool {
 	const bool inPanel = x >= 0 && x <= PanelW && y >= 0 && y <= a.bg.height * s;
 	static bool swallowUp = false, swallowRUp = false;
 	switch (in.kind) {
-		case SkIn::Move: if (area != 0 || a.grid || a.popup || a.list[0].on || a.list[1].on || a.list[2].on) Queue(2, x, y, 0); return false;
+		case SkIn::Move:
+			OnBarName.store(area == 6 && !in.left);
+			OnPopup.store((area >= 3 && area <= 6 && area != 5) || (a.nav && In(x, y, NavTX0 - NavArrow, BeltY0 - 12, NavTX1 + NavArrow, NavTY1)));
+			if (OnBarName.load() && !a.popup) FastPoll.store(true);
+			if (area != 0 || a.note || a.grid || a.popup || a.list[0].on || a.list[1].on || a.list[2].on) Queue(2, x, y, in.left ? 1 : 0); return false;
 		case SkIn::Wheel:
-			if (area < 2 || area > 4) return false;
-			Queue(3, x, y, -in.arg);   // a fast wheel = one event with several steps
+			if (a.nav && (area == 0 || area == 6) && In(x, y, NavTX0 - NavArrow, NavTY0, NavTX1 + NavArrow, NavTY1)) { Queue(16, x, y, -in.arg); return true; }   // over the page bar: turns the pages
+			if (area < 2 || area > 5) return false;
+			Queue(in.shift ? 15 : 3, x, y, -in.arg);   // a fast wheel = one event with several steps
 			return true;
-		case SkIn::LUp: { if (in.own) return false; const bool sw = swallowUp; swallowUp = false; return sw; }
+		case SkIn::LUp: { if (in.own) return false; if (a.note || Dragging.load()) Queue(12, 0, 0, 0); const bool sw = swallowUp; swallowUp = false; return sw; }
 		case SkIn::RUp: { const bool sw = swallowRUp; swallowRUp = false; return sw; }
 		case SkIn::LDown:
 			if (in.own) return false;   // our own tab click (jump): the game takes it, lists stay
+			if (area == 0 && Jumping.load()) Queue(14, 0, 0, 0);
 			// grid search box: typing starts NOW (window thread), so a key pressed right after the click is not lost
 			if (area == 2 && a.gridBox && In(x, y, SgBoxX, SgBoxY, SgBoxX + SgBoxW, SgBoxY + SgBoxH) && !a.note) Typing.store(OGrid);
 			if (area != 0) { Queue(0, x, y, area); swallowUp = true; return true; }
+			if (a.popup && !a.pinned && typing == ONone && !a.note) {   // it goes with the mouse: the click is the game's, on the arrows it stays
+				if (!OnPopup.load()) Queue(8, x, y, 0);
+				return false;
+			}
 			if (a.note || a.popup) { Queue(8, x, y, 0); swallowUp = inPanel; return inPanel; }   // closes them; no item picked up by that click
 			// arg 1 = the press is on the stash item grid (Skorbis picking an item up keeps the result list open)
 			if (a.list[0].on || a.list[1].on || typing != ONone) Queue(8, x, y, In(x, y, GX, GY, GX + GCols * Cell, GY + GRows * Cell) ? 1 : 0);
@@ -1928,21 +2228,23 @@ void SetQ(int p, const std::string& q) {
 void ClearQ(int p) { SetQ(p, ""); Pl[static_cast<std::size_t>(p)].open = false; }
 
 void OpenEditor(int page, int area) {
-	Ed.open = true;
+	Ed.open = Ed.fresh = true;
 	Ed.page = page;
 	const auto it = Notes.find(page);
 	Ed.text = it != Notes.end() ? it->second.text : "";
-	Ed.colour = it != Notes.end() ? it->second.colour : 1;
+	Pick.Start(it != Notes.end() ? it->second.colour : NoteGold);
 	if (area == 2) { Ed.x = SgAreaX0 - NoteW - 4; Ed.y = std::clamp(static_cast<int>(MouseY) - 120, SgAreaY0, SgAreaY1 - NoteH); }
 	else { Ed.x = (WX0 + WX1) / 2 - NoteW / 2; Ed.y = 560; }
+	Ed.y = (std::min)(Ed.y, SlotsY - 8 - NoteH);   // the buttons of other plugins on the stash are drawn over everything of ours
 	Typing.store(ONote);
 }
 void SaveNote(bool clear) {
 	const std::string key = "page_" + std::to_string(Ed.page);
 	std::string text = clear ? "" : Ed.text;
 	while (!text.empty() && text.back() == ' ') text.pop_back();
-	(void)SkorbisCfgSet(NoteSect, key.c_str(), text.empty() ? "" : std::to_string(Ed.colour) + "|" + text);
-	if (text.empty()) Notes.erase(Ed.page); else Notes[Ed.page] = {text, Ed.colour};
+	(void)SkorbisCfgSet(NoteSect, key.c_str(), text.empty() ? "" : SkModel::RgbText(Pick.now) + "|" + text);
+	if (text.empty()) Notes.erase(Ed.page); else Notes[Ed.page] = {text, Pick.now};
+	ListsOld = true;
 	Ed.open = false;
 	Typing.store(ONone);
 }
@@ -1981,20 +2283,63 @@ void StartTyping(int owner) {
 	Typing.store(owner);
 }
 
+// the scroll bar under the mouse goes along with it; the page grid's rows, the lines of a list
+void DragTo(float y) {
+	if (DragBar < 0) return;
+	const auto& b = Bars[static_cast<std::size_t>(DragBar)];
+	if (b.at == nullptr) { DragBar = -1; return; }   // the list is closed
+	*b.at = StashPages::PosAt(b, y - DragGrab);
+}
+auto PressBar(float x, float y, int area) -> bool {
+	const int i = area == 2 ? 0 : area == 3 || area == 4 ? 1 : -1;
+	if (i < 0) return false;
+	const auto& b = Bars[static_cast<std::size_t>(i)];
+	if (b.at == nullptr || !In(x, y, b.x0, b.y0, b.x1, b.y1)) return false;
+	const float knob = static_cast<float>(StashPages::Knob(b, *b.at)), high = static_cast<float>(b.high);
+	DragBar = i;
+	DragGrab = y >= knob && y < knob + high ? y - knob : high / 2;   // beside the knob: it comes to the mouse
+	DragTo(y);
+	return true;
+}
+
+// the page cells start at the row of the current page (if it is listed)
+void ScrollToPage() {
+	int row = 0;
+	for (int n = 1; n < CurPage && n <= Pages; ++n) if (Notes.count(n) != 0 || PageItems(n) > 0) ++row;
+	PageScroll = (std::max)(0, row / PCCols - 1);
+}
+// The pop-up opens when the mouse rests on the name in the page bar, and goes when it leaves both, like the potions over the belt. A click keeps it open.
+void HoverPopup() {
+	using namespace std::chrono;
+	static auto nameSince = steady_clock::now(), lastOn = nameSince;
+	const auto  now = steady_clock::now();
+	if (!OnBarName.load()) { nameSince = now; PopupHush = false; }
+	if (OnPopup.load()) lastOn = now;
+	if (Tab != 1 || !Ar.belt || PadThere.load() || DialogUp.load()) return;
+	if (!PopupOpen) {
+		if (PopupHush || Ed.open || Typing.load() != ONone || now - nameSince < milliseconds(120)) return;
+		PopupOpen   = true;
+		PopupPinned = false;
+		ScrollToPage();
+		if (Cfg.popMode == 0) { Pl[PGrid].open = false; Pl[PPop].open = true; }
+		return;
+	}
+	if (Ed.open || Typing.load() != ONone || DragBar >= 0 || !Pl[PPop].q.empty()) PopupPinned = true;
+	if (!PopupPinned && now - lastOn > milliseconds(250)) PopupOpen = false;
+}
+
 void Press(float x, float y, int area, bool right) {
 	MouseX = x; MouseY = y;
+	if (!right) StopJump();   // a jump that still runs: the player wants something else (another page starts its own)
 	if (area == 5) {   // note editor
-		const int ex = Ed.x, ey = Ed.y;
-		for (int i = 0; i < ColourN; ++i) {
-			const int sx = ex + NSX + (i % 8) * NSP, sy = ey + NSY + (i / 8) * NSP;
-			if (In(x, y, sx - 4, sy - 4, sx + NSW + 4, sy + NSW + 4)) { Ed.colour = i; return; }
-		}
-		if (In(x, y, ex + 16, ey + NBtnY, ex + 16 + NBtnW, ey + NBtnY + NBtnH)) { SaveNote(false); return; }
-		if (In(x, y, ex + NoteW - 16 - NBtnW, ey + NBtnY, ex + NoteW - 16, ey + NBtnY + NBtnH)) { SaveNote(true); return; }
+		const int button = Pick.Press(x - static_cast<float>(Ed.x), y - static_cast<float>(Ed.y));
+		if (button == 1) { Ed.open = false; Typing.store(ONone); return; }
+		if (button >= 0) { SaveNote(button == 0); return; }
 		Typing.store(ONote);
 		return;
 	}
 	if (Ed.open) { Ed.open = false; Typing.store(ONone); }
+	if (!right && PressBar(x, y, area)) return;
 	// search boxes first (a list may lie under the grid's box edge)
 	if (area == 1) {   // Personal tab bar
 		if (!Pl[PBar].q.empty() && x >= 1126) ClearQ(PBar);
@@ -2024,23 +2369,19 @@ void Press(float x, float y, int area, bool right) {
 		case 2: case 4: if (Typing.load() == OGrid || Typing.load() == OBar) Typing.store(ONone); return;
 		case 3: Typing.store(ONone); return;
 		case 6:
-			PopupOpen = !PopupOpen;
-			// opens with the box ready for typing; the page cells start at the row of the current page (if it is listed)
+			// a click keeps it open and the box is ready for typing; one more closes it
+			if (!PopupOpen) ScrollToPage();
+			PopupOpen = PopupHush = PopupOpen && PopupPinned;
+			PopupOpen = PopupPinned = !PopupOpen;
 			if (PopupOpen) {
-				PageScroll = 0;
-				int row = 0;
-				for (int n = 1; n < CurPage && n <= Pages; ++n) {
-					bool listed = Notes.count(n) != 0;
-					for (const auto& e : Index) if (!listed && e.shared && e.page == n) listed = true;
-					if (listed) ++row;
-				}
-				PageScroll = (std::max)(0, row / PCCols - 1);
 				if (Cfg.popMode != 0) StartTyping(OPop); else { Pl[PGrid].open = false; Pl[PPop].open = true; }
 			} else Typing.store(ONone);
 			return;
 		default: return;
 	}
 }
+
+#include "stash_pad.inc"
 
 void __cdecl HandleEvents(const D2RL::PluginContext*, void*) noexcept {
 	EvQueued.store(false);
@@ -2051,9 +2392,25 @@ void __cdecl HandleEvents(const D2RL::PluginContext*, void*) noexcept {
 		switch (e.kind) {
 			case 0: Press(e.x, e.y, e.arg, false); break;
 			case 1: Press(e.x, e.y, e.arg, true); break;
-			case 2: MouseX = e.x; MouseY = e.y; break;
+			case 2:
+				MouseX = e.x; MouseY = e.y;
+				if (e.arg == 0) { Pick.drag = -1; DragBar = -1; }
+				DragTo(e.y);
+				if (Ed.open) Pick.Hover(e.x - static_cast<float>(Ed.x), e.y - static_cast<float>(Ed.y));
+				break;
+			case 16: {   // a page for each step, from where a turn that still runs will end; it stops at the first and the last page
+				if (Tab != 1 || CurPage <= 0 || e.arg == 0) break;
+				const int from = JumpTarget > 0 ? JumpTarget : CurPage, to = std::clamp(from + e.arg, 1, (std::max)(Pages, 1));
+				const bool open = PopupOpen;
+				if (to != from) JumpPage(to);
+				PopupOpen = open;   // the mouse is still there
+				if (open) ScrollToPage();
+				break;
+			}
+			case 15:
 			case 3: {
 				if (e.arg == 0) break;
+				if (Ed.open && In(e.x, e.y, Ed.x, Ed.y, Ed.x + NoteW, Ed.y + NoteH)) { Pick.Wheel(e.x - static_cast<float>(Ed.x), e.y - static_cast<float>(Ed.y), e.arg); break; }
 				Areas a;
 				{ std::lock_guard<std::mutex> g(ArLock); a = Ar; }
 				int lp = -1;
@@ -2061,23 +2418,26 @@ void __cdecl HandleEvents(const D2RL::PluginContext*, void*) noexcept {
 					const auto& l = a.list[static_cast<std::size_t>(k)];
 					if (l.on && In(e.x, e.y, l.x0, l.y0, l.x1, l.y1)) lp = k;
 				}
-				if (lp == PPop && PopupOpen && !ListOpen(PPop)) PageScroll = (std::max)(0, PageScroll + e.arg);   // pop-up page cells
-				else if (lp >= 0) Pl[static_cast<std::size_t>(lp)].scroll = (std::max)(0, Pl[static_cast<std::size_t>(lp)].scroll + e.arg);
-				else if (In(e.x, e.y, SgAreaX0, SgAreaY0, SgAreaX1, SgAreaY1)) GridScroll = (std::max)(0, GridScroll + e.arg);
-				else if (PopupOpen) PageScroll = (std::max)(0, PageScroll + e.arg);
+				const auto go = [&](int& at, int page) { at = (std::max)(0, at + e.arg * (e.kind == 15 ? page : 1)); };
+				if (lp == PPop && PopupOpen && !ListOpen(PPop)) go(PageScroll, PCRows);   // pop-up page cells
+				else if (lp >= 0) go(Pl[static_cast<std::size_t>(lp)].scroll, LRowsN - 4);
+				else if (In(e.x, e.y, SgAreaX0, SgAreaY0, SgAreaX1, SgAreaY1)) go(GridScroll, SgRows - 1);
+				else if (PopupOpen) go(PageScroll, PCRows);
 				break;
 			}
 			case 4: {
 				const int t = Typing.load();
 				const int p = PlaceOf(t);
-				if (t == ONote) { if (Ed.text.size() < 18) Ed.text.push_back(static_cast<char>(e.arg)); }
+				if (t == ONote && Pick.field >= 0) Pick.Type(e.arg);
+				else if (t == ONote) { if (Ed.text.size() < NoteMax) Ed.text.push_back(static_cast<char>(e.arg)); }
 				else if (p >= 0 && Pl[static_cast<std::size_t>(p)].q.size() < 30) SetQ(p, Pl[static_cast<std::size_t>(p)].q + static_cast<char>(e.arg));
 				break;
 			}
 			case 5: {
 				const int t = Typing.load();
 				const int p = PlaceOf(t);
-				if (t == ONote) { if (!Ed.text.empty()) Ed.text.pop_back(); }
+				if (t == ONote && Pick.field >= 0) Pick.Type(0);
+				else if (t == ONote) { if (!Ed.text.empty()) Ed.text.pop_back(); }
 				else if (p >= 0 && !Pl[static_cast<std::size_t>(p)].q.empty()) SetQ(p, Pl[static_cast<std::size_t>(p)].q.substr(0, Pl[static_cast<std::size_t>(p)].q.size() - 1));
 				break;
 			}
@@ -2108,6 +2468,11 @@ void __cdecl HandleEvents(const D2RL::PluginContext*, void*) noexcept {
 				else { CloseLists(); Typing.store(ONone); }
 				break;
 			case 9: Typing.store(ONone); break;   // texts and lists stay
+			case 10: PadButton(e.arg); Refresh(); break;   // the next press goes by what stands there then
+			case 11: PadShow(); break;
+			case 12: Pick.drag = -1; DragBar = -1; break;
+			case 14: StopJump(); break;
+			case 13: if (Ed.open) Pick.Field(Pick.field >= 2 ? -1 : Pick.field + 1); break;   // the note, R, G, B, the note
 			default: break;
 		}
 	}
@@ -2116,7 +2481,7 @@ void __cdecl HandleEvents(const D2RL::PluginContext*, void*) noexcept {
 }
 
 auto __cdecl KeyFilter(const D2RL::PluginContext*, const D2RL::Input::KeyEvent* e, void*) noexcept -> D2RL::Input::KeyEventResult {
-	if (!Active.load()) return D2RL::Input::KeyEventResult::Continue;
+	if (!Active.load() || DialogUp.load()) return D2RL::Input::KeyEventResult::Continue;
 	if (Typing.load() != ONone) return D2RL::Input::KeyEventResult::Block;
 #ifdef _WIN32
 	bool esc = false;
@@ -2135,29 +2500,29 @@ auto Visible(WH h) -> bool {
 	return h != None && widgets->getWidgetState(Ctx, h, &st) == D2RL::Widgets::Result::Success && st.visible;
 }
 
-bool PagesExact = false;   // Pages is the real count, not a guess
 auto CountSharedTabs() -> int {   // 0 = this loader cannot say, or not yet
 	if (InvSvc == nullptr || !D2RL::HasInventoryServiceField(InvSvc, static_cast<std::uint32_t>(offsetof(D2RL::InventoryService, getContainerInfo) + sizeof(D2RL::Inventory::GetContainerInfoFn)))) return 0;
-	D2RL::Items::ItemPlace place {};
-	place.structSize = D2RL::Items::ItemPlaceSize;
-	place.container = D2RL::Items::ItemContainer::SharedStash;
-	for (int n = 0; n < 1000; ++n) {
-		place.page = static_cast<std::uint32_t>(n);
+	bool sure = true;
+	const int n = StashPages::Count([&](int page) {
+		D2RL::Items::ItemPlace place {};
+		place.structSize = D2RL::Items::ItemPlaceSize;
+		place.container = D2RL::Items::ItemContainer::SharedStash;
+		place.page = static_cast<std::uint32_t>(page);
 		D2RL::Inventory::ContainerInfo info {};
 		info.structSize = D2RL::Inventory::ContainerInfoSize;
 		const auto res = InvSvc->getContainerInfo(Ctx, &place, &info);
-		if (res == D2RL::Inventory::Result::NotFound) {
-			if (n > 0) Log("the shared stash has " + std::to_string(n) + " pages");
-			return n;
-		}
-		if (res != D2RL::Inventory::Result::Success) return 0;
-	}
-	return 0;
+		if (res != D2RL::Inventory::Result::Success && res != D2RL::Inventory::Result::NotFound) sure = false;
+		return res == D2RL::Inventory::Result::Success;
+	});
+	if (!sure || n <= 0) return 0;
+	static int told = 0;
+	if (told != n) { told = n; Log("the shared stash has " + std::to_string(n) + " pages"); }
+	return n;
 }
 
 void ReadTabAndPage() {
 	const bool basic = Visible(W.basicBox), shared = Visible(W.sharedBox);
-	Tab = !basic ? (Visible(W.advMat) ? 3 : 2) : shared ? 1 : 0;   // 2 Socketables, 3 Materials
+	Tab = ChronicleTabNow(!basic ? (Visible(W.advMat) ? 3 : 2) : shared ? 1 : 0);   // 2 Socketables, 3 Materials, 4 Chronicle
 	CurPage = 0;
 	if (Tab == 1 && W.navText != None) {
 		char buf[160] = {};
@@ -2181,25 +2546,53 @@ void ReadTabAndPage() {
 	// the first one.
 	if (const int n = CountSharedTabs(); n > 0) { Pages = n; PagesExact = true; return; }
 	Pages = (std::max)(3, std::atoi(SkorbisCfg(Sect, "pages_seen", SkorbisCfg("stash_search", "pages_seen", "0").c_str()).c_str()));
-	for (const auto& e : Index) if (e.shared) Pages = (std::max)(Pages, e.page);
+	Pages = (std::max)(Pages, static_cast<int>(OnPage.size()) - 1);
 }
 
 std::chrono::steady_clock::time_point LastIndex {};
 bool WasOpen = false;
+bool PutAway = false;   // off: the parts of the stash that is open now are hidden
+// The game shows all our parts when it builds the stash, "visible: false" in the layout or not. Put away while the stash is still closed, they do not
+// flash up at the first opening, with this module on or off. Once per stash the game builds: a new game, Large Font Mode, mouse <-> controller.
+// The handles stay good when it builds a new one, so a part nobody sees (SlPv) gets a place of our own: gone = a new stash.
+WH Ready = None, ReadyMark = None;
+constexpr D2RL::Widgets::Rect MarkRect {3, 5, 7, 11};
+auto MarkStands() -> bool {
+	D2RL::Widgets::Rect r {};
+	return widgets->getWidgetRect(Ctx, ReadyMark, &r) == D2RL::Widgets::Result::Success && r.x == MarkRect.x && r.y == MarkRect.y && r.width == MarkRect.width && r.height == MarkRect.height;
+}
+auto NewStash(WH panel) -> bool { return panel != Ready || (ReadyMark != None && !MarkStands()); }
+void SetReady(WH panel) {
+	Ready = panel;
+	ReadyMark = W.ok ? W.pv : None;
+	if (ReadyMark == None) return;
+	(void)widgets->setWidgetRect(Ctx, ReadyMark, &MarkRect);
+	if (!MarkStands()) ReadyMark = None;   // does not work here: only a new panel counts
+}
+void GetReady(WH panel) {
+	if (!NewStash(panel)) return;
+	Cached.clear();
+	if (Lookup()) { HideAll(); Log("parts put away before the stash opens"); }
+	SetReady(panel);
+}
 void Opened() {
+	SkLargeFont::Refresh(Ctx, Overlay);
 	Cached.clear();
 	if (!Lookup()) { Log("widgets not found (" + std::to_string(W.missing) + " missing) - is the data mod's \"Stash search\" on?"); return; }
 #ifdef _WIN32
 	if (!SkInputAdd(OnInput, TextWanted)) Log("could not watch the mouse - clicks, wheel and typing will not react.");
-	if (SkCursorHook(CursorFilter) == 0) Log("the game's item tooltip can show under our lists: " + SkCursorStatus());
+	if (SkCursorHook(StashSearchCursor) == 0) Log("the game's item tooltip can show under our lists: " + SkCursorStatus());
 	else Log(SkCursorStatus());
 #endif
-	TipCache.clear();
+	for (auto& e : Index) if (e.read == 2) { e.read = 1; e.fails = 0; ++TipsOld; }   // the texts stay until they are read again
+	PagesExact = false;   // another character can have another number
+	ListsOld = true;
+	DragBar = -1;
 	ImportTheirNotes();
 	LoadNotes();
 	for (auto& p : Pl) p = Place {};
 	DimPlace = -1;
-	PopupOpen = false; Ed.open = false; Marked.on = false; JumpTarget = -1; Typing.store(ONone);
+	PopupOpen = false; OnBarName.store(false); OnPopup.store(false); Ed.open = false; Marked.on = false; JumpTarget = -1; Typing.store(ONone); PadMode.store(PadClosed);
 	PageScroll = 0; LastCur = -1;
 	MouseX = MouseY = -1;
 	LastIndex = {};
@@ -2208,49 +2601,94 @@ void Opened() {
 	Log("open: " + std::to_string(W.found) + " widgets (" + std::to_string(W.missing) + " missing)");
 }
 
+// The list with rows under the mouse (with a controller: under the pointer), -1 = none. New texts do not change it: a click must hit the row it was meant for.
+auto ListUnderMouse() -> int {
+	std::lock_guard<std::mutex> g(ArLock);
+	for (int p = 0; p < 3; ++p) {
+		const auto& l = Ar.list[static_cast<std::size_t>(p)];
+		if (l.on && ListOpen(p) && Pl[static_cast<std::size_t>(p)].any && In(MouseX, MouseY, l.x0, l.y0, l.x1, l.y1)) return p;
+	}
+	return -1;
+}
+
 void Poll() {
 	RestoreMouse(false);
 	ReadCfg();
 	const bool on = ModuleOn();
 	WH panel = None;
-	const bool vis = widgets->findPanel(Ctx, "BankExpansionLayout", &panel) == D2RL::Widgets::Result::Success && Visible(panel);
+	const bool there = widgets->findPanel(Ctx, "BankExpansionLayout", &panel) == D2RL::Widgets::Result::Success, vis = there && Visible(panel);
 	if (!vis || !on) {
 		RestoreMouse(true);
 		JumpTarget = -1;
 		FastPoll.store(false);
 		if (Active.load()) { Active.store(false); Typing.store(ONone); }
-		if (Shown && vis) { Cached.clear(); if (Lookup()) HideAll(); }
+		PadMode.store(PadClosed);
+		if (!there) Ready = ReadyMark = None;
+		else if (!vis) GetReady(panel);
+		// off: once more per opening, and again when the game changed the open stash (mouse <-> controller)
+		if (!vis) PutAway = false;
+		else {
+			if (NewStash(panel)) PutAway = false;
+			if (!PutAway) { Cached.clear(); if (Lookup()) HideAll(); SetReady(panel); PutAway = true; }
+		}
 		if (Shown && !vis) { std::lock_guard<std::mutex> g(MarkLock); MarkScr = {}; }
 		Shown = Shown && vis;
 		std::lock_guard<std::mutex> g(ArLock);
 		Ar = Areas {};
 		return;
 	}
+	PutAway = false;
 	if (!Active.load()) Opened();
 	if (!Active.load() || !W.ok) return;
+	bool dialog = false;
+	for (const char* name : {"DropGoldModal", "ConfirmationModal", "TextInputModal"}) {
+		WH h = None;
+		dialog = dialog || (widgets->findPanel(Ctx, name, &h) == D2RL::Widgets::Result::Success && Visible(h));
+	}
+	DialogUp.store(dialog);
+	if (dialog) Typing.store(ONone);
 	{
 		D2RL::Widgets::ScreenRect r {};
-		if (widgets->getWidgetScreenRect(Ctx, W.bg, &r) == D2RL::Widgets::Result::Success) { std::lock_guard<std::mutex> g(ArLock); Ar.bg = r; Ar.open = true; }
+		if (BgRect(r)) { std::lock_guard<std::mutex> g(ArLock); Ar.bg = r; Ar.open = true; }
+		// mouse and controller have a stash of their own: the game changed it for the other one while it is open
+		else if (D2RL::Widgets::State st {}; widgets->getWidgetState(Ctx, W.bg, &st) != D2RL::Widgets::Result::Success) { Active.store(false); Typing.store(ONone); PadMode.store(PadClosed); return; }
 	}
 	ReadTabAndPage();
 	if (JumpTarget < 0 || Tab == JumpTab(JumpTarget)) RestoreMouse(true);   // the tab switched: cursor back at once
 	const auto now = std::chrono::steady_clock::now();
-	if (now - LastIndex > std::chrono::milliseconds(1000)) {
-		BuildIndex();
-		RunAll();
+	static int  pagesBefore = 0;
+	static auto lastLists = now;
+	bool looked = false;
+	// once a second; a look that takes long (a very full stash) comes less often, so it never needs more than about 3 % of the time
+	if (now - LastIndex > std::clamp(std::chrono::microseconds(static_cast<long long>(IndexMicros) * 35), std::chrono::microseconds(1000000), std::chrono::microseconds(5000000))) {
+		looked = BuildIndex();
 		LastIndex = now;
 	}
-	if (Marked.on) {   // the marked item moved or is gone: drop the mark
+	static bool readMore = false;
+	readMore = ReadTips(ShownPage()) || readMore;
+	const bool must = looked || ListsOld || Pages != pagesBefore;   // the lists hold places in the index
+	const int  held = must || !readMore ? -1 : ListUnderMouse();
+	if (must || (readMore && ((TipsLeft <= 0 && held < 0) || now - lastLists > std::chrono::milliseconds(300)))) {
+		RunAll(held);
+		ListsOld = false;
+		readMore = held >= 0;   // this one comes when the mouse is off it
+		pagesBefore = Pages;
+		lastLists = now;
+	}
+	if (Marked.on && looked) {   // the marked item moved or is gone: drop the mark
 		bool found = false;
 		for (const auto& e : Index) if (e.h == Marked.h) { found = true; Marked.page = e.page; Marked.shared = e.shared; break; }
 		if (!found) Marked.on = false;
 	}
 	if (Tab != 1) PopupOpen = false;
+	HoverPopup();
+	PadPoll();
 	StepJump();
 #ifdef _WIN32
-	FastPoll.store(JumpTarget >= 0 || RestorePending);
+	const bool hover = OnBarName.load() ? !PopupOpen && !PopupHush : PopupOpen && !PopupPinned;
+	FastPoll.store(JumpTarget >= 0 || RestorePending || TipsLeft > 0 || hover);
 #else
-	FastPoll.store(JumpTarget >= 0);
+	FastPoll.store(JumpTarget >= 0 || TipsLeft > 0);
 #endif
 	Refresh();
 }
@@ -2288,7 +2726,8 @@ void DrawOrbit(const D2RL::Overlay::Frame* frame) {
 	if (m.l != lastL || m.t != lastT) { lastL = m.l; lastT = m.t; start = std::chrono::steady_clock::now(); }
 	SelFxBox box;
 	box.style = static_cast<SelFxStyle>(std::clamp(Cfg.style, 0, 2));
-	box.colour = Cfg.colour;
+	box.colour = Cfg.colour.kind;
+	box.own = Cfg.colour.rgb;
 	box.l = m.l; box.t = m.t; box.r = m.r; box.b = m.b;
 	box.gl = m.gl; box.gt = m.gt; box.gr = m.gr; box.gb = m.gb;
 	box.elapsedMs = static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count());
@@ -2313,11 +2752,11 @@ auto SkstashCommand(D2R::Game::Client*, const D2RL::ConsoleCommandContext* comma
 	{ std::lock_guard<std::mutex> g(SizeLock); sizes = SizeInfo; }
 	int shared = 0, minPage = 9999, maxPage = 0;
 	for (const auto& e : Index) if (e.shared) { ++shared; minPage = (std::min)(minPage, e.page); maxPage = (std::max)(maxPage, e.page); }
-	char line[900];
-	std::snprintf(line, sizeof(line), "skstash %s: %s, tab %d page %d/%d, %zu items (%d shared, pages %d..%d), index %d us (%d tooltips), search grid[%d] \"%s\" %zu / bar[%d] \"%s\" %zu / pop[%d] \"%s\" %zu lines, mark %s (style %d, colour %d), jump %d, notes %zu (import: %s), grid scroll %d, grid %s, %d widgets (%d missing); %s",
-		SKORBIS_BUNDLE_VERSION, Active.load() ? "open" : "closed", Tab, CurPage, Pages, Index.size(), shared, shared ? minPage : 0, maxPage, IndexMicros, TipCalls,
+	char line[1200];
+	std::snprintf(line, sizeof(line), "skstash %s: %s, tab %d page %d/%d, last jump: %s, %zu items (%d shared, pages %d..%d), look at the items %d us (%d tooltips read, %d missing, %d to check), search grid[%d] \"%s\" %zu / bar[%d] \"%s\" %zu / pop[%d] \"%s\" %zu lines, mark %s (style %d, colour %d), jump %d, notes %zu (import: %s), grid scroll %d, grid %s, %d widgets (%d missing); %s",
+		SKORBIS_BUNDLE_VERSION, Active.load() ? "open" : "closed", Tab, CurPage, Pages, JumpInfo.c_str(), Index.size(), shared, shared ? minPage : 0, maxPage, IndexMicros, TipCalls, TipsLeft, TipsOld,
 		Cfg.gridMode, Pl[PGrid].q.c_str(), Pl[PGrid].lines.size(), Cfg.barMode, Pl[PBar].q.c_str(), Pl[PBar].lines.size(), Cfg.popOn ? Cfg.popMode : -1, Pl[PPop].q.c_str(), Pl[PPop].lines.size(),
-		Marked.on ? "on" : "off", Cfg.style, static_cast<int>(Cfg.colour), JumpTarget, Notes.size(), ImportInfo.c_str(), GridScroll, Cfg.gridOn ? "on" : "off",
+		Marked.on ? "on" : "off", Cfg.style, static_cast<int>(Cfg.colour.kind), JumpTarget, Notes.size(), ImportInfo.c_str(), GridScroll, Cfg.gridOn ? "on" : "off",
 		W.found, W.missing, sizes.c_str());
 	command->plugin->WriteConsoleMessage(line);
 	Log(line);
@@ -2341,12 +2780,12 @@ auto Items() -> std::vector<SkModel::Item> {
 		E("Pop-up search", Sect, "popup_search", "both", Modes()),
 		B("Page cells while nothing is typed", Sect, "popup_pages", "true", true),
 		H("Search Results"),
-		E("Search colour", Sect, "highlight", "blue", Colours()),
+		SkModel::C("Search colour", Sect, "highlight", "130,197,255", false),
 		B("Search the personal stash too", Sect, "search_personal", "true"),
 		B("Search the Socketables tab", Sect, "search_socketables", "true"),
 		B("Search the Materials tab", Sect, "search_materials", "true"),
 		E("Socketables + Materials", Sect, "tab_groups", "first", {{"first", "First"}, {"last", "Last"}}),
-		N("Min. search characters", Sect, "min_letters", "2", 1, 4, 1, U::Int),
+		N("Min. search letters", Sect, "min_letters", "2", 1, 4, 1, U::Int),
 		B("Item text when hovering a result", Sect, "item_text", "true"),
 		B("Dim items that do not match", Sect, "dim", "true"),
 		N("Dim strength", Sect, "dim_strength", "70", 20, 90, 10, U::Pct100, true),
@@ -2359,7 +2798,76 @@ auto Items() -> std::vector<SkModel::Item> {
 
 void ApplyNow() noexcept { CfgGen = 0xFFFFFFFF; }
 
+// Service "stash-light" (stash_light_api.h): how bright another plugin's effect over the stash may be (the QoL Bundle's Perfect Items)
+auto __cdecl StashLight(float l, float t, float r, float b) noexcept -> float {
+	std::lock_guard<std::mutex> g(ArLock);
+	if (!Ar.open || Ar.bg.width <= 1) return 1.0f;
+	const float s = Ar.bg.width / PanelW;   // panel unit -> overlay pixel
+	auto hit = [&](const LArea& a) {
+		return a.on && l < Ar.bg.x + a.x1 * s && r > Ar.bg.x + a.x0 * s && t < Ar.bg.y + a.y1 * s && b > Ar.bg.y + a.y0 * s;
+	};
+	for (const auto& a : Ar.list) if (hit(a)) return 0.0f;
+	if (hit(Ar.pv) || hit(Ar.pop) || hit(Ar.keys) || hit({Ar.note, Ar.noteX, Ar.noteY, Ar.noteX + NoteW, Ar.noteY + NoteH})) return 0.0f;
+	// the grid cell under the rect's centre
+	const float cx = (((l + r) * 0.5f - Ar.bg.x) / s - GX) / Cell, cy = (((t + b) * 0.5f - Ar.bg.y) / s - GY) / Cell;
+	if (cx < 0 || cy < 0 || cx >= GCols || cy >= GRows) return 1.0f;
+	return Ar.dim[static_cast<std::size_t>(static_cast<int>(cy) * GCols + static_cast<int>(cx))] ? Ar.dimLight : 1.0f;
+}
+const SkStashLight::Table LightApi {sizeof(SkStashLight::Table), StashLight};
+void PublishLight(const D2RL::PluginContext* context) {
+	const D2RL::PluginCommunicationService* comm = nullptr;
+	D2RL::PluginCommunication::PublishServiceRequest rq {};
+	rq.structSize     = D2RL::PluginCommunication::PublishServiceRequestSize;
+	rq.name           = SkStashLight::ServiceName;
+	rq.serviceVersion = SkStashLight::Version;
+	rq.tableSize      = sizeof(SkStashLight::Table);
+	rq.table          = &LightApi;
+	if (context->QueryService(&comm) != D2RL::ServiceQueryResult::Success || !D2RL::HasPluginCommunicationServiceField(comm, D2RL::PluginCommunicationServiceRequiredSize)
+		|| comm->publishService(context, &rq) != D2RL::PluginCommunication::Result::Success) Log("service stash-light NOT published - effects of other plugins may cover the search.");
+}
+
 }  // namespace
+
+auto StashSearchCovers(long x, long y) noexcept -> bool {
+#ifdef _WIN32
+	return CursorFilter(x, y);   // x, y are copies: only the answer counts
+#else
+	(void)x; (void)y;
+	return false;
+#endif
+}
+auto SkorbisTextW(const std::string& text, int pt) -> int { return TextW(text, ExocetW, pt) + ExSp * static_cast<int>(text.size()); }
+auto SkorbisTipBox(const D2RL::Items::ItemInfo& item) -> SkTipBox {
+	SkTipBox box;
+	const auto raw = Lines(MakeTip(item.handle, item.quality).tip);
+	std::vector<int> wide;
+	for (const auto& l : raw) { wide.push_back(ExW(StripCodes(l))); box.w = (std::max)(box.w, wide.back()); }
+	int col = 0;
+	for (std::size_t i = 0; i < raw.size(); ++i) {
+		int x = (box.w - wide[i]) / 2;
+		auto& line = box.lines.emplace_back();
+		for (const auto& [c, t] : CodeSegs(raw[i], col)) {
+			col = c;
+			if (t.empty()) continue;
+			const int w = ExW(t);
+			line.push_back({c == XRed ? 7 : std::clamp(c, 0, 6), x, w, t});
+			x += w;
+		}
+	}
+	return box;
+}
+auto StashSearchPadBusy() noexcept -> bool { return Active.load() && PadMode.load() != PadClosed; }
+auto StashSearchTyping(bool stop) noexcept -> bool {
+	const bool was = Active.load() && Typing.load() != ONone;
+	if (stop) Typing.store(ONone);
+	return was;
+}
+auto StashSearchCursor(long& x, long& y) noexcept -> bool {
+#ifdef _WIN32
+	if (CursorFilter(x, y)) return true;
+#endif
+	return ChronicleCursor(x, y);
+}
 
 void SkorbisItemSize(std::uint32_t code, int& w, int& h) noexcept { ItemSize(code, w, h); }
 
@@ -2378,6 +2886,7 @@ auto StashSearchInit(const D2RL::PluginContext* context) noexcept -> bool {
 	if (context->QueryService(&InvSvc) != D2RL::ServiceQueryResult::Success || !D2RL::HasInventoryServiceField(InvSvc, D2RL::InventoryServiceRequiredSize)) InvSvc = nullptr;
 	if (context->QueryService(&ItemSvc) != D2RL::ServiceQueryResult::Success || !D2RL::HasItemServiceField(ItemSvc, D2RL::ItemServiceRequiredSize)) ItemSvc = nullptr;
 	if (context->QueryService(&Tables) != D2RL::ServiceQueryResult::Success || !D2RL::HasDataTableServiceField(Tables, D2RL::DataTableServiceRequiredSize)) Tables = nullptr;
+	if (context->QueryService(&Panels) != D2RL::ServiceQueryResult::Success || !D2RL::HasPanelServiceField(Panels, static_cast<std::uint32_t>(offsetof(D2RL::PanelService, getContainerView) + sizeof(D2RL::Panels::GetContainerViewFn)))) Panels = nullptr;
 	if (InvSvc == nullptr || ItemSvc == nullptr) Log("no Inventory/Item service - search finds nothing.");
 	if (context->QueryService(&Overlay) == D2RL::ServiceQueryResult::Success && D2RL::HasOverlayServiceField(Overlay, D2RL::OverlayServiceRequiredSize)) {
 		const D2RL::Overlay::CallbackRegistration cb {D2RL::Overlay::CallbackRegistrationSize, 0, D2RL::Overlay::Phase::AfterGameUi, -23, OnFrame, nullptr};
@@ -2387,6 +2896,7 @@ auto StashSearchInit(const D2RL::PluginContext* context) noexcept -> bool {
 		const D2RL::Input::KeyListenerRegistration kl {D2RL::Input::KeyListenerRegistrationSize, 0, KeyFilter, nullptr};
 		if (Input->registerKeyListener(context, &kl, &KeyListener) != D2RL::Input::Result::Success) Log("key listener could not be registered - hotkeys may fire while typing.");
 	}
+	PadStart(context);
 	{
 		D2RL::SharedEvents::ItemTooltipListener tl {};
 		tl.structSize = D2RL::SharedEvents::ItemTooltipListenerSize;
@@ -2396,28 +2906,21 @@ auto StashSearchInit(const D2RL::PluginContext* context) noexcept -> bool {
 	}
 	if (!context->RegisterConsoleCommand("skstash", SkstashCommand, "Skorbis: Stash Navigation state (stash, search, notes)."))
 		Log("console command skstash could not be registered.");
+	PublishLight(context);
 	Log("on (console skstash).");
 	return true;
 }
 
-auto StashSearchLight(float l, float t, float r, float b) noexcept -> float {
-	std::lock_guard<std::mutex> g(ArLock);
-	if (!Ar.open || Ar.bg.width <= 1) return 1.0f;
-	const float s = Ar.bg.width / PanelW;   // panel unit -> overlay pixel
-	auto hit = [&](const LArea& a) {
-		return a.on && l < Ar.bg.x + a.x1 * s && r > Ar.bg.x + a.x0 * s && t < Ar.bg.y + a.y1 * s && b > Ar.bg.y + a.y0 * s;
-	};
-	for (const auto& a : Ar.list) if (hit(a)) return 0.0f;
-	if (hit(Ar.pv) || hit(Ar.pop) || hit({Ar.note, Ar.noteX, Ar.noteY, Ar.noteX + NoteW, Ar.noteY + NoteH})) return 0.0f;
-	// the grid cell under the rect's centre
-	const float cx = (((l + r) * 0.5f - Ar.bg.x) / s - GX) / Cell, cy = (((t + b) * 0.5f - Ar.bg.y) / s - GY) / Cell;
-	if (cx < 0 || cy < 0 || cx >= GCols || cy >= GRows) return 1.0f;
-	return Ar.dim[static_cast<std::size_t>(static_cast<int>(cy) * GCols + static_cast<int>(cx))] ? Ar.dimLight : 1.0f;
+auto StashSearchOnUiMessage(const D2RL::SharedEvents::UiMessageEvent* event) noexcept -> bool {
+	if (event == nullptr || event->structSize < D2RL::SharedEvents::UiMessageEventRequiredSize || event->target == nullptr || std::strcmp(event->target, PadTarget) != 0) return false;
+	if (Active.load()) Queue(11, 0, 0, 0);
+	return true;
 }
 
 void StashSearchUnload() noexcept {
 	if (events != nullptr && TipListener != D2RL::SharedEvents::InvalidHandle) (void)events->unregisterItemTooltipListener(Ctx, TipListener);
 	if (Overlay != nullptr && FrameCb != D2RL::Overlay::InvalidCallbackHandle) (void)Overlay->unregisterFrameCallback(Ctx, FrameCb);
 	if (Input != nullptr && KeyListener != D2RL::Input::InvalidKeyListenerHandle) (void)Input->unregisterKeyListener(Ctx, KeyListener);
+	PadStop();
 	Active.store(false);
 }

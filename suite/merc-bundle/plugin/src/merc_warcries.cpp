@@ -178,10 +178,11 @@ void MercWarcriesInit(const D2RL::PluginContext* context) noexcept {
 		|| context->QueryService(&Stats) != D2RL::ServiceQueryResult::Success) return;
 	if (!D2RL::HasStatServiceField(Stats, D2RL::StatServiceGetStateInfoFieldEnd) || context->QueryService(&Combat) != D2RL::ServiceQueryResult::Success
 		|| !D2RL::HasCombatServiceField(Combat, D2RL::CombatServiceApplyTimedStateFieldEnd)) Combat = nullptr;
-	Works = GameHas(context, UseSkillRva, UseSkillBytes);
+	Works = SkCall::May(context, UseSkillRva, UseSkillBytes);
 }
 
 auto MercWarcriesStatus() -> std::string {
+	if (MercSkillsOff(Rework::Act5)) return "War cries (Act 5): none in the game's tables";
 	if (!Works) return "War cries (Act 5): the game's own choice, no Whirlwind (this D2RLoader or game build can not do more)";
 	return "War cries (Act 5): Battle Orders and Shout at once (" + std::to_string(Shouts.load()) + "), Whirlwind through the enemies (" + std::to_string(Whirls.load()) + ", left-over dust taken off " + std::to_string(Dust.load()) + ")";
 }

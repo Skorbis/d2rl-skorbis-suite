@@ -19,11 +19,17 @@
 // PlayerHandle only), so four game functions are CALLED (no hooks) after a byte check, all logged in our reverse-engineering notes
 // for 3.4.95032 - through native_stats.cpp (NativePlayerUnit / NativeMercUnit / NativeItemUnit), one copy for the bundle
 // (route from MadMike's character-resistance-display, MIT). Wrong bytes = no values, the book says so.
-// Window procedure: sk_input.cpp (shared). Console "skbook" (state), "skbook src" (item stat entries to the log).
+// With a controller the book stands in the Character window: character_tab.inc (its own filter, rows and widgets).
+// Window procedure: sk_input.cpp (shared). Console "skbook" (state), "skbook src" (item stat entries to the log), "skbook pad" (more about the
+// Character window with a controller).
 // Design credit: Nugwa, d2r-advanced-stats (MIT).
 
 #include "bundle.h"
+#include "character_pad.h"
+#include "large_font.h"
+#include "search_colour.h"
 #include "settings_model.h"
+#include "widget_tint.h"
 #include "statbook_fontw.inc"
 #include "statbook_names.inc"
 #include "statbook_rows.inc"
@@ -33,6 +39,7 @@
 #include <D2RLPlugin/inventory.h>
 #include <D2RLPlugin/item.h>
 #include <D2RLPlugin/overlay.h>
+#include <D2RLPlugin/panels.h>
 #include <D2RLPlugin/stats.h>
 
 #ifdef _WIN32
@@ -49,6 +56,7 @@
 #include <cstring>
 #include <mutex>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -101,7 +109,7 @@ constexpr float WidthK = 1.3f;   // panel units per (advance/1000 * pointSize): 
 auto TextW(const std::string& t, const short* table, int pt) -> int {
 	long sum = 0;
 	for (unsigned char ch : t) sum += (ch >= 32 && ch < 127) ? table[ch - 32] : table[0];
-	return static_cast<int>(sum * pt * WidthK / 1000.0f);
+	return static_cast<int>(sum * SkLargeFont::Pt(pt) * WidthK / 1000.0f);
 }
 
 // ---- widgets ------------------------------------------------------------------------------------------------------------------
@@ -114,12 +122,13 @@ struct Widgets {
 	WH ddBox = None, ddText = None, filterLbl = None, searchBg = None, searchText = None, divider = None, knob = None, msg = None;
 	WH ddHi = None, searchBgI = None, hover = None, ddTrack = None, ddKnob = None;
 	std::array<WH, ColourCount> typed {};   // the typed search text per colour
+	std::vector<WH> kTyped, kMatch, kLine;   // the same in an own colour: letters and lines that are pictures
 	std::array<Slot, Slots> s {};
 	std::array<WH, DdRows> ddTile {}, ddPage {}, ddSec {};
 } W;
 
 // cache: skip a call when nothing changed (setText ~3 us, but 450 widgets every half second add up)
-struct Cache { int vis = -1; std::string text; D2RL::Widgets::Rect r {-99999, -99999, -1, -1}; };
+struct Cache { int vis = -1; std::string text; D2RL::Widgets::Rect r {-99999, -99999, -1, -1}; SkModel::Colour tint {-2, 0, 0}; };
 std::vector<Cache> Cached;
 auto C(WH h) -> Cache& {
 	const auto i = static_cast<std::size_t>(h & 0xFFFF);
@@ -192,6 +201,8 @@ auto Lookup() -> bool {
 		std::snprintf(n, sizeof(n), "SbDdPage%d", i); W.ddPage[static_cast<std::size_t>(i)] = Find(n);
 		std::snprintf(n, sizeof(n), "SbDdSec%d", i); W.ddSec[static_cast<std::size_t>(i)] = Find(n);
 	}
+	const auto many = [&](std::vector<WH>& to, const char* fmt, int count) { to.clear(); for (int i = 0; i < count; ++i) { std::snprintf(n, sizeof(n), fmt, i); to.push_back(Find(n)); } };
+	many(W.kTyped, "SbK%d", 48); many(W.kMatch, "SbMK%d", 400); many(W.kLine, "SbUK%d", 75);
 	W.ok = W.bg != None && W.ddBox != None && W.s[0].l != None && W.s[Slots - 1].v[0] != None;
 	return W.ok;
 }
@@ -400,6 +411,8 @@ void WalkStates(bool merc) {
 auto StateName(const StateSrc& s) -> std::string {
 	constexpr int SkillCount = static_cast<int>(sizeof(SkillNames) / sizeof(SkillNames[0]));
 	if (s.state >= 165 && s.state <= 170) return "Set bonus";   // itemset1..6
+	static const char* const Shrines[] {"Armor", "Combat", "Resist Lightning", "Resist Fire", "Resist Cold", "Resist Poison", "Skill", "Mana Recharge", "Stamina", "Experience"};
+	if (s.state >= 128 && s.state <= 137) return std::string(Shrines[s.state - 128]) + " Shrine";   // no skill gives these
 	// skills.txt state columns (statbook_states.inc): the unit's own class skill first, else an aura (merc / party), else the
 	// first; the state list's own skill field (+0x28, not reliable on 3.4) only when the table has nothing
 	int sk = -1, aura = -1, first = -1;
@@ -549,7 +562,7 @@ auto PageTip(int stat, int stat2) -> std::string {
 	return "From " + std::to_string(items.size()) + (items.size() == 1 ? " charm" : " charms") + " in the Charm Inventory";
 }
 
-void ReadValues(void* unit, bool isPlayer, bool charms = false) {
+void ReadValues(void* unit, bool isPlayer, bool charms = false, bool cut = true) {   // cut = the names of skills and monsters fit the label cell of the window
 	const auto t0 = std::chrono::steady_clock::now();
 	Rows.clear();
 	auto Read = [&](void* u, int stat, int layer = 0) -> int { return charms ? PageSum(stat, layer) : ::Read(u, stat, layer); };
@@ -568,7 +581,7 @@ void ReadValues(void* unit, bool isPlayer, bool charms = false) {
 		const auto& r = BookRows[i];
 		const std::size_t before = Rows.size();
 		auto add = [&](const std::string& label, const std::string& value, const std::string& tip = "") {
-			Rows.push_back({i, Fit(label), value, tip, r.col, false});
+			Rows.push_back({i, cut ? Fit(label) : label, value, tip, r.col, false});
 		};
 		switch (r.layer) {
 			case 'C': for (int l = 0; l < ClassCount; ++l) if (const int v = Read(unit, r.stat, l)) { const std::string n = std::string(ClassNames[l]) + " Skills"; add(n, Fmt(r, v, 0), lt(r, l, n, Fmt(r, v, 0), v)); } break;
@@ -650,11 +663,10 @@ auto RowInFilter(int i, int f) -> bool {
 	return false;
 }
 
-void BuildLines() {
-	Lines.clear();
-	const bool hideZero = Filter == FCharm || SkorbisCfgBool(Sect, "hide_zero", false);   // Charm Inventory: only what the charms give
-	const std::string needle = SkModel::Lower(Search);
-	const bool grouped = Filter == FAll || Filter == FCharm || !needle.empty();   // the 4 All Stats headings
+auto MakeLines(int filter, const std::string& needle, bool merc) -> std::vector<Line> {   // of Rows; needle = the search in small letters
+	std::vector<Line> lines;
+	const bool hideZero = filter == FCharm || SkorbisCfgBool(Sect, "hide_zero", false);   // Charm Inventory: only what the charms give
+	const bool grouped = filter == FAll || filter == FCharm || !needle.empty();   // the 4 All Stats headings
 	// in the grouped views a proc / charge section keeps its own heading ("When Struck"), and so does every section after it
 	// under the same big heading - otherwise its rows would read as procs
 	static std::array<bool, static_cast<std::size_t>(SecCount)> secK {};
@@ -666,9 +678,9 @@ void BuildLines() {
 		const auto& d = Rows[static_cast<std::size_t>(k)];
 		const auto& r = BookRows[d.row];
 		const auto& sec = BookSections[r.sec];
-		if (needle.empty() && !RowInFilter(d.row, Filter)) continue;
+		if (needle.empty() && !RowInFilter(d.row, filter)) continue;
 		if (hideZero && d.zero) continue;
-		if (MercAuto && PlayerOnlySection(r.sec)) continue;
+		if (merc && PlayerOnlySection(r.sec)) continue;
 		std::size_t hit = std::string::npos;
 		if (!needle.empty()) {
 			hit = SkModel::Lower(d.label).find(needle);
@@ -676,24 +688,52 @@ void BuildLines() {
 		}
 		const int head = grouped ? sec.head : r.sec;
 		if (head != lastHead) {
-			Lines.push_back({true, head, grouped ? BookHeads[head] : sec.name});
+			lines.push_back({true, head, grouped ? BookHeads[head] : sec.name});
 			lastHead = head;
 			lastSub = -1;
 			subs = false;
 		}
 		if (grouped) {
 			if (secK[static_cast<std::size_t>(r.sec)]) subs = true;
-			if (subs && r.sec != lastSub) { Lines.push_back({true, -1, sec.name}); lastSub = r.sec; }
+			if (subs && r.sec != lastSub) { lines.push_back({true, -1, sec.name}); lastSub = r.sec; }
 		}
-		Lines.push_back({false, k, d.label, hit});
+		lines.push_back({false, k, d.label, hit});
 	}
+	return lines;
 }
+void BuildLines() { Lines = MakeLines(Filter, SkModel::Lower(Search), MercAuto); }
 
 auto MaxScroll() -> int { return (std::max)(0, static_cast<int>(Lines.size()) - Slots); }
 
 // ---- drawing --------------------------------------------------------------------------------------------------------------------
 // search colour ([advanced_stats] highlight): blue (default, = the stash search), orange or purple
-auto MatchColour() -> std::size_t { return static_cast<std::size_t>(SkorbisCfgColour(Sect, "highlight", ColourBlue)); }
+// any other colour: pictures (nf26_ / nf24_ + the character in hex, tools/gen_note_letters.py; the way between two letters is the one of TextW)
+SearchColour Colour;
+auto OwnLetters() -> bool { return Colour.Own() && !W.kLine.empty() && W.kLine.back() != None; }
+std::size_t KTyped = 0, KMatch = 0, KLine = 0;   // used so far
+void Picture(WH h, const std::string& file, int x, int y, int w, int hh) {
+	if (h == None) return;
+	auto& c = C(h);
+	Move(h, x, y, w, hh);
+	if (c.text != file) { c.text = file; (void)widgets->setImageSprite(Ctx, h, file.c_str(), &c.r); c.tint = {-2, 0, 0}; }
+	if (!(c.tint == Colour.rgb)) { c.tint = Colour.rgb; (void)SkTint(Ctx, widgets, h, c.tint.r, c.tint.g, c.tint.b); }
+	Vis(h, true);
+}
+void LetterText(const std::vector<WH>& pool, std::size_t& used, const std::string& t, int x, int y, int high, int pt) {
+	constexpr int Pad = 6, PictureHigh = 48;
+	float at = static_cast<float>(x);
+	char file[40];
+	for (const unsigned char ch : t) {
+		const float wide = static_cast<float>(FormalW[ch >= 32 && ch < 127 ? ch - 32 : 0]) * static_cast<float>(pt) * WidthK / 1000.0f;
+		if (ch > 32 && ch < 127 && used < pool.size()) {
+			std::snprintf(file, sizeof(file), "PANEL\\Skorbis\\nf%d_%02x", pt, ch);
+			Picture(pool[used++], file, static_cast<int>(std::lround(at)) - Pad, y + high / 2 - PictureHigh / 2, static_cast<int>(wide + 0.999f) + 2 * Pad, PictureHigh);
+		}
+		at += wide * SkLetterStep(pt);
+	}
+}
+void HideFrom(const std::vector<WH>& pool, std::size_t used) { for (std::size_t k = used; k < pool.size(); ++k) Vis(pool[k], false); }
+auto MatchColour() -> std::size_t { return Colour.Box(); }
 void HideMatch(Slot& s, std::size_t keep = ColourCount) {
 	for (std::size_t c = 0; c < ColourCount; ++c) if (c != keep) for (WH h : {s.m[c].text, s.m[c].bold, s.m[c].line}) Vis(h, false);
 }
@@ -705,8 +745,10 @@ void HideSlot(Slot& s) {
 }
 
 void FillSlots() {
+	Colour = ReadSearchColour(Sect);
 	const int maxs = MaxScroll();
 	Scroll = std::clamp(Scroll, 0, maxs);
+	KMatch = KLine = 0;
 	for (int i = 0; i < Slots; ++i) {
 		auto& s = W.s[static_cast<std::size_t>(i)];
 		const int li = Scroll + i;
@@ -737,10 +779,18 @@ void FillSlots() {
 			Text(main, pre); Vis(main, !pre.empty());
 			const std::size_t mc = MatchColour();
 			const WH m1 = s.m[mc].text, m2 = s.m[mc].bold, un = s.m[mc].line;
+			const int under = y + RowH / 2 + SkLargeFont::Room(14);
+			if (Colour.Own()) SkPieces(x1, (std::max)(4, x2 - x1), [&](int at, int size) { if (KLine < W.kLine.size()) Picture(W.kLine[KLine++], "PANEL\\Skorbis\\sl_ln_" + std::to_string(size), at, under, size, 2); });
+			if (OwnLetters()) {
+				HideMatch(s);
+				LetterText(W.kMatch, KMatch, mid, x1, y, RowH, LabelPt);
+				if (2 * mid.size() * Slots <= W.kMatch.size()) LetterText(W.kMatch, KMatch, mid, x1 + 2, y, RowH, LabelPt);
+			} else {
 			HideMatch(s, mc);
 			Text(m1, mid); Move(m1, x1, y, LabW - (x1 - X0), RowH); Vis(m1, true);
 			Text(m2, mid); Move(m2, x1 + 2, y, LabW - (x1 - X0), RowH); Vis(m2, true);   // bold: a second copy 2 units right
-			Move(un, x1, y + RowH / 2 + 14, (std::max)(2, x2 - x1), 2); Vis(un, true);
+			Move(un, x1, under, (std::max)(2, x2 - x1), 2); Vis(un, !Colour.Own());
+			}
 			WH suf = v.zero ? s.lag : s.la;
 			Vis(v.zero ? s.la : s.lag, false);
 			Text(suf, post); Move(suf, x2, y, (std::max)(10, LabW - (x2 - X0)), RowH); Vis(suf, !post.empty());
@@ -757,6 +807,8 @@ void FillSlots() {
 		else if (!v.tip.empty()) { Tip(s.tip, v.tip); Vis(s.tip, true); }
 		else Vis(s.tip, false);
 	}
+	HideFrom(W.kMatch, KMatch);
+	HideFrom(W.kLine, KLine);
 	// own scroll knob (the game's ScrollBar belongs to its hidden list)
 	const bool scrolls = maxs > 0;
 	Vis(W.knob, scrolls);
@@ -773,13 +825,18 @@ void FillSlots() {
 }
 
 void FillTop() {
+	Colour = ReadSearchColour(Sect);
 	Text(W.ddText, MercAuto ? "Mercenary: " + FilterName(Filter) : FilterName(Filter));
 	// typed text in the search colour, the empty slot's "Search..." grey
 	const bool typed = Typing.load() || !Search.empty();
 	const WH typedW = W.typed[MatchColour()];
 	for (WH h : W.typed) if (h != typedW) Vis(h, false);
-	Text(typedW, Typing.load() ? Search + "_" : Search);
-	Vis(typedW, typed);
+	const std::string shown = Typing.load() ? Search + "_" : Search;
+	KTyped = 0;
+	if (typed && OwnLetters()) LetterText(W.kTyped, KTyped, shown, X0 + 16, 276, 50, 26);
+	else Text(typedW, shown);
+	HideFrom(W.kTyped, KTyped);
+	Vis(typedW, typed && KTyped == 0);
 	Vis(W.searchText, !typed);
 	// dropdown list
 	const auto& e = Entries();
@@ -954,9 +1011,11 @@ auto PanelVisible(const char* name) -> bool {
 		&& widgets->getWidgetState(Ctx, h, &st) == D2RL::Widgets::Result::Success && st.visible;
 }
 
+bool MissTold = false;   // said for this opening
 void Opened() {
+	SkLargeFont::Refresh(Ctx, Overlay);
 	Cached.clear();   // the game may rebuild the widgets between two opens
-	if (!Lookup()) { Log("widgets not found (" + std::to_string(W.missing) + " missing) - is the data mod's \"Advanced Stats window\" on?"); return; }
+	if (!Lookup()) { if (!std::exchange(MissTold, true)) Log("widgets not found (" + std::to_string(W.missing) + " missing) - is the data mod's \"Advanced Stats window\" on?"); return; }
 #ifdef _WIN32
 	if (!SkInputAdd(OnInput, TextWanted)) Log("could not watch the mouse - dropdown, search and wheel will not react.");
 #endif
@@ -976,13 +1035,27 @@ void Closed() {
 	DdOpen = false; DdOpenA.store(false);
 }
 
+// Items + states: once a second, and at once for somebody else (another mercenary in the window (Skorbis Merc Bundle), the player again)
+void Walk(bool merc, const void* unit, bool fresh = false) {
+	static auto last = std::chrono::steady_clock::now() - std::chrono::seconds(5);
+	static bool lastMerc = false;
+	static const void* lastUnit = nullptr;
+	const auto now = std::chrono::steady_clock::now();
+	if (!fresh && merc == lastMerc && (!merc || unit == lastUnit) && now - last <= std::chrono::milliseconds(1000)) return;
+	lastMerc = merc;
+	if (merc) lastUnit = unit;
+	last = now;
+	if (!merc) WalkPlayerItems();
+	if (StyleOn(merc)) WalkStates(merc); else { States.clear(); MercItems.clear(); }
+}
+
 void __cdecl Poll(const D2RL::PluginContext*, void*) noexcept {
 	const bool on = ModuleOn();
 	static bool wasVis = false;
 	const bool vis = PanelVisible("AdvancedStatsPanel");
 	const bool justOpened = vis && !wasVis;
 	wasVis = vis;
-	if (!vis) { if (Active.load()) Closed(); return; }
+	if (!vis) { MissTold = false; if (Active.load()) Closed(); return; }
 	if (!on) {   // the game keeps widget states between opens AND games (a new character showed half the book): put the
 		// window back on every open while the module is off, and once when it went off while open
 		if (Active.load()) Closed();
@@ -1005,25 +1078,20 @@ void __cdecl Poll(const D2RL::PluginContext*, void*) noexcept {
 	void* player = PlayerUnit();
 	void* merc_ = MercUnit(player);
 	HasMerc = merc_ != nullptr;
-	static auto lastWalk = std::chrono::steady_clock::now() - std::chrono::seconds(5);
-	static bool lastMerc = false;
-	static void* lastUnit = nullptr;   // another mercenary in the window (Skorbis Merc Bundle): his items at once
-	if (MercAuto != lastMerc || (MercAuto && merc_ != lastUnit)) { lastMerc = MercAuto; lastUnit = merc_; lastWalk = std::chrono::steady_clock::now() - std::chrono::seconds(5); }
-	if (std::chrono::steady_clock::now() - lastWalk > std::chrono::milliseconds(1000)) {   // items + states: once a second
-		if (!MercAuto) WalkPlayerItems();
-		if (StyleOn(MercAuto)) WalkStates(MercAuto); else { States.clear(); MercItems.clear(); }
-		lastWalk = std::chrono::steady_clock::now();
-	}
+	Walk(MercAuto, merc_);
 	if (MercAuto) ReadValues(merc_, false); else ReadValues(player, true, Filter == FCharm);
 	LastPlayer = player;
 	Refresh();
 }
+
+#include "character_tab.inc"
 
 std::atomic<bool> PollQueued {false};
 void __cdecl PollUi(const D2RL::PluginContext* c, void* u) noexcept { PollQueued.store(false); Poll(c, u); SkTextSync(); }
 
 void __cdecl OnFrame(const D2RL::PluginContext* c, const D2RL::Overlay::Frame* frame, void*) noexcept {
 	if (frame == nullptr) return;
+	TabFrame();
 	static auto last = std::chrono::steady_clock::now();
 	const auto now = std::chrono::steady_clock::now();
 	if (now - last < std::chrono::milliseconds(Active.load() ? 250 : 150) || PollQueued.exchange(true)) return;
@@ -1051,6 +1119,7 @@ auto SkbookCommand(D2R::Game::Client*, const D2RL::ConsoleCommandContext* comman
 		Scroll, Search.c_str(), UnitsOk() ? "ok" : "BAD BYTES", LastPlayer ? "found" : "-", HasMerc ? "found" : "-", ReadMicros, WalkItems, Sources.size(), WalkMicros, W.found, W.missing);
 	command->plugin->WriteConsoleMessage(line);
 	Log(line);
+	for (const auto& l : TabStatus(args.rfind("pad", 0) == 0)) { command->plugin->WriteConsoleMessage(l.c_str()); Log(l); }
 	return D2RL::ConsoleCommandResult::Handled;
 }
 
@@ -1070,7 +1139,8 @@ auto Items() -> std::vector<SkModel::Item> {
 		B("Hide rows at 0", Sect, "hide_zero", "false"),
 		B("Coloured values", Sect, "value_colours", "false"),
 		E("Open at", Sect, "open_at", "all", at),
-		E("Search colour", Sect, "highlight", "blue", Colours()),
+		E("With a controller", Sect, "controller", "pages", {{"pages", "Pages"}, {"column", "Column on the right"}, {"off", "The game's tab"}}),
+		SkModel::C("Search colour", Sect, "highlight", "130,197,255", false),
 		X("Filter, search and Mercenary page: in the window."),
 		X("Stat book design: Nugwa, d2r-advanced-stats (MIT)."),
 	};
@@ -1095,6 +1165,7 @@ auto StatBookInit(const D2RL::PluginContext* context) noexcept -> bool {
 	}
 	if (context->QueryService(&InvSvc) != D2RL::ServiceQueryResult::Success || !D2RL::HasInventoryServiceField(InvSvc, D2RL::InventoryServiceRequiredSize)) InvSvc = nullptr;
 	if (context->QueryService(&ItemSvc) != D2RL::ServiceQueryResult::Success || !D2RL::HasItemServiceField(ItemSvc, D2RL::ItemServiceDetailsFieldEnd)) ItemSvc = nullptr;
+	TabInit();
 	if (InvSvc == nullptr || ItemSvc == nullptr) Log("no Inventory/Item service with getItemDetails - no procs, charges or source tooltips.");
 	if (context->QueryService(&Overlay) == D2RL::ServiceQueryResult::Success && D2RL::HasOverlayServiceField(Overlay, D2RL::OverlayServiceRequiredSize)) {
 		const D2RL::Overlay::CallbackRegistration cb {D2RL::Overlay::CallbackRegistrationSize, 0, D2RL::Overlay::Phase::AfterGameUi, -22, OnFrame, nullptr};
@@ -1104,13 +1175,21 @@ auto StatBookInit(const D2RL::PluginContext* context) noexcept -> bool {
 		const D2RL::Input::KeyListenerRegistration kl {D2RL::Input::KeyListenerRegistrationSize, 0, KeyFilter, nullptr};
 		if (Input->registerKeyListener(context, &kl, &KeyListener) != D2RL::Input::Result::Success) Log("key listener could not be registered - hotkeys may fire while typing.");
 	}
-	if (!context->RegisterConsoleCommand("skbook", SkbookCommand, "Skorbis: stat book state ('skbook src' = the item stat entries, to the log)."))
+	if (!context->RegisterConsoleCommand("skbook", SkbookCommand, "Skorbis: stat book state ('skbook src' = the item stat entries, to the log; 'skbook pad' = more about the Character window with a controller)."))
 		Log("console command skbook could not be registered.");
 	Log(std::string("on (") + std::to_string(RowCount) + " rows; game units from native_stats.cpp; console skbook).");
 	return true;
 }
 
+auto StatBookPadInput(D2RL::Input::InputEvent* event) noexcept -> bool {
+	try { return TabInput(*event); } catch (...) { return false; }
+}
+void StatBookOnUiMessage(const D2RL::SharedEvents::UiMessageEvent* event) noexcept {   // the window is being opened: look at once
+	if (event != nullptr && event->text != nullptr && std::strcmp(event->text, TabPanel) == 0) TabHurry.store(TabMs() + 400);
+}
+
 void StatBookUnload() noexcept {
+	TabUnload();
 	if (Overlay != nullptr && FrameCb != D2RL::Overlay::InvalidCallbackHandle) (void)Overlay->unregisterFrameCallback(Ctx, FrameCb);
 	if (Input != nullptr && KeyListener != D2RL::Input::InvalidKeyListenerHandle) (void)Input->unregisterKeyListener(Ctx, KeyListener);
 	Active.store(false);

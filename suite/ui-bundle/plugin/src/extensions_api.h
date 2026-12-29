@@ -1,10 +1,10 @@
 // Skorbis shared code (shared/plugin, copied into each bundle by tools/sync_shared.py - edit it in shared/ only).
 // "extensions-settings" service: how a bundle hands its settings pages to Options > Extensions.
 //
-// The Skorbis Safeguards Bundle owns the Extensions tab. The Skorbis UI Bundle (provider id skorbis-ui-bundle) publishes this
-// service with the PluginCommunicationService; the tab acquires it when it opens and shows the provider's sections as one group
-// (the provider's own toml, its keys top level in profile files). Other plugins need nothing of this: the tab builds their pages
-// from their own toml.
+// The Skorbis Safeguards Bundle owns the Extensions tab. A bundle publishes this service with the PluginCommunicationService
+// (extensions_service.cpp); the tab acquires it when it opens and shows the provider's sections as one group, saved in the provider's own
+// toml. The Skorbis UI Bundle (ProviderId) is the main one: its keys stand top level in profile files, another bundle's under its plugin id.
+// Other plugins need nothing of this: the tab builds their pages from their own toml.
 //
 // Plain C data only (each DLL has its own C++ runtime): const char* + numbers. Every pointer the provider returns stays valid
 // until its next call of the same function; the tab copies what it keeps at once. All calls come on the game's UI thread.

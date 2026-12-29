@@ -255,7 +255,7 @@ static auto MercSpeedLines(int cls, int mode) -> std::string {
 	std::string text = "\n" + CWhite + Bullet + (cast ? "Cast Speed: " : "Attack Speed: ") + Num(now) + " frames" + (anim->hits > 1 ? " for " + Num(anim->hits) + " hits" : std::string());
 	if (aura != 0) {
 		// auras with attack speed by name (stat 68 itself does not say whose it is)
-		static constexpr struct { int state; const char* name; } Sources[] = { { 49, "Fanaticism" }, { 94, "Frenzy" }, { 60, "Decrepify" } };
+		static constexpr struct { int state; const char* name; } Sources[] = { { 49, "Fanaticism" }, { 94, "Frenzy" }, { 60, "Decrepify" }, { 129, "Combat Shrine" } };
 		std::vector<Part> parts;
 		int known = 0;
 		for (const auto& one : Sources) {

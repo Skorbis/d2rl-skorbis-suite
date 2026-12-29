@@ -67,6 +67,9 @@ constexpr std::uint64_t HireClickCaller = 0x10B24F, HireSendCaller = 0x115830, H
 // its callers in the mercenary window (values, skills, slots, the panel with more values), and the moves of an item to or from him. They
 // ask for a living one; when the player picked a dead one, the window gets him and the moves get nobody: he is shown, his gear is locked
 constexpr std::uint64_t WindowFrom = 0x14ED3A0, WindowTo = 0x14F3200, GiveItemCaller = 0x15C25D, MayWearCaller = 0x159D61;
+// its callers in the tooltip of an item: the pieces to compare with, the line that offers it. While the mercenary window is open the game
+// compares with him and takes his gear without asking whether there is anybody (nobody = the game crashes). So they get the one the window has
+constexpr std::uint64_t CompareCaller = 0x2BCE53, CompareLineCaller = 0x2C4FA0;
 
 // functions we call
 struct GameCode { std::uint64_t rva; unsigned char bytes[16]; };
@@ -87,7 +90,8 @@ constexpr GameCode FindPanelCode {0x846170, {0x48, 0x8B, 0xD1, 0x48, 0x8B, 0x0D,
 constexpr GameCode FillWindowCode {0x14F2A60, {0x40, 0x55, 0x41, 0x56, 0x48, 0x83, 0xEC, 0x48, 0x48, 0x8B, 0x05, 0x59, 0x88, 0x4D, 0x01, 0x48}};   // (mercenary window): what it does when it opens: gear slots, skills and weapon places of the one the client lookup names
 constexpr GameCode NewNameCode  {0x115799, {0x48, 0x8D, 0x05, 0x1C, 0x2F, 0x93, 0x02, 0x48, 0x89, 0xB4, 0x24, 0xA0, 0x03, 0x00, 0x00, 0x48}};   // only read: +3 the offers of the hire window, 16 bytes each, name first
 constexpr GameCode NewIndexCode {0x1157B0, {0x48, 0x63, 0x3D, 0xC1, 0x30, 0x93, 0x02, 0x4C, 0x89, 0xA4, 0x24, 0x70, 0x03, 0x00, 0x00, 0x48}};   // only read: +3 which one was clicked
-constexpr const GameCode* Called[] = {&PriceCode, &XpAmountCode, &GiveXpCode, &FindPanelCode, &FillWindowCode, &NewNameCode, &NewIndexCode, &GetUnitCode, &DiedCode, &ClientOfCode, &DeadLineCode, &OwnerAiCode, &UnlistCode, &RoomOfCode, &RoomGoneCode, &FreeUnitCode, &HireNowCode};
+constexpr const GameCode* ReadOnly[] = {&NewNameCode, &NewIndexCode};   // addresses are read out of these: the exact bytes
+constexpr const GameCode* Called[] = {&PriceCode, &XpAmountCode, &GiveXpCode, &FindPanelCode, &FillWindowCode, &GetUnitCode, &DiedCode, &ClientOfCode, &DeadLineCode, &OwnerAiCode, &UnlistCode, &RoomOfCode, &RoomGoneCode, &FreeUnitCode, &HireNowCode};
 
 using Unit           = unsigned char;
 using LookupFn       = Unit*(__fastcall*)(void* game, Unit* player, int petType, int deadToo);
@@ -287,8 +291,10 @@ auto __fastcall ClientLookupWrap(Unit* owner, int petType, int deadToo) noexcept
 		const auto at    = reinterpret_cast<std::uintptr_t>(caller);
 		const bool window = (from >= WindowFrom && from < WindowTo) || (at >= UiBundle && at < UiBundleEnd);
 		const bool moves = from == GiveItemCaller || from == MayWearCaller;
-		const bool dead  = (window || moves) && DeadShown.load(std::memory_order_relaxed) == Shown.load(std::memory_order_relaxed) && DeadShown.load(std::memory_order_relaxed) != 0xFFFFFFFFU;
+		const bool compares = from == CompareCaller || from == CompareLineCaller;
+		const bool dead  = (window || moves || compares) && DeadShown.load(std::memory_order_relaxed) == Shown.load(std::memory_order_relaxed) && DeadShown.load(std::memory_order_relaxed) != 0xFFFFFFFFU;
 		answer = ClientOne >= 0 ? static_cast<std::uint32_t>(ClientOne) : (hires && MayAdd(ClientCount(owner))) || (moves && dead) ? 0xFFFFFFFFU : Seen(owner, deadToo != 0 || dead);
+		if (compares && answer == 0xFFFFFFFFU) answer = Seen(owner, true);   // the last one died a moment ago, the window is not closed yet
 	}
 	return answer;
 }
@@ -712,12 +718,14 @@ auto Install() -> std::string {
 	if (!GameHas(Ctx, LookupRva, LookupBytes) || !GameHas(Ctx, AttachRva, AttachBytes) || !GameHas(Ctx, LimitRva, LimitBytes)
 		|| !GameHas(Ctx, ClientLookupRva, ClientLookupBytes) || !GameHas(Ctx, QuestionRva, QuestionBytes)
 		|| !GameHas(Ctx, PlayerDiedRva, PlayerDiedBytes) || !GameHas(Ctx, KillXpRva, KillXpBytes)) return other;
-	for (const GameCode* code : Called) {
-		if (GameHas(Ctx, code->rva, code->bytes)) continue;
-		char text[40];
-		std::snprintf(text, sizeof(text), " (0x%llX)", static_cast<unsigned long long>(code->rva));
+	const auto where = [&](const GameCode& code) {
+		const std::string owner = SkCall::LookAt(Ctx, code.rva, code.bytes, sizeof(code.bytes)).owner;
+		char text[120];
+		std::snprintf(text, sizeof(text), owner.empty() ? " (0x%llX)" : " (0x%llX, changed by %s)", static_cast<unsigned long long>(code.rva), owner.c_str());
 		return other + text;
-	}
+	};
+	for (const GameCode* code : ReadOnly) if (!GameHas(Ctx, code->rva, code->bytes)) return where(*code);
+	for (const GameCode* code : Called) if (!SkCall::May(Ctx, code->rva, code->bytes)) return where(*code);
 	if (const std::string store = StoreCheck(); !store.empty()) return store;   // who can not be saved is not hired
 	Mut::TransactionHandle transaction = Mut::InvalidTransactionHandle;
 	if (Mutation->beginTransaction(Ctx, &transaction) != Mut::Result::Success) return "the loader takes no change now";
@@ -940,9 +948,9 @@ void SeveralInit(const D2RL::PluginContext* context) noexcept {
 		D2RL::Input::ActionRegistration action {};
 		action.structSize       = D2RL::Input::ActionRegistrationSize;
 		action.logicalId        = "next_mercenary";
-		action.displayName      = "Show the next mercenary";
+		action.displayName      = "Next mercenary";
 		action.category         = "Skorbis";
-		action.defaultPrimary   = {D2RL::Input::Key::None, D2RL::Input::Modifier::None};
+		action.defaultPrimary   = {D2RL::Input::Key::O, D2RL::Input::Modifier::Shift};
 		action.defaultSecondary = {D2RL::Input::Key::None, D2RL::Input::Modifier::None};
 		action.callback         = OnNextKey;
 		if (input->registerAction(context, &action, &key) != D2RL::Input::Result::Success) context->LogInfo("Several mercenaries: the key could not be registered.");
@@ -971,6 +979,7 @@ void SeveralRefresh() noexcept {
 				SeveralMenuStart(Ctx);
 			}
 		}
+		if (!Installed && Mutation != nullptr && CfgBool("bundle", "enabled", true) && CfgBool("gear_keeper", "enabled", true)) SeveralMenuQuestion(Ctx);
 		Adding.store(want && Installed);
 		In.store(Installed);
 		Ready = true;

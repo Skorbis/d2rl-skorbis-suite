@@ -4,14 +4,15 @@
 //               its portrait row; we let it do that once per mercenary, so picture, name, life bar and summons are the game's own.
 //               The name of the one the window shows is gold. Right click = his window, a potion dropped on a portrait = he drinks,
 //               mouse over it = name, type, level, life. A left click does nothing (in the game the character would walk there).
-//   page bar    in the mercenary window: "Merc 2 / 5 - Name" (which one, the maximum) with two arrows, mouse wheel, a click on the name opens the list
+//   page bar    in the mercenary window: "Merc 2 / 5 - Name" (which one, the maximum) with two arrows, mouse wheel, the list opens over the name (a click keeps it)
 //               of all, free places as "Not hired".
 //               The widgets are made by the data mod (d2rmm/mod.js severalBar), hidden until this file shows them.
-//   dead one    in the window: dark, "Mercenary - Dead", life 0, his gear can be read but not moved.
+//   dead one    in the window: dark, "Mercenary - Dead", life 0, his gear can be read but not moved. Are all dead, the window's own key opens it all the same.
 //   lists       resurrect, dismiss, "Dismiss Name?" (yes / no) in a panel of our own, "who leaves?" over the hire window.
 //   Unsummon    the right skill is Unsummon and the mouse is on a mercenary: "Dismiss Name" above him, right click asks.
 // With fewer than two mercenaries everything but the page bar is as in the normal game. Every text: several_texts.h.
 
+#include "large_font.h"
 #include "merc.h"
 #include "several_texts.h"
 
@@ -26,6 +27,8 @@
 #include <atomic>
 #include <cmath>
 #include <cstring>
+#include <filesystem>
+#include <fstream>
 #include <iterator>
 #include <mutex>
 #include <tuple>
@@ -293,6 +296,13 @@ auto InstallPortraits() -> std::string {
 Ovl::FontHandle Font = Ovl::InvalidFontHandle;
 std::uint64_t   FontAskedAt = 0;
 
+// the option Large Font Mode can change at any time while these texts are drawn
+auto Room(int units) -> float {
+	static std::uint64_t readAt = 0;
+	if (Ms() - readAt > 1000) { readAt = Ms(); SkLargeFont::Refresh(Ctx, Draw); }
+	return static_cast<float>(SkLargeFont::Room(units, SkLargeFont::FreePercent.load()));
+}
+
 auto FontReady() -> bool {
 	if (Font == Ovl::InvalidFontHandle) {
 		if (Ms() - FontAskedAt < 2000) return false;
@@ -324,7 +334,7 @@ auto Tooltip(const Ovl::Frame& frame, std::uint32_t unit) -> bool {
 	const float    s = frame.screenHeight / 2160.0F;   // the size of the HD layouts
 	Ovl::TextStyle style {};
 	style.structSize   = Ovl::TextStyleSize;
-	style.size         = 30 * s;
+	style.size         = Room(30) * s;
 	style.alignment    = Ovl::TextAlignment::Center;
 	style.shadowColor  = {0, 0, 0, 0.9F};
 	style.shadowOffset = {1.5F * s, 1.5F * s};
@@ -333,7 +343,7 @@ auto Tooltip(const Ovl::Frame& frame, std::uint32_t unit) -> bool {
 		Ovl::Rect bounds {};
 		if (Draw->measureStyledText(Ctx, Font, line.text.c_str(), static_cast<std::uint32_t>(line.text.size()), &style, &bounds) == Ovl::Result::Success) wide = (std::max)(wide, bounds.right - bounds.left);
 	}
-	const float step = 40 * s, left = (46 + 175 * HoverPlace) * s, top = 225 * s, right = left + wide + 44 * s, bottom = top + step * static_cast<float>(std::size(lines)) + 22 * s;
+	const float step = Room(40) * s, left = (46 + 175 * HoverPlace) * s, top = 225 * s, right = left + wide + 44 * s, bottom = top + step * static_cast<float>(std::size(lines)) + 22 * s;
 	const Ovl::FilledRectangleRequest box {Ovl::FilledRectangleRequestSize, 0, frame.canvas, {left, top, right, bottom}, {0, 0, 0, 0.85F}, 0.0F, 0};
 	(void)Draw->drawFilledRectangle(Ctx, &box);
 	float y = top + 12 * s;
@@ -366,6 +376,8 @@ struct {
 } W;
 
 bool          BarOn = false, ListOpen = false, DeadOn = false;   // what is on the screen
+bool          ListPinned = false, ListHush = false, OverBar = false;   // the list was opened by a click and stays; it was just closed by one; the mouse is on the bar or the list
+std::uint64_t NameSince = 0, OverLast = 0;                           // the mouse is on the name since (0 = it is not); was on the bar or the list the last time
 bool          BarPlaced = false, ListPlaced = false;                 // where the widgets stand, also while the window is closed
 int           TitleX = 0, LifeX = 0;                                  // the places of the game's own title and life
 std::string   DeadPainted;
@@ -452,7 +464,8 @@ void CentreSkillsAlone() {
 	if (uiThere || Ms() - doneAt < 100) return;
 	doneAt = Ms();
 	Wid::WidgetHandle window = Wid::InvalidHandle;
-	if (Widgets->findPanel(Ctx, "HirelingInventoryPanel", &window) != Wid::Result::Success) return;
+	// neither our window (Skill5) nor the one for mouse and keyboard (Title): the game's controller window, its icons have places of their own
+	if (Widgets->findPanel(Ctx, "HirelingInventoryPanel", &window) != Wid::Result::Success || (Find(window, "Skill5") == Wid::InvalidHandle && Find(window, "Title") == Wid::InvalidHandle)) return;
 	std::array<Wid::WidgetHandle, 6> shown {};
 	int count = 0;
 	for (int i = 0; i < 6; ++i) {
@@ -570,7 +583,10 @@ void UpdateWindow() {
 		CentreSkillsAlone();
 	} else {
 		InWindow = NoUnit;
-		if (Ms() - OpenAt > 400) ListOpen = false;
+		if (Ms() - OpenAt > 400) {
+			ListOpen = OverBar = ListHush = false;
+			NameSince = 0;
+		}
 	}
 	// closed, but the widgets stand as they were: somebody may leave, die or come back meanwhile
 	const bool         stale = !open && (BarPlaced || DeadOn);
@@ -614,6 +630,12 @@ void UpdateWindow() {
 		Later(PickOne, static_cast<std::intptr_t>(seen.shown));
 	}
 	InWindow = seen.shown;
+	// the mouse rests on the name: the list opens, and goes with the mouse, like the potions over the belt
+	if (OverBar) OverLast = Ms();
+	if (!ListOpen && NameSince != 0 && !ListHush && Ms() - NameSince >= 120) {
+		ListOpen   = true;
+		ListPinned = false;
+	} else if (ListOpen && !ListPinned && !OverBar && Ms() - OverLast > 250) ListOpen = false;
 	AskForCards(ListOpen ? 250 : 1000);
 	ListUnits.clear();
 	std::string paint = (ListOpen ? "list " + std::to_string(MouseRow) : "bar") + " of " + std::to_string(most);
@@ -897,7 +919,7 @@ auto DrawUnsummoned(const Ovl::Frame& frame) -> bool {
 	const float       s    = frame.screenHeight / 2160.0F;
 	Ovl::TextStyle    style {};
 	style.structSize   = Ovl::TextStyleSize;
-	style.size         = 32 * s;
+	style.size         = Room(32) * s;
 	style.alignment    = Ovl::TextAlignment::Center;
 	style.color        = {1, 0.85F, 0.55F, 1};
 	style.shadowColor  = {0, 0, 0, 0.9F};
@@ -921,6 +943,7 @@ auto __cdecl OnFrame(const D2RL::PluginContext*, const Ovl::Frame* frame, void*)
 		UpdateWindow();
 		UpdateReplace();
 		SeveralMenuFrame();
+		SeveralPadFrame();
 		const std::uint32_t unit = Hovered();
 		if (unit != NoUnit && Tooltip(*frame, unit)) return Ovl::FrameResult::Drawn;
 		FindUnsummoned();
@@ -1003,6 +1026,11 @@ auto Handle(const InputEvent& event) -> InputEventResult {
 	if (open && BarOn) {
 		const bool onList = ListOpen && On(W.frames[0], x, y), onBar = On(W.bar, x, y);
 		MouseRow = onList ? RowAt(x, y) : -1;
+		OverBar  = onList || onBar;
+		if (!onBar || On(W.left, x, y) || On(W.right, x, y)) {
+			NameSince = 0;
+			ListHush  = false;
+		} else if (NameSince == 0) NameSince = Ms();
 		if (event.kind == InputEventKind::Wheel && (onList || onBar)) {
 			Later(Step, event.wheelSteps > 0 ? -1 : 1);
 			return InputEventResult::Consume;
@@ -1010,7 +1038,10 @@ auto Handle(const InputEvent& event) -> InputEventResult {
 		if (left && onBar) {
 			if (On(W.left, x, y)) Later(Step, -1);
 			else if (On(W.right, x, y)) Later(Step, 1);
-			else ListOpen = !ListOpen;
+			else {   // it stays; one more click closes it
+				ListHush = ListOpen && ListPinned;
+				ListOpen = ListPinned = !ListHush;
+			}
 			return InputEventResult::Consume;
 		}
 		if (left && onList) {
@@ -1047,8 +1078,72 @@ auto Handle(const InputEvent& event) -> InputEventResult {
 	return HoldsItem() ? InputEventResult::Native : InputEventResult::Consume;   // an item: the game gives it to him (DropWrap)
 }
 
+// ---- the key of the mercenary window while all are dead: the game opens nothing then, so we do. It still gets the key itself -------------------
+
+// the player's own key: "<character>.key" in the saves folder (read only), records of 10 bytes from byte 2 on: action, key, 1 = the first key, 0. Else O, as in a new game
+auto IsWindowKey(std::uint32_t key) -> bool {
+	constexpr std::uint32_t MercenaryScreen = 54, None = 0xFFFF;
+	D2RL::UnitHandle        me = D2RL::InvalidUnitHandle;
+	D2RL::Units::PlayerInfo info {};
+	info.structSize = D2RL::Units::PlayerInfoSize;
+	const auto* const api  = Ctx->GetApi();
+	std::uint32_t     size = 0;
+	if (Units->getLocalPlayer(Ctx, &me) != D2RL::Units::Result::Success || Units->getPlayerInfo(Ctx, me, &info) != D2RL::Units::Result::Success || info.name[0] == 0) return false;
+	std::string bytes;
+	if (D2RL::HasPluginApiField(api, D2RL::PluginApiGetStoragePathFieldEnd) && api->getStoragePath(Ctx, D2RL::Storage::Kind::SaveFolder, nullptr, 0, &size) == D2RL::Storage::Result::BufferTooSmall && size > 1 && size < 32'768) {
+		std::wstring folder(size, L'\0');
+		if (api->getStoragePath(Ctx, D2RL::Storage::Kind::SaveFolder, folder.data(), size, &size) == D2RL::Storage::Result::Success) {
+			const std::string name = info.name;
+			std::ifstream     file(std::filesystem::path(folder.c_str()) / std::filesystem::path(std::u8string(name.begin(), name.end()) + u8".key"), std::ios::binary);
+			bytes.assign(std::istreambuf_iterator<char>(file), {});
+		}
+	}
+	const auto word  = [&](std::size_t at) { return static_cast<std::uint32_t>(static_cast<unsigned char>(bytes[at])) | static_cast<std::uint32_t>(static_cast<unsigned char>(bytes[at + 1])) << 8; };
+	bool       known = false;
+	for (std::size_t at = 2; at + 10 <= bytes.size(); at += 10) {
+		const std::uint32_t action = word(at) | word(at + 2) << 16;
+		if (action > 1000 || word(at + 6) > 1) break;   // the end of this list
+		if (action != MercenaryScreen) continue;
+		known = true;
+		if (word(at + 4) == key && key != None) return true;
+	}
+	return !known && key == 'O';
+}
+
+void __cdecl CloseWindow(const D2RL::PluginContext* context, void*) noexcept {   // the game had its turn: is it still open?
+	bool open = false;
+	(void)UiFlags(open);
+	if (open) (void)Panels->closeStockPanel(context, D2RL::Panels::StockPanel::HirelingInventory);
+}
+void __cdecl OpenForDead(const D2RL::PluginContext* context, void* user) noexcept {
+	bool open = false;
+	(void)UiFlags(open);
+	if (!open) PickOne(context, user);   // says so when he can not be shown
+	for (const SeenMerc& merc : SeveralSeen().all) if (!open && merc.here && merc.unit == static_cast<std::uint32_t>(reinterpret_cast<std::uintptr_t>(user))) OpenFor(context, user);
+}
+
+void OnKey(const InputEvent& event) {
+	if (event.kind != InputEventKind::Down || event.modifiers != 0) return;
+	const SeenMercs seen = SeveralSeen();
+	if (seen.all.empty() || std::any_of(seen.all.begin(), seen.all.end(), [](const SeenMerc& merc) { return !merc.dead; })) return;   // one lives: the game does it
+	bool open = false;
+	if ((UiFlags(open) & (D2RL::Panels::UiPauseMenuOpen | D2RL::Panels::UiControllerInput | D2RL::Panels::UiChatOpen | D2RL::Panels::UiTextEntryActive | D2RL::Panels::UiNpcDialogOpen)) != 0 || !IsWindowKey(event.code)) return;
+	if (open) {
+		Later(CloseWindow, 0);
+		return;
+	}
+	std::uint32_t unit = seen.all.back().unit;   // the one that was seen last, else the newest that can be shown
+	for (const SeenMerc& merc : seen.all) if (merc.here) unit = merc.unit;
+	for (const SeenMerc& merc : seen.all) if (merc.here && merc.unit == seen.shown) unit = merc.unit;
+	Later(OpenForDead, static_cast<std::intptr_t>(unit));
+}
+
 auto __cdecl OnMouse(const D2RL::PluginContext*, InputEvent* event, void*) noexcept -> InputEventResult {
 	try {
+		if (event != nullptr && event->device == D2RL::Input::InputDevice::Keyboard) {
+			if (SeveralLive()) OnKey(*event);
+			return InputEventResult::Native;
+		}
 		return event != nullptr && SeveralLive() ? Handle(*event) : InputEventResult::Native;
 	} catch (...) {
 		return InputEventResult::Native;
@@ -1085,11 +1180,12 @@ void SeveralUiStart(const D2RL::PluginContext* context) {
 	mouse.structSize = D2RL::Input::InputListenerRegistrationSize;
 	mouse.priority   = 50;
 	mouse.stage      = D2RL::Input::InputStage::First;
-	mouse.devices    = static_cast<std::uint32_t>(D2RL::Input::InputDeviceMask::Mouse);
-	mouse.events     = static_cast<std::uint32_t>(D2RL::Input::InputEventMask::MouseButton) | static_cast<std::uint32_t>(D2RL::Input::InputEventMask::MouseMove) | static_cast<std::uint32_t>(D2RL::Input::InputEventMask::Wheel);
+	mouse.devices    = static_cast<std::uint32_t>(D2RL::Input::InputDeviceMask::Mouse) | static_cast<std::uint32_t>(D2RL::Input::InputDeviceMask::Keyboard);
+	mouse.events     = static_cast<std::uint32_t>(D2RL::Input::InputEventMask::Key) | static_cast<std::uint32_t>(D2RL::Input::InputEventMask::MouseButton) | static_cast<std::uint32_t>(D2RL::Input::InputEventMask::MouseMove) | static_cast<std::uint32_t>(D2RL::Input::InputEventMask::Wheel);
 	mouse.callback   = OnMouse;
 	D2RL::Input::ListenerHandle listening = D2RL::Input::InvalidListenerHandle;
 	if (input->registerInputListener(context, &mouse, &listening) != D2RL::Input::Result::Success) Log("the loader took no mouse listener: clicks on the portraits and the page bar do nothing.");
+	SeveralPadStart(context);
 	Log(SeveralUiStatus() + ".");
 }
 
@@ -1106,6 +1202,20 @@ auto SeveralController() noexcept -> bool {
 }
 
 auto SeveralCardName(std::uint32_t unit) -> std::string { return CardOf(unit).name; }
+
+void SeveralCardsAsk(std::uint64_t maxAge) {
+	if (Units != nullptr && Stats != nullptr) AskForCards(maxAge);
+}
+
+auto SeveralCardLine(std::uint32_t unit, bool dead) -> std::string {
+	const Card card = CardOf(unit);
+	return card.name.empty() ? "" : Txt::Fill(dead ? Txt::PadRowDead : Txt::PadRow, {card.name, std::to_string(card.level), card.type});
+}
+
+auto SeveralCardItems(std::uint32_t unit) -> int {
+	const Card card = CardOf(unit);
+	return card.unit == NoUnit ? -1 : card.items;
+}
 
 void SeveralUiRegister(const D2RL::PluginContext* context) {
 	const D2RL::PanelService* panels = nullptr;

@@ -24,7 +24,7 @@
 #include <filesystem>
 #include <string>
 
-#define SKORBIS_CONFIGS_VERSION "0.3.0"   // = the Skorbis Safeguards Bundle version (safeguards.h SKORBIS_SAFEGUARDS_VERSION)
+#define SKORBIS_CONFIGS_VERSION "0.4.0"   // = the Skorbis Safeguards Bundle version (safeguards.h SKORBIS_SAFEGUARDS_VERSION)
 
 namespace {
 

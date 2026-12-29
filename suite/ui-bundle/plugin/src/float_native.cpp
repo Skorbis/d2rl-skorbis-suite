@@ -22,6 +22,7 @@
 // A combat / crit witness that differs = numbers without the crit colour.
 
 #include "bundle.h"
+#include "float_clip.h"
 
 #include <D2RLPlugin/combat.h>
 #include <D2RLPlugin/units.h>
@@ -62,9 +63,7 @@ constexpr unsigned char  PickBytes[] {0x40,0x53,0x57,0x48,0x81,0xec,0x98,0x00,0x
 	0x54,0x24,0x40,0xb0,0x01,0x0f,0x28,0xc2,0x0f,0xc6,0xd2,0xaa,0xf3,0x0f,0x59,0x05,0xc4,0x2b,0x4d,0x01,0xf3,0x0f,0x59,0x15,0xbc,0x2b,
 	0x4d,0x01,0xf3,0x0f,0x11,0x03,0xf3,0x0f,0x11,0x17,0xeb,0x02,0x32,0xc0,0x48,0x8b,0x8c,0x24,0x80,0x00,0x00,0x00,0x48,0x33,0xcc,0xe8,
 	0xf0,0x93,0xae,0x00,0x48,0x81,0xc4,0x98,0x00,0x00,0x00,0x5f,0x5b,0xc3};
-constexpr std::uintptr_t DrawListRva = 0xCEAED0;
-constexpr unsigned char  DrawListBytes[] {0x48,0x8b,0x0d,0x79,0x5f,0x80,0x02,0x48,0x8b,0x81,0x80,0x1a,0x00,0x00,0xc6,0x80,0x80,0x00,0x00,
-	0x00,0x01,0x48,0x8b,0x81,0x80,0x1a,0x00,0x00,0x48,0x8b,0x80,0xb0,0x02,0x00,0x00,0xc3};
+using SkClip::DrawListRva, SkClip::DrawListBytes;
 constexpr std::uintptr_t PushClipRva = 0xD03A30;
 constexpr unsigned char  PushClipBytes[] {0x48,0x8b,0xc4,0x48,0x89,0x58,0x20,0x57,0x48,0x83,0xec,0x40,0x48,0x89,0x54,0x24,0x50,0x48,0x8b,
 	0xf9,0xf3,0x0f,0x10,0x4c,0x24,0x50,0xf3,0x0f,0x10,0x44,0x24,0x54,0x4c,0x89,0x44,0x24,0x20,0xf3,0x0f,0x10,0x5c,0x24,0x20,0xf3,0x0f,
@@ -94,7 +93,8 @@ constexpr unsigned char  CritWriterBytes[] {0x8b,0x47,0x18,0x03,0xc0,0x89,0x47,0
 
 struct Guard { std::uintptr_t rva; const unsigned char* bytes; std::uint32_t size; const char* name; };
 #define G(n, nm) Guard {n##Rva, n##Bytes, static_cast<std::uint32_t>(sizeof(n##Bytes)), nm}
-const Guard BaseGuards[] = {G(GameWriter, "game writer"), G(Renderer, "renderer"), G(Pick, "pick"), G(DrawList, "draw list"),
+const Guard ReadGuards[] = {G(GameWriter, "game writer")};   // an address is read out of it: the exact bytes
+const Guard CallGuards[] = {G(Renderer, "renderer"), G(Pick, "pick"), G(DrawList, "draw list"),
 	G(PushClip, "clip push"), G(PopClip, "clip pop")};
 const Guard CritGuards[] = {G(Apply, "damage apply"), G(HpSite, "life consumer"), G(CritBuilder, "crit builder"),
 	G(CritPassive, "crit passive"), G(CritDeadly, "deadly strike"), G(CritWriter, "crit writer")};
@@ -146,20 +146,30 @@ bool UnitPos(std::uintptr_t unit, float& x, float& y) noexcept {
 }
 
 // ---- tracking (game thread writes, overlay thread reads positions) ---------------------------------------------------------
-struct Track { std::int64_t hp = 0, maxHp = 0; float x = 0, y = 0; std::uint64_t seen = 0, critAt = 0; std::uintptr_t addr = 0; };
+struct Track { std::int64_t hp = 0, maxHp = 0; float x = 0, y = 0; std::uint64_t seen = 0, critAt = 0; std::uintptr_t addr = 0; std::uint64_t crushAt = 0; std::int64_t crush = 0; };   // crush: life a Crushing Blow is about to take (1/256)
 std::mutex                               Lock;
 std::unordered_map<std::uint32_t, Track> Tracks;   // monster id -> last sample
 std::uintptr_t                           TrackGame = 0;
 std::atomic<std::uint32_t>               PlayerId {0};
 float                                    PlayerX = 0, PlayerY = 0;
 bool                                     PlayerOk = false;
-std::uint64_t                            Snapshots = 0, SnapFails = 0, SnapLost = 0, HitCount = 0, CritCount = 0, LastCount = 0;
+std::uint64_t                            Snapshots = 0, SnapFails = 0, SnapLost = 0, HitCount = 0, CritCount = 0, CrushCount = 0, LastCount = 0;
 SkF2HitFn                                Sink = nullptr;
 std::atomic<bool>                        Queued {false}, Active {false};
 std::atomic<std::uint64_t>               QueuedAt {0};
 
 std::vector<SkF2Hit> Pending;   // filled under Lock, delivered after it is released (the sink takes its own lock)
-void Emit(std::uint32_t id, const Track& t, std::int64_t drop, bool crit, bool kill) {
+void Emit(std::uint32_t id, Track& t, std::int64_t drop, bool crit, bool kill) {
+	// a Crushing Blow and the hit it came with are one life drop: two numbers
+	const std::int64_t crush = t.crushAt != 0 && SkorbisNowMs() - t.crushAt < 250 ? std::min(t.crush, drop) : 0;
+	t.crushAt = 0;
+	t.crush = 0;
+	if (crush >= 256) {
+		++CrushCount;
+		drop -= crush;
+		if (Pending.size() < 512) Pending.push_back(SkF2Hit {id, crush >> 8, t.maxHp >> 8, false, kill && drop < 256, t.x, t.y, true});
+		if (drop < 256) return;
+	}
 	++HitCount;
 	if (crit) ++CritCount;
 	if (Pending.size() < 512) Pending.push_back(SkF2Hit {id, drop >> 8, t.maxHp >> 8, crit, kill, t.x, t.y});
@@ -245,6 +255,22 @@ void MarkCrit(std::uint32_t id) noexcept {
 	if (it != Tracks.end()) it->second.critAt = SkorbisNowMs();
 }
 
+// a Crushing Blow, just before it takes the life (host's game thread; last in the row, so with the final number)
+std::atomic<std::uint64_t> SdkCrushes {0};
+void __cdecl OnCrushingBlow(const D2RL::PluginContext*, D2RL::Combat::CrushingBlowEvent* e, void*) noexcept {
+	if (e == nullptr || e->structSize < D2RL::Combat::CrushingBlowEventSize || !Active.load() || e->damage <= 0
+		|| e->target.type != D2RL::Lifecycle::UnitType::Monster) return;
+	SdkCrushes.fetch_add(1, std::memory_order_relaxed);
+	std::lock_guard<std::mutex> g(Lock);
+	const auto it = Tracks.find(e->target.id);
+	if (it == Tracks.end()) return;
+	Track& t = it->second;
+	const std::uint64_t now = SkorbisNowMs();
+	if (t.crushAt == 0 || now - t.crushAt >= 250) t.crush = 0;
+	t.crush += std::min(e->damage, e->life);
+	t.crushAt = now;
+}
+
 // the SDK way (D2RLoader 1.4.2+): the result of each hit, with its final flags
 const D2RL::UnitService*   UnitSvc   = nullptr;
 const D2RL::CombatService* CombatSvc = nullptr;
@@ -270,6 +296,11 @@ auto RegisterSdkCrit(const D2RL::PluginContext* context) noexcept -> bool {   //
 	l.structSize = D2RL::Combat::HitResultListenerSize;
 	l.callback   = OnHitResult;
 	D2RL::Combat::ListenerHandle h {};
+	D2RL::Combat::CrushingBlowListener crush {};
+	crush.structSize = D2RL::Combat::CrushingBlowListenerSize;
+	crush.priority   = -1000;
+	crush.callback   = OnCrushingBlow;
+	if (CombatSvc->registerCrushingBlowListener(context, &crush, &h) != D2RL::Combat::Result::Success) context->LogInfo("Floating Numbers: Crushing Blow listener refused - no gold numbers.");
 	return CombatSvc->registerHitResultListener(context, &l, &h) == D2RL::Combat::Result::Success;
 }
 
@@ -311,7 +342,9 @@ bool PickAll(std::uintptr_t base, const float* sx, const float* sy, float* wx, f
 		return false;
 	}
 }
+std::uint64_t ClipSet = 0, ClipLeftOut = 0;
 void* ClipPush(std::uintptr_t base, float w, float h) noexcept {
+	if (!SkClip::Ready(base, [](std::uintptr_t at, std::uintptr_t& value) noexcept { return Field(at, value); })) { ++ClipLeftOut; return nullptr; }
 	__try {
 		void* list = reinterpret_cast<DrawListFn>(base + DrawListRva)();
 		if (list == nullptr) return nullptr;
@@ -319,6 +352,7 @@ void* ClipPush(std::uintptr_t base, float w, float h) noexcept {
 		std::uint64_t packed = 0;
 		std::memcpy(&packed, ext, sizeof(packed));
 		reinterpret_cast<PushClipFn>(base + PushClipRva)(list, 0, packed, false);
+		++ClipSet;
 		return list;
 	} __except (EXCEPTION_EXECUTE_HANDLER) {
 		return nullptr;
@@ -343,8 +377,9 @@ bool Validw(float x, float y) { return std::isfinite(x) && std::isfinite(y) && x
 auto F2NativeInit(const D2RL::PluginContext* context) noexcept -> bool {
 	Ctx = context;
 	std::string bad;
-	for (const Guard& gd : BaseGuards)
-		if (!context->CheckExpectedBytes(gd.rva, gd.bytes, gd.size)) { if (!bad.empty()) bad += ", "; bad += gd.name; }
+	const auto wrong = [&](const Guard& gd) { if (!bad.empty()) bad += ", "; bad += gd.name; };
+	for (const Guard& gd : ReadGuards) if (!context->CheckExpectedBytes(gd.rva, gd.bytes, gd.size)) wrong(gd);
+	for (const Guard& gd : CallGuards) if (!SkCall::May(context, gd.rva, gd.bytes, gd.size)) wrong(gd);
 	if (!bad.empty()) {
 		Status = "witnesses differ: " + bad;
 		context->LogInfo(("Floating numbers native: OFF - " + Status + " (made for D2R 3.4.95032).").c_str());
@@ -458,14 +493,21 @@ auto F2Position(std::uint32_t id, float& worldX, float& worldY) noexcept -> bool
 	return true;
 }
 
-auto F2StatusLine() noexcept -> std::string {
-	char line[480];
+auto F2Player(float& worldX, float& worldY) noexcept -> bool {
 	std::lock_guard<std::mutex> g(Lock);
-	std::snprintf(line, sizeof(line), "native: %s; monsters %llu, snapshots %llu (fails %llu, lost %llu, %s), hits %llu, crits %llu, projection ok %llu / failed %llu, player %s; loader hits %llu, crits %llu, lost %llu",
+	worldX = PlayerX; worldY = PlayerY;
+	return PlayerOk;
+}
+
+auto F2StatusLine() noexcept -> std::string {
+	char line[560];
+	std::lock_guard<std::mutex> g(Lock);
+	std::snprintf(line, sizeof(line), "native: %s; monsters %llu, snapshots %llu (fails %llu, lost %llu, %s), hits %llu, crits %llu, projection ok %llu / failed %llu, clip set %llu / left out %llu, player %s; loader hits %llu, crits %llu, lost %llu; Crushing Blows %llu, shown %llu",
 		Status.c_str(), static_cast<unsigned long long>(LastCount), static_cast<unsigned long long>(Snapshots),
 		static_cast<unsigned long long>(SnapFails), static_cast<unsigned long long>(SnapLost), Active.load() ? "active" : "idle",
 		static_cast<unsigned long long>(HitCount), static_cast<unsigned long long>(CritCount),
-		static_cast<unsigned long long>(ProjOk), static_cast<unsigned long long>(ProjFail), PlayerOk ? "found" : "not found",
-		static_cast<unsigned long long>(SdkHits.load()), static_cast<unsigned long long>(SdkCrits.load()), static_cast<unsigned long long>(SdkLost.load()));
+		static_cast<unsigned long long>(ProjOk), static_cast<unsigned long long>(ProjFail), static_cast<unsigned long long>(ClipSet), static_cast<unsigned long long>(ClipLeftOut), PlayerOk ? "found" : "not found",
+		static_cast<unsigned long long>(SdkHits.load()), static_cast<unsigned long long>(SdkCrits.load()), static_cast<unsigned long long>(SdkLost.load()),
+		static_cast<unsigned long long>(SdkCrushes.load()), static_cast<unsigned long long>(CrushCount));
 	return line;
 }

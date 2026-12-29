@@ -7,12 +7,14 @@
 #include <D2RLPlugin/api.h>
 
 #include "bundle.h"
+#include "settings_model.h"
 
 enum class SelFxStyle : int { Orbit = 0, Starlight = 1, Embers = 2 };
 
 struct SelFxBox {
 	SelFxStyle    style = SelFxStyle::Orbit;
-	SkorbisColour colour = ColourBlue;
+	SkorbisColour colour = ColourBlue;               // ColourOwn: own
+	SkModel::Colour own;
 	float         l = 0, t = 0, r = 0, b = 0;        // the found item's cells, overlay pixels
 	float         gl = 0, gt = 0, gr = 0, gb = 0;    // the stash grid (clip + room for the embers)
 	std::uint64_t elapsedMs = 0;                     // since the item was marked

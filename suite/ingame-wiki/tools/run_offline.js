@@ -51,9 +51,14 @@ function lenient(t) {
   return JSON.parse(o.replace(/,(\s*[}\]])/g, '$1'));
 }
 const log = { warn: 0, error: 0 };
+function uiBundle() {
+  const mod = JSON.parse(fs.readFileSync(path.join(MODDIR, '..', '..', 'ui-bundle', 'd2rmm', 'mod.json'), 'utf8'));
+  return { id: 'SkorbisUIBundle', name: mod.name, version: mod.version, installed: false, config: Object.fromEntries((mod.config || []).filter(c => c.id).map(c => [c.id, c.defaultValue])) };
+}
 const D2RMM = {
   getVersion: () => 1.8,
   getFullVersion: () => [1, 8, 0],
+  getModList: () => (process.env.WIKI_NO_UI ? [] : [uiBundle()]),   // the UI Bundle of this repo; WIKI_NO_UI=1 = without it
   readTsv: f => parseTsv(readText(f).replace(/^\uFEFF/, '').replace(/\r\n/g, '\n')),
   writeTsv: (f, d) => { written.set(norm(f).toLowerCase(), encodeTsv(d)); },
   readJson: f => lenient(readText(f)),
@@ -83,7 +88,7 @@ let same = 0, diff = 0;
 for (const [f, d] of outFiles) {
   const p = path.join(OUT, f); fs.mkdirSync(path.dirname(p), { recursive: true });
   fs.writeFileSync(p, Buffer.from(d, 'utf-8'));
-  if (REF) {
+  if (REF && !/[\\/]controller[\\/]/i.test(f)) {
     const r = path.join(REF, path.basename(f));
     if (!fs.existsSync(r)) { console.log('NO REF  ', path.basename(f)); diff++; continue; }
     const a = fs.readFileSync(r), b = Buffer.from(d, 'utf-8');

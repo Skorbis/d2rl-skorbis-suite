@@ -1,0 +1,13 @@
+Skorbis UI Bundle - Always Show Sockets
+
+Parts of the Always Show Sockets module (suite/ui-bundle/plugin/src/always_sockets.cpp: drawing the game's sockets after
+every item picture, the game addresses and most of the expected bytes, the ring and centre sprites, the default look and
+the maths that keeps picture and ring on one centre) are based on PyreFly's "Always Show Sockets" plugin:
+
+    Always Show Sockets 1.4.0+rev.0 - PyreFly - https://github.com/Pyre-Flies/D2R-Mods
+    (plugins/always-show-sockets)
+
+The original is "All rights reserved". PyreFly gave written permission (Discord, D2RLoader server, thread "Always Show
+Sockets", 2026-12-22) to use the code as a base for this bundle, with a credit in the README and in CREDITS.md and a link
+to the plugin. That permission covers this bundle only; it does not put PyreFly's code under the bundle's MIT licence for
+reuse elsewhere - ask PyreFly for any other use.

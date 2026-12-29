@@ -200,7 +200,7 @@ auto NativeStatsInit(const D2RL::PluginContext* context) noexcept -> bool {
 		return false;
 	}
 	const auto check = [&](std::uintptr_t rva, const std::uint8_t* bytes, std::size_t size) {
-		return context->CheckExpectedBytes(rva, bytes, static_cast<std::uint32_t>(size));
+		return SkCall::May(context, rva, bytes, size);   // all of them are only called
 	};
 	playerReady = check(GetLocalDataContextRva, GetLocalDataContextExpected.data(), GetLocalDataContextExpected.size())
 		&& check(GetLocalPlayerRva, GetLocalPlayerExpected.data(), GetLocalPlayerExpected.size());
@@ -227,7 +227,7 @@ auto NativeStatsInit(const D2RL::PluginContext* context) noexcept -> bool {
 	if (playerReady && check(GetGameFromUnitRva, GetGameFromUnitExpected.data(), GetGameFromUnitExpected.size())) {
 		GameFromUnit = reinterpret_cast<GameFromUnitFn>(context->exeBase + GetGameFromUnitRva);
 	}
-	if (playerReady && check(StateListCallRva, StateListCallExpected.data(), StateListCallExpected.size())) {
+	if (playerReady && context->CheckExpectedBytes(StateListCallRva, StateListCallExpected.data(), static_cast<std::uint32_t>(StateListCallExpected.size()))) {
 		StateList = reinterpret_cast<GetStateListFn>(context->exeBase + GetStatListFromUnitAndStateRva);
 	}
 	context->LogInfo(playerReady
@@ -340,17 +340,6 @@ auto NativeMercClass(std::int32_t& classId) noexcept -> bool {
 	return true;
 }
 
-// (Status HUD): the mercenary's unit id (unit +0x08) and the first bytes of its unit data (unit +0x10 -> monster
-// data; the hireling's name id lives there - probed with "skstatus merc").
-auto NativeMercUnitId(std::uint32_t& unitId) noexcept -> bool {
-	void* merc = TargetUnit(true);
-	if (merc == nullptr) return false;
-	std::uint32_t buf[3] {};
-	if (!ReadBytes(merc, buf, sizeof(buf)) || buf[0] != 1) return false;
-	unitId = buf[2];
-	return true;
-}
-
 // a player's name by unit id (unit +0x10 -> player data, name = the first bytes, 0-terminated). False if not loaded.
 auto NativePlayerName(std::uint32_t unitId, char* out, int size) noexcept -> bool {
 	if (UnitById == nullptr || out == nullptr || size < 2) return false;
@@ -403,14 +392,6 @@ auto NativeMonsterUnit(std::uint32_t unitId, std::uint32_t& classId, std::uint8_
 	void* monster = nullptr;
 	if (!ReadBytes(static_cast<std::uint8_t*>(unit) + 0x10, &monster, sizeof(monster)) || monster == nullptr) return false;
 	return ReadBytes(monster, data, static_cast<std::size_t>(size));
-}
-
-auto NativeMercUnitData(std::uint8_t* out, int size) noexcept -> bool {
-	void* merc = TargetUnit(true);
-	if (merc == nullptr || out == nullptr || size <= 0) return false;
-	void* data = nullptr;
-	if (!ReadBytes(static_cast<std::uint8_t*>(merc) + 0x10, &data, sizeof(data)) || data == nullptr) return false;
-	return ReadBytes(data, out, static_cast<std::size_t>(size));
 }
 
 // the player's pets of one pettype.txt row (golem 3, skeleton 4, valkyrie 2, ...). Index -> unit, nullptr at the end.
@@ -619,7 +600,7 @@ SkillLevelFn SkillLevelOf {};
 
 auto NativeSkillInit(const D2RL::PluginContext* context) noexcept -> void {
 	if (!playerReady) return;
-	if (context->CheckExpectedBytes(SkillByIdRva, SkillByIdExpected.data(), static_cast<std::uint32_t>(SkillByIdExpected.size()))
+	if (SkCall::May(context, SkillByIdRva, SkillByIdExpected.data(), SkillByIdExpected.size())
 		&& context->CheckExpectedBytes(SkillLevelRva, SkillLevelExpected.data(), static_cast<std::uint32_t>(SkillLevelExpected.size()))) {
 		SkillById    = reinterpret_cast<SkillByIdFn>(context->exeBase + SkillByIdRva);
 		SkillLevelOf = reinterpret_cast<SkillLevelFn>(context->exeBase + SkillLevelRva);

@@ -15,6 +15,7 @@
 #include <cstddef>
 #include <cstdlib>
 #include <filesystem>
+#include <fstream>
 #include <string_view>
 #include <vector>
 
@@ -50,6 +51,10 @@ auto ConfigDir() -> std::filesystem::path {   // <game>\mods\<mod>\d2rloader\con
 	return std::filesystem::path(CopyCtx->pluginConfigPath).parent_path();
 }
 
+auto HasMod() -> bool {
+	return CopyCtx != nullptr && CopyCtx->contextSize >= offsetof(D2RL::PluginContext, activeMod) + sizeof(void*) && CopyCtx->activeMod != nullptr && CopyCtx->activeMod[0] != 0;
+}
+
 auto CopyDir() -> std::filesystem::path {
 	static std::filesystem::path cached;
 	if (!cached.empty()) return cached;
@@ -61,7 +66,7 @@ auto CopyDir() -> std::filesystem::path {
 #endif
 	if (base.empty()) return {};
 	std::wstring mod = L"Skorbis";
-	if (CopyCtx != nullptr && CopyCtx->contextSize >= offsetof(D2RL::PluginContext, activeMod) + sizeof(void*) && CopyCtx->activeMod != nullptr && CopyCtx->activeMod[0] != 0) {
+	if (HasMod()) {
 		const std::string m = CopyCtx->activeMod;
 		mod = std::wstring(m.begin(), m.end());
 	}
@@ -162,6 +167,25 @@ auto SkTomlSet(const std::string& text, const char* section, const char* key, co
 	} catch (...) { return text; }
 }
 
+auto SkTomlFile(const std::filesystem::path& path, std::string& text) noexcept -> SkFile {
+	try {
+		text.clear();
+		std::error_code ec;
+		const auto status = std::filesystem::status(path, ec);
+		if (status.type() == std::filesystem::file_type::not_found) return SkFile::Missing;
+		if (!std::filesystem::is_regular_file(status)) return SkFile::Unreadable;
+		const auto size = std::filesystem::file_size(path, ec);
+		if (ec || size > 4 * 1024 * 1024) return SkFile::Unreadable;
+		std::ifstream file(path, std::ios::binary);
+		if (!file) return SkFile::Unreadable;
+		std::string read(static_cast<std::size_t>(size), '\0');
+		file.read(read.data(), static_cast<std::streamsize>(size));
+		if (file.gcount() != static_cast<std::streamsize>(size)) return SkFile::Unreadable;
+		text = std::move(read);
+		return SkFile::Read;
+	} catch (...) { return SkFile::Unreadable; }
+}
+
 void SkConfigCopyInit(const D2RL::PluginContext* context) noexcept { CopyCtx = context; }
 
 void SkConfigCopy(const std::wstring& fileName) noexcept {
@@ -169,7 +193,28 @@ void SkConfigCopy(const std::wstring& fileName) noexcept {
 		const auto src = ConfigDir() / fileName, dir = CopyDir();
 		if (dir.empty() || !std::filesystem::exists(src)) return;
 		std::error_code ec;
+		// the folder of the active mod is made by the game, not here: a mod that has none yet gets its first copy at a later start
+		if (HasMod() && !std::filesystem::is_directory(dir.parent_path().parent_path(), ec)) return;
 		std::filesystem::create_directories(dir, ec);
 		std::filesystem::copy_file(src, dir / fileName, std::filesystem::copy_options::overwrite_existing, ec);
 	} catch (...) {}
+}
+
+auto SkConfigCopyPath(const std::wstring& fileName) noexcept -> std::filesystem::path {
+	try {
+		const auto dir = CopyDir();
+		return dir.empty() ? std::filesystem::path {} : dir / fileName;
+	} catch (...) { return {}; }
+}
+
+auto SkConfigBack(const std::wstring& fileName) noexcept -> int {
+	try {
+		const auto dst = ConfigDir() / fileName, dir = CopyDir();
+		std::error_code ec;
+		const bool copied = !dir.empty() && std::filesystem::exists(dir / fileName, ec);
+		if (dir.empty() || ec) return -1;
+		if (!copied) return 0;
+		std::filesystem::create_directories(dst.parent_path(), ec);   // an Install can take the whole folder
+		return std::filesystem::copy_file(dir / fileName, dst, std::filesystem::copy_options::skip_existing, ec) && !ec ? 1 : -1;
+	} catch (...) { return -1; }
 }

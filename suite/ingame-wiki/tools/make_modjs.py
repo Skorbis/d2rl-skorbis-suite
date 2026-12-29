@@ -57,6 +57,7 @@ def main():
         if name in MARK_FLOATS:
             d = mark_floats(d)
         out.append('const DATA_' + name + ' = ' + json.dumps(d, ensure_ascii=True, separators=(',', ':')) + ';')
+    out.append(read(os.path.join(ROOT, '..', '..', 'shared', 'd2rmm', 'large_font.js')).rstrip('\n'))   # Large Font Mode, the same block as in the bundles
     for name in SRC_ORDER:
         src = read(os.path.join(ROOT, 'src', name))
         if name == 'finkster.js':

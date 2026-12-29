@@ -7,7 +7,7 @@ Overview of all bundles: [FEATURES.md](../../FEATURES.md). To keep its settings 
 **Needs:** D2R 3.4.95032 and **D2RLoader 1.4.2 or newer**.
 Offline play only. The bundle works alone: its data mod makes the mercenary window taller for the new slots. With the
 [Skorbis UI Bundle](../ui-bundle/README.md) you also get, in the same window: tooltips on Life, Strength, Dexterity, Damage, Defense and the
-resistances, the Physical Resistance value, tooltips and levels on the skill icons, the stat book's Mercenary page and the perfect items marks
+resistances, tooltips and levels on the skill icons and the stat book's Mercenary page
 on the new slots.
 
 > **Removing the bundle is safe with the [Skorbis Safeguards Bundle](../safeguards-bundle/README.md#before-you-remove-a-bundle) installed** (enter
@@ -38,14 +38,14 @@ on the new slots.
 - All stats of the gear count, as in the other slots. A belt holds no potions.
 - By hand or with Ctrl + Click, both ways. As everywhere, a mercenary wears only identified items and needs the level and strength for them.
 - The gear is saved with the mercenary, also while he or she is dead.
-- With the UI Bundle: its tooltips, stat book and perfect items marks cover the new slots too.
+- With the UI Bundle: its tooltips and stat book cover the new slots too; so do the perfect items marks of the QoL Bundle.
 
 **Gear keeper** - no gear of your mercenary gets lost while the bundle is installed:
 
 - **You switch a slot off** and something is still worn there: it goes into your inventory when you enter the game. No room = your mercenary keeps
   it, the stats still count, and a chat line tells you. Make room and enter the game again.
-- **You hire a new mercenary:** all gear of the old one goes into your inventory. What does not fit lies on the ground next to you. The game's own
-  question still says the items will be destroyed - with the gear keeper they are not.
+- **You hire a new mercenary:** all gear of the old one goes into your inventory. What does not fit lies on the ground next to you. The game's
+  question before a hire says so: its last line, "Hiring a new one will destroy those items forever.", is another one while the gear keeper is on.
 
 **More weapons** - what each mercenary can hold, on top of what the normal game allows:
 
@@ -106,6 +106,12 @@ comes close, stays near you and casts from there.
 - Monsters all around him: he can not get out and fights where he stands.
 - Own switch, works at once. Only alone in the game, not in a TCP/IP game with more players.
 
+**No Death in Town** (on at first) - a poisoned or burning mercenary who comes to town with you does not die of it there.
+
+- Poison, fire and open wounds still take his life in town, but never the last of it. They run out in their own time, then he recovers.
+- For every mercenary: the one of Act 4, the one who throws and all of several mercenaries. In the field he can die of poison as always.
+- Own switch, works at once. In a TCP/IP game the host needs it, and it counts for the mercenaries of everybody.
+
 **A mercenary for Act 4** (on at first) - a Necromancer, hired from Tyrael once the quest *The Fallen Angel* is done. Before you hire him: read "Removing the bundle"
 at the top. Without the Safeguards Bundle he has to leave before the bundle does.
 
@@ -128,8 +134,8 @@ at the top. Without the Safeguards Bundle he has to leave before the bundle does
 - **Hire:** a new mercenary comes on top of the ones you have. When you have as many as you allow, a list asks who leaves for the new one.
 - **Portraits:** one per living mercenary, side by side, each with a life bar. The gold name is the one your mercenary window shows. Right click opens the
   window with that one, a potion dropped on a portrait heals that one, and the mouse over it shows type, level and life.
-- **Mercenary window:** a bar "Merc 2 / 5 - Name" says which one you see (his number in the list, dead ones count) and how many you may have, also with only one. It switches between them - arrows, mouse wheel, or a click on the name for the list of all, free places as "Not hired". Gear goes to
-  the one you see. A dead one is shown dark with the title "Mercenary - Dead": you can read the gear, but not change it before you resurrect. A key for "Show the next mercenary" is in Options > Controls, without a default.
+- **Mercenary window:** a bar "Merc 2 / 5 - Name" says which one you see (his number in the list, dead ones count) and how many you may have, also with only one. It switches between them - arrows, mouse wheel, or the list of all that opens when you point at the name (a click keeps it open), free places as "Not hired". Gear goes to
+  the one you see. A dead one is shown dark with the title "Mercenary - Dead": you can read the gear, but not change it before you resurrect. Are all of them dead, the key of the mercenary window still opens it (right after you loaded the game the dead ones can not be shown, then a line in the chat says so). The key "Next mercenary" is in Options > Controls > Skorbis, at first Shift+O.
 - **Everybody who hires** (Kashya, Greiz, Asheara, Tyrael, Qual-Kehk) has a new menu once you have two:
 
 | Line | What it does |
@@ -143,24 +149,26 @@ at the top. Without the Safeguards Bundle he has to leave before the bundle does
   can switch the question off.
 - The gear of one who leaves goes into your inventory, what does not fit lies on the ground next to you.
 - **XP:** every living mercenary gets what a single one would get. You and the first one get exactly what the normal game gives.
-- With a controller the menus stay the game's own: you can hire and resurrect, one at a time. Dismissing and the lists need the mouse.
+- **With a controller:** "mercenary options" at everybody who hires opens the same lists as menus of the game: resurrect, hire and dismiss, with
+  the question before anybody leaves ("No" stands first). The mercenary window has the extra gear slots too, and under the skills "Merc 2 / 5"
+  with two arrows to switch. At the maximum "hire mercenary" first asks who leaves.
 
 Offline and alone: in a TCP/IP game with more players a hire replaces as always, and the gear keeper does nothing - take the gear off before you hire.
 The bundle is made for the new graphics, the old ones (key G) are not supported.
 
 ## Install
 
-1. Drag the plugin folder `d2rl-skorbis-merc-bundle` onto D2RMM Custom's **Plugins** tab.
-2. Drag the folder `SkorbisMercBundle` onto the **Mods** tab, tick it and put it in the suite's order (below). Pick your slots in
+1. Drag the folder `SkorbisMercBundle` onto D2RMM Custom's **Mods** tab (the plugin is inside), tick it and put it in the suite's order (below). Pick your slots in
    its settings.
-3. *Install Mods* with the game closed, then start the game through D2RLoader.
+2. *Install Mods* with the game closed, then start the game through D2RLoader.
 
 **Mod list order** (D2RMM's Mods tab, top to bottom - the same for every Skorbis bundle):
 1. **Skorbis Safeguards Bundle**
 2. **Skorbis UI Bundle**
-3. **Skorbis Merc Bundle**
-4. Your other mods.
-5. **Skorbis Ingame Wiki** - always last, so its pages show your other mods' items, recipes and changes too.
+3. **Skorbis QoL Bundle**
+4. **Skorbis Merc Bundle**
+5. Your other mods.
+6. **Skorbis Ingame Wiki** - always last, so its pages show your other mods' items, recipes and changes too.
 
 Every bundle works without the others; use the ones you want.
 
@@ -189,6 +197,9 @@ enabled = true              # false = the game starts a mercenary's aura by chan
 [keep_distance]
 enabled = true              # false = the game's way
 who = "Act 1, 3 and 4"      # or "Act 4"
+
+[no_death_in_town]
+enabled = true              # false = poison can kill him in town
 
 [several_mercenaries]
 enabled = true              # false = a hire replaces, as in the normal game
@@ -221,7 +232,7 @@ ask_before_dismiss = true   # false = a mercenary is dismissed without the quest
 your mercenaries wear. The log starts with the same lines. Please send them with a bug report.
 
 For several mercenaries: `skmercb next` shows the next one, `skmercb dismiss` sends the shown one away **at once, without the question**. If you think a piece of gear is
-gone, `skmercb items` and `skmercb store` write all items and the stored mercenaries into the log - send that too.
+gone, `skmercb items` and `skmercb store` write all items and the stored mercenaries into the log - send that too. Any other word, like `skmercb help`, lists these commands.
 
 ## How it works
 

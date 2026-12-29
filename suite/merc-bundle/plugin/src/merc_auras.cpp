@@ -90,9 +90,11 @@ auto AuraOf(const D2RL::PluginContext* context, D2RL::UnitHandle merc) -> Found 
 	return found;
 }
 
-void Stop(const D2RL::PluginContext* context, Mine& mine) {
-	if (mine.aura != Fight::InvalidAura) (void)Combat->stopAura(context, mine.aura);
+// false = the loader is busy with it: it still runs, the handle stays for the next look
+auto Stop(const D2RL::PluginContext* context, Mine& mine) -> bool {
+	if (mine.aura != Fight::InvalidAura && Combat->stopAura(context, mine.aura) == Fight::Result::Busy) return false;
 	mine.aura = Fight::InvalidAura;
+	return true;
 }
 
 void Start(const D2RL::PluginContext* context, const Merc& merc, Mine& mine) {
@@ -127,8 +129,7 @@ void __cdecl OnFrame(const D2RL::PluginContext* context, const D2RL::Threads::Ho
 		const auto mercs = on ? FindMercs(context) : std::vector<Merc> {};
 		for (auto it = Mercs.begin(); it != Mercs.end();) {
 			const bool here = std::any_of(mercs.begin(), mercs.end(), [&](const Merc& m) { return m.unit == it->first && !m.dead; });
-			if (!here) Stop(context, it->second);
-			it = here ? std::next(it) : Mercs.erase(it);
+			it = here || !Stop(context, it->second) ? std::next(it) : Mercs.erase(it);
 		}
 		int running = 0;
 		for (const auto& merc : mercs) {
@@ -136,7 +137,10 @@ void __cdecl OnFrame(const D2RL::PluginContext* context, const D2RL::Threads::Ho
 			const auto found = AuraOf(context, merc.unit);
 			auto&      mine  = Mercs[merc.unit];
 			const bool gear  = mine.item != 0 && Now - mine.item < PulseGap;   // the loader would add both levels: then the game decides alone
-			if (mine.aura != Fight::InvalidAura && (found.skill != mine.skill || found.level != mine.level || gear || Now - mine.pulse > PulseGap)) Stop(context, mine);
+			if (mine.aura != Fight::InvalidAura && (found.skill != mine.skill || found.level != mine.level || gear || Now - mine.pulse > PulseGap) && !Stop(context, mine)) {
+				++running;
+				continue;
+			}
 			if (found.skill != mine.skill) mine = {};
 			mine.skill = found.skill;
 			mine.level = found.level;

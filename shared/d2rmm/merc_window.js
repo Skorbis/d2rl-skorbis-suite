@@ -74,7 +74,7 @@ const SkorbisMercWindow = (() => {
         if (w && rowY[i] !== null && w.fields.rect && typeof w.fields.rect === 'object') w.fields.rect.y = rowY[i];
       });
     });
-    // Physical Resistance: title + value, outside the screen (x) until the UI Bundle plugin moves them under Fire's x
+    // Physical Resistance: title + value, outside the screen (x) until the plugin (UI Bundle, else Merc Bundle) moves them under Fire's x
     const fireT = findChild(L, 'FireResistanceTitle');
     if (fireT && rowY[4] !== null) {
       const t = JSON.parse(JSON.stringify(fireT));
@@ -112,9 +112,59 @@ const SkorbisMercWindow = (() => {
     D2RMM.writeJson(PATH, L);
     copyArt('merc_panel_ui');
     copyArt('merc_sidebartop');
+    buildPad();
     return true;
   }
 
-  return { PATH, SKILLS, build };
+  // The game's window for a controller keeps its place, width, letters and skill icons. New: the slots stand as in the window above (closer
+  // together, room for the other gear), the bar with the name is lower, five rows of values on both sides, room for the Merc Bundle's bar below.
+  // Picture pad_merc and its numbers: merc-bundle/tools/make_controller_doll.py. Slots, bar and hover areas come from the two mods.
+  const PAD_FILES = ['controller\\hirelinginventorypanelhd.json', 'controller\\pc\\handheld\\hirelinginventorypanelhd.json'];
+  const PAD_SLOTS = { head: { x: 553, y: 26 }, torso: { x: 553, y: 246 }, right_arm: { x: 179, y: 50 }, left_arm: { x: 931, y: 50 } };
+  const PAD_Y = { CharacterName: 665, XpProgress: 774, HireTypeText: 770, Skill0: 713, Skill1: 713, Skill2: 713 };
+  const PAD_ROWS = { top: 876, step: 88 };
+  const PAD_LINES = [['HPTitle', 'HPStat', 'FireResistanceTitle', 'FireText'], ['StrengthTitle', 'StrengthStat', 'ColdResistanceTitle', 'ColdText'],
+    ['DexTitle', 'DexStat', 'LightningResistanceTitle', 'LightningText'], ['DamageTitle', 'Damage', 'PoisonResistanceTitle', 'PoisonText'], ['ArmorClassTitle', 'ArmorClass']];
+  function buildPad() {
+    const M = D2RMM.readJson(PATH), copy = (w) => JSON.parse(JSON.stringify(w));
+    let done = 0;
+    PAD_FILES.forEach((file) => {
+      const path = 'global\\ui\\layouts\\' + file, L = D2RMM.readJson(path);
+      const names = ['Background', ...Object.keys(PAD_SLOTS).map((n) => 'slot_' + n), ...Object.keys(PAD_Y), ...PAD_LINES.reduce((all, line) => all.concat(line), [])];
+      const rectOf = (n) => ((findChild(L, n) || {}).fields || {}).rect;
+      if (!L.fields || L.fields.rect !== '$ConsoleLeftPanelRect' || !findChild(L, 'Background') || names.slice(1).some((n) => !rectOf(n) || typeof rectOf(n).y !== 'number')) {
+        console.warn('Mercenary window: another mod changed ' + file + ', left as it is.');
+        return;
+      }
+      findChild(L, 'Background').fields.filename = 'PANEL\\Skorbis\\Pad_Merc';
+      Object.keys(PAD_SLOTS).forEach((n) => Object.assign(rectOf('slot_' + n), PAD_SLOTS[n]));
+      Object.keys(PAD_Y).forEach((n) => { rectOf(n).y = PAD_Y[n]; });
+      PAD_LINES.forEach((line, i) => line.forEach((n) => { rectOf(n).y = PAD_ROWS.top + PAD_ROWS.step * i + (i < 4 && line.indexOf(n) > 1 ? 11 : 8); }));
+      // two weapons = two values of Damage. The game puts them at the upper and the lower edge of 65, so larger letters come closer together and lie on
+      // each other. Here the middle of each line stands where it is with the normal letters, whatever their size.
+      [['DamageStatTop', -21], ['DamageStatBottom', 11]].forEach(([n, y]) => {
+        const w = findChild(findChild(L, 'Damage'), n), f = (w && w.fields) || {};
+        if (!f.rect || f.rect.y !== -5 || f.rect.height !== 65 || !f.style || typeof f.style !== 'object') return;
+        f.rect.y = y;
+        f.style.alignment = Object.assign({}, f.style.alignment, { v: 'center' });
+      });
+      // Physical Resistance: the fifth row on the right, outside the screen until the UI Bundle plugin brings it in
+      [['SkorbisMercPhysResistTitle', 'FireResistanceTitle'], ['SkorbisMercPhysResistText', 'FireText']].forEach(([name, like]) => {
+        const from = findChild(M, name);
+        if (!from || findChild(L, name)) return;
+        const w = copy(findChild(L, like));
+        w.name = name;
+        w.children = copy(from.children || []);
+        w.fields.text = from.fields.text;
+        Object.assign(w.fields.rect, { x: OUTSIDE, y: PAD_ROWS.top + PAD_ROWS.step * 4 + 11 });
+        L.children.push(w);
+      });
+      D2RMM.writeJson(path, L);
+      done += 1;
+    });
+    if (done) copyArt('pad_merc');
+  }
+
+  return { PATH, SKILLS, PAD_FILES, build, buildPad };
 })();
 // ==== end shared ====

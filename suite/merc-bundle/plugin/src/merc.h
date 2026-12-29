@@ -9,7 +9,9 @@
 #include <D2RLPlugin/api.h>
 #include <D2RLPlugin/units.h>
 
-#define SKORBIS_MERC_VERSION "0.9.0"   // plugin + data mod share it
+#include "game_call.h"
+
+#define SKORBIS_MERC_VERSION "0.5.0"   // plugin + data mod share it
 
 // Loader services every part may use (main.cpp queries them once; nullptr = this loader does not have it).
 extern const D2RL::ThreadService*    Threads;
@@ -26,6 +28,9 @@ auto CfgBool(const char* section, const char* key, bool fallback) noexcept -> bo
 auto GameHas(const D2RL::PluginContext* context, std::uint64_t rva, const unsigned char* want, std::size_t size) -> bool;
 template <std::size_t Size>
 auto GameHas(const D2RL::PluginContext* context, std::uint64_t rva, const unsigned char (&want)[Size]) -> bool { return GameHas(context, rva, want, Size); }
+
+// For a function we only call, never for one we hook or read addresses from: SkCall::May (game_call.h) also takes it when another plugin
+// hooked it through the loader and its hook calls the original.
 
 // ---- the player's mercenaries (mercs.cpp) ---------------------------------------------------------------------------------
 // The ONE place that looks for them. Never ask the game for "the" mercenary anywhere else: there may be more than one.
@@ -53,6 +58,7 @@ auto GearLines(const D2RL::PluginContext* context) -> std::vector<std::string>; 
 void KeeperInit(const D2RL::PluginContext* context) noexcept;
 void KeeperRefresh() noexcept;                                       // the settings changed
 auto KeeperStatus() -> std::string;
+auto KeeperHires() -> bool;                                          // UI thread: a hire hands over the gear of the one who leaves
 auto KeeperTakeGear(std::uint32_t merc) -> bool;                      // game thread: his gear into the inventory, the rest on the ground; false = he still wears some
 auto KeeperReplaceText() -> std::vector<std::string>;                // what a hire does with the old one's gear
 void KeeperCountItems();                                             // game thread, for bug reports: every item on the host into the log, by owner
@@ -72,6 +78,9 @@ auto ClassItemsStatus() -> std::string;
 
 // ---- Fend for the Act 2, Nova for the Act 3 mercenary (merc_skills.cpp); the skills themselves are data (d2rmm/mod.js) -----------------------------------
 void MercSkillsInit(const D2RL::PluginContext* context) noexcept;     // during the load
+void MercSkillsReadTables(const D2RL::PluginContext* context) noexcept;   // after every load of the game's tables
+enum class Rework { Any, Act1, Act5 };                                // Fend or Nova; Strafe; Battle Orders or Double Throw
+auto MercSkillsOff(Rework which = Rework::Any) noexcept -> bool;     // any thread: hireling.txt was read and has none of these. The option "Reworked mercenaries" is off, or another mod changed the table
 auto MercSkillsStatus() -> std::string;
 struct Near { D2RL::UnitHandle unit = D2RL::InvalidUnitHandle; int distance = 0; D2RL::Units::UnitInfo info {}; };
 auto Enemies(const D2RL::PluginContext* context, D2RL::UnitHandle merc, const D2RL::Units::UnitInfo& him, int reach) -> std::vector<Near>;   // game thread; the nearest first
@@ -79,6 +88,11 @@ auto Enemies(const D2RL::PluginContext* context, D2RL::UnitHandle merc, const D2
 // ---- the casters keep their distance (merc_distance.cpp) ------------------------------------------------------------------------
 void MercDistanceInit(const D2RL::PluginContext* context) noexcept;   // during the load
 auto MercDistanceStatus() -> std::string;
+
+// No Death in Town (merc_town.cpp)
+void MercTownInit(const D2RL::PluginContext* context) noexcept;
+void MercTownUnload() noexcept;
+auto MercTownStatus() -> std::string;
 
 // ---- the Act 5 one with the war cries (merc_warcries.cpp) ----------------------------------------------------------------------
 namespace D2RL::GameFunctions { struct MonsterAiCall; }
@@ -95,6 +109,9 @@ auto MercWeaponsStatus() -> std::string;
 // ---- their auras are on at once (merc_auras.cpp) -----------------------------------------------------------------------------
 void MercAurasInit(const D2RL::PluginContext* context) noexcept;      // during the load
 auto MercAurasStatus() -> std::string;
+
+// ---- the Physical Resistance row of the window without the UI Bundle (merc_window.cpp) ---------------------------------------------
+void MercWindowInit(const D2RL::PluginContext* context) noexcept;     // during the load
 
 // ---- several mercenaries at the same time (several_mercs.cpp) ------------------------------------------------------------------
 void SeveralInit(const D2RL::PluginContext* context) noexcept;        // during the load
@@ -122,7 +139,7 @@ struct SeenMerc { std::uint32_t unit = 0; bool dead = false, here = true; std::u
 struct SeenMercs { std::uint32_t shown = 0xFFFFFFFFU; std::vector<SeenMerc> all; };   // the oldest first
 auto SeveralLive() noexcept -> bool;                                  // the wraps are in and answer
 auto SeveralMaximum() noexcept -> int;                                // how many he may have, 0 = switched off
-auto SeveralController() noexcept -> bool;                            // the player uses a controller now: no menus and lists of ours (several_ui.cpp)
+auto SeveralController() noexcept -> bool;                            // the player uses a controller now: our lists are menus of the game then (several_ui.cpp)
 auto SeveralSeen() -> SeenMercs;                                      // the local player's, as the player's side knows them
 void SeveralAsClient(std::uint32_t unit, const std::function<void()>& work);   // the game's own code in here takes this one for "the" mercenary
 void SeveralPick(std::uint32_t unit) noexcept;                        // the window shows this one; an open window is filled again
@@ -142,11 +159,19 @@ void SeveralListDone(MercList which, std::uint32_t unit);             // picked 
 void SeveralMenuFrame();                                              // every frame
 void SeveralUiRegister(const D2RL::PluginContext* context);           // during the load
 void SeveralMenuStart(const D2RL::PluginContext* context);            // once
+void SeveralMenuQuestion(const D2RL::PluginContext* context);         // while they are off: only the text of the question before a hire
 auto SeveralMenuStatus() -> std::string;
 auto SeveralReplaceOpen() noexcept -> bool;                           // "who leaves?" over the hire window (several_ui.cpp); false = it can not
 void SeveralReplaceNow(std::uint32_t unit) noexcept;                  // he leaves, the new one comes
 auto SeveralCardName(std::uint32_t unit) -> std::string;              // empty = not known
+void SeveralCardsAsk(std::uint64_t maxAge);                           // read level, life and gear again when that is older (milliseconds)
+auto SeveralCardLine(std::uint32_t unit, bool dead) -> std::string;   // "Name, level 45 Rogue"
+auto SeveralCardItems(std::uint32_t unit) -> int;                     // how many pieces he wears, -1 = not known
 auto SeveralNewName() -> std::string;                                 // the one clicked in the hire window
+
+// ---- the bar in the mercenary window with a controller (several_pad.cpp). UI thread --------------------------------------------
+void SeveralPadStart(const D2RL::PluginContext* context) noexcept;    // once
+void SeveralPadFrame();                                               // every frame
 
 // ---- the extra ones and their gear in the loader's data file beside the save (merc_store.cpp) -------------------------------------------------
 void StoreInit(const D2RL::PluginContext* context) noexcept;          // during the load

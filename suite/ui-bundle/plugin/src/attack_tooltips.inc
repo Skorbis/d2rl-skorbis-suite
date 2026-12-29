@@ -40,7 +40,7 @@ static constexpr AttackState AttackStates[] = {
 	{ 191, "Mark of the Wolf" }, { 198, "Hex: Bane" }, { 200, "Hex: Siphon" }, { 202, "Hex: Purge" },
 	{ 193, "Sigil: Rancor" }, { 207, "Bind Demon" }, { 211, "Engorge" }, { 69, "Pierce" },
 	{ 64, "Critical Strike" }, { 74, "Blade Mastery" }, { 75, "Axe Mastery" }, { 76, "Mace Mastery" }, { 77, "Pole Arm Mastery" },
-	{ 78, "Throwing Mastery" }, { 79, "Spear Mastery" }, { 152, "Claw Mastery" }, { 197, "Levitate" },
+	{ 78, "Throwing Mastery" }, { 79, "Spear Mastery" }, { 152, "Claw Mastery" }, { 197, "Levitate" }, { 129, "Combat Shrine" },
 };
 static const char* attackClassCode = "";  // animCode of the shown character (set by SetAttackTips)
 // the block's skill throws its weapon (Throw, Double Throw, javelin skills): Throwing Mastery only, Throw Damage, stats

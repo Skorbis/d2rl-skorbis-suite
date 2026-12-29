@@ -92,6 +92,10 @@ auto __cdecl OnInputEvent(const D2RL::PluginContext*, D2RL::Input::InputEvent* e
 	if (e == nullptr) return D2RL::Input::InputEventResult::Native;
 	const bool up = e->kind == K::Up || e->kind == K::Cancel;
 	SkInput in {SkIn::Move, e->pointerX, e->pointerY, 0, false, false};
+	in.ctrl = (e->modifiers & (static_cast<std::uint32_t>(D2RL::Input::ModifierState::LeftControl) | static_cast<std::uint32_t>(D2RL::Input::ModifierState::RightControl))) != 0;
+	// the event has the loader's copy of the keys, which is one update old: a Shift that went down in the same moment is only in the second one
+	in.shift = (e->modifiers & (static_cast<std::uint32_t>(D2RL::Input::ModifierState::LeftShift) | static_cast<std::uint32_t>(D2RL::Input::ModifierState::RightShift))) != 0
+		|| (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
 	if (e->device == D2RL::Input::InputDevice::Keyboard) {
 		if (!up) {
 			SkTextSync();   // back from another window: the session opens before this key's character comes
@@ -128,6 +132,8 @@ auto __cdecl OnInputEvent(const D2RL::PluginContext*, D2RL::Input::InputEvent* e
 // ---- older loaders: the game window's procedure --------------------------------------------------------------------------
 LRESULT CALLBACK WindowProc(HWND w, UINT m, WPARAM wp, LPARAM lp) {
 	SkInput in {SkIn::Move, static_cast<short>(LOWORD(lp)), static_cast<short>(HIWORD(lp)), 0, false, false};
+	in.ctrl = (GetKeyState(VK_CONTROL) & 0x8000) != 0;   // as it was for this message
+	in.shift = (GetKeyState(VK_SHIFT) & 0x8000) != 0;
 	bool known = true;
 	switch (m) {
 		case WM_MOUSEMOVE:   in.left = (wp & MK_LBUTTON) != 0; break;

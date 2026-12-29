@@ -2,19 +2,23 @@
 //
 // Look: bold numbers (drawn twice, 1 px apart) with a black outline and a soft dark halo, 36 px at 2560x1440 (54 layout units).
 //   - Damage you + your merc / summons deal, above EVERY monster you hit, following it (hits + positions: float_native.cpp,
-//     based on PyreFly's Floating Damage with his permission). White; a new best hit turns crafted orange (Diablo III rule: a hit
-//     of at least 1 % of the monster's max life is a candidate, it is "best" when it beats the record; the record shrinks 3 % per
-//     second, the first 10 candidates only calibrate, 10 s without damage resets). Crits / deadly strikes: unique gold, 1.15x.
+//     based on PyreFly's Floating Damage with his permission). White (every colour here is a setting, these are the defaults); a new best hit turns crafted orange (Diablo III rule: a hit
+//     that is not tiny (small_hit_pct) is a candidate, it is "best" when it beats the record; the record shrinks 3 % per
+//     second, the first 10 candidates only calibrate, 10 s without damage resets). Crits / deadly strikes: Diablo III yellow, Crushing Blow: unique gold (its own number).
 //     simple_style "total" = one running total per monster that counts up and fades total_fade s after the last hit or the kill;
-//     "hits" = one number per hit with the Diablo III motion (pop 1.35x, shrink, rise, small random sideways spread).
-//   - Small hits (under small_pct % of the monster's max life: thorns, auras, Chilling Armor): hide_small = no number of their own
+//     a crit makes it jump and turn yellow (Crushing Blow: gold) for a moment, a new best hit the same in orange.
+//     "hits" = one number per hit with the Diablo III motion, measured from the game: it starts twice as big, shrinks at once, is thrown
+//     up a little, falls and fades early. Crits and best hits 1.4x. A number looks for a free line once, when it starts, and keeps it.
+//   - Small hits (under small_pct % of the monster's max life AND under small_hit_pct % of your best hit lately: thorns, auras, ticks;
+//     never a crit or a Crushing Blow): hide_small = no number of their own
 //     (they still count in the total and DPS); merge_small (hits mode) = one merged number per monster per second.
 //   - On you: damage taken (red), life gained (green, one number per second), rising beside the player.
 //   - DPS counter (rolling 5 s), off by default.
-// Numbers inside an open window are skipped; a number whose box would overlap one already drawn this frame moves up a line.
+// Numbers inside an open window are skipped; a total whose box would overlap one already drawn this frame moves up a line.
 // The module switches itself off when the native witnesses do not match the game (log + Extensions note say why).
 
 #include "bundle.h"
+#include "float_own.h"
 #include "overlay_draw.h"
 #include "settings_model.h"
 
@@ -54,36 +58,53 @@ D2RL::Overlay::CallbackHandle FrameCb = D2RL::Overlay::InvalidCallbackHandle;
 std::string                   OffNote;   // non-empty = the Extensions row is greyed with this reason
 
 enum Kind : int { KHit = 0, KTaken, KLife };
-const std::uint32_t KindRgb[3] = {0xEBEBEB, 0xDC2828, 0x3CC846};   // white, red, green
-constexpr std::uint32_t BigRgb  = 0xFFA800;                         // crafted orange = a new best hit
-constexpr std::uint32_t CritRgb = 0xC7B377;                         // unique gold = critical / deadly strike
+// the colours, each a setting: the first three in the order of Kind
+enum Col : int { CHit = 0, CTaken, CLife, CCrit, CCrush, CBig, CDps, ColCount };
+const struct { const char* key; const char* def; } Cols[ColCount] = {
+	{"hit_color", "235,235,235"}, {"taken_color", "220,40,40"}, {"life_color", "60,200,70"},   // white, red, green
+	{"crit_color", "249,250,21"},      // Diablo III yellow = critical / deadly strike
+	{"crushing_color", "199,179,119"}, // unique gold = Crushing Blow
+	{"best_color", "255,168,0"},       // crafted orange = a new best hit
+	{"dps_color", "255,255,255"}};
 constexpr float NumberU = 54.0f;                                    // layout units (36 px at 2560x1440)
 constexpr std::uint32_t TestUnit = 0xFFFFFFF0U;                     // "skfloat test" total at the cursor
 
 struct Settings {
 	bool  enabled = true, perHit = false, dps = false, merge = true, shortNums = false, hideSmall = true;
-	float smallPct = 1.0f, scale = 1.0f, duration = 0.85f, totalFade = 0.5f, dpsX = 30.0f, dpsY = 175.0f, playerY = 0.40f;
+	float smallPct = 1.0f, smallHit = 5.0f, scale = 1.0f, duration = 0.65f, totalFade = 0.5f, dpsX = 30.0f, dpsY = 175.0f, playerY = 0.40f;
 	std::uint32_t gen = 0;
+	int font = 1;   // Fonts below
+	std::uint32_t rgb[ColCount] {};   // 0xRRGGBB, order of Col
 } Cfg;
+struct FontFile { const char* key; const char* file; };
+const FontFile Fonts[] = {{"plain", nullptr}, {"exocet", "data/hd/ui/fonts/exocetblizzardot-medium.otf"}, {"formal", "data/hd/ui/fonts/formal436bt.ttf"},
+	{"blizzard", "data/hd/ui/fonts/blizzardglobal-v5_81.ttf"}};
 
 void ReadSettings() {
 	Settings s;
 	s.enabled   = SkorbisCfgBool(Sect, "enabled", true) && SkorbisBundleOn();
 	s.perHit    = SkorbisCfg(Sect, "simple_style", "total") == "hits";
 	s.scale     = SkorbisCfgFloat(Sect, "scale", 1.0f);
+	const std::string font = SkorbisCfg(Sect, "font", "exocet");
+	for (int i = 0; i < 4; ++i) if (font == Fonts[i].key) s.font = i;
 	s.merge     = SkorbisCfgBool(Sect, "merge_small", true);
 	s.hideSmall = SkorbisCfgBool(Sect, "hide_small", true);
 	s.smallPct  = std::clamp(SkorbisCfgFloat(Sect, "small_pct", 1.0f), 1.0f, 10.0f);
+	s.smallHit  = std::clamp(SkorbisCfgFloat(Sect, "small_hit_pct", 5.0f), 1.0f, 50.0f);
 	s.shortNums = SkorbisCfgBool(Sect, "short_numbers", false);
-	s.duration  = SkorbisCfgFloat(Sect, "duration", 0.85f);
+	s.duration  = SkorbisCfgFloat(Sect, "hit_time", 0.65f);   // a new key: old files have the time of the old motion
 	s.totalFade = SkorbisCfgFloat(Sect, "total_fade", 0.5f);
 	s.dps       = SkorbisCfgBool(Sect, "dps", false);
 	s.dpsX      = SkorbisCfgFloat(Sect, "dps_x", 30.0f);
 	s.dpsY      = SkorbisCfgFloat(Sect, "dps_y", 175.0f);
 	s.playerY   = SkorbisCfgFloat(Sect, "player_y", 0.40f);
+	for (int i = 0; i < ColCount; ++i) {
+		const SkModel::Colour c = SkModel::RgbOr(SkorbisCfg(Sect, Cols[i].key, Cols[i].def), Cols[i].def);
+		s.rgb[i] = static_cast<std::uint32_t>(c.r) << 16 | static_cast<std::uint32_t>(c.g) << 8 | static_cast<std::uint32_t>(c.b);
+	}
 	if (!(s.smallPct >= 1.0f)) s.smallPct = 1.0f;
 	if (s.scale < 0.3f) s.scale = 1.0f;
-	if (s.duration < 0.2f) s.duration = 0.85f;
+	if (!(s.duration >= 0.2f)) s.duration = 0.65f;
 	s.gen = SkorbisCfgGeneration();
 	Cfg = s;
 }
@@ -91,15 +112,22 @@ void ReadSettings() {
 auto Items() -> std::vector<SkModel::Item> {
 	using namespace SkModel;
 	const char* s = Sect;
+	const auto colour = [](const char* label, Col c) { return C(label, Sect, Cols[c].key, Cols[c].def); };
 	return {
 		H("Look"),
 		[&] { Item i = E("Style", s, "simple_style", "total", {{"total", "Running total"}, {"hits", "One number per hit"}}); i.indent = true; return i; }(),
+		[&] { Item i = E("Font", s, "font", "exocet", {{"exocet", "Exocet"}, {"formal", "Formal"}, {"blizzard", "Blizzard"}, {"plain", "Plain"}}); i.indent = true; return i; }(),
 		N("Size", s, "scale", "1.0", 0.5f, 2.0f, 0.05f, U::Percent, true),
-		N("Hit time", s, "duration", "0.85", 0.3f, 3.0f, 0.05f, U::Seconds, true),
+		N("Hit time", s, "hit_time", "0.65", 0.3f, 3.0f, 0.05f, U::Seconds, true),
 		N("Total time", s, "total_fade", "0.5", 0.1f, 3.0f, 0.05f, U::Seconds, true),
 		B("Short numbers (12.4K / 1.2M)", s, "short_numbers", "false", true),
+		H("Colours"),
+		colour("Damage", CHit), colour("Critical hit", CCrit), colour("Crushing Blow", CCrush), colour("New best hit", CBig),
+		colour("Damage you take", CTaken), colour("Life you gain", CLife), colour("DPS counter", CDps),
 		H("Small hits"),
-		N("Limit % of life", s, "small_pct", "1", 1, 10, 1, U::Int, true),
+		X("Small = below both, of the monster's life and of your best hit."),
+		N("Below % of its life", s, "small_pct", "1", 1, 10, 1, U::Int, true),
+		N("Below % of best hit", s, "small_hit_pct", "5", 1, 50, 1, U::Int, true),
 		B("Hide small hits", s, "hide_small", "true", true),
 		B("Merge small hits", s, "merge_small", "true", true),
 		H("DPS counter"),
@@ -152,7 +180,8 @@ void ReadCursor(float canvasW, float canvasH) {
 // Every $LeftPanelAnchor / $RightPanelAnchor window of 3.4.95032; some only exist after their first open -> looked up again.
 constexpr const char* LeftPanels[] = {"BankExpansionLayout", "BankOriginalLayout", "CharacterStatsPanel", "HirelingInventoryPanel",
 	"HoradricCubeLayout", "VendorPanelLayout", "QuestLogPanelExpansion", "QuestLogPanelOriginal", "WaypointsPanelExpansion",
-	"WaypointsPanelOriginal", "PartyPanel", "TradeLayout", "HireMenuPanel", "ImbueItemsPanel", "ScrollOfInifuss"};
+	"WaypointsPanelOriginal", "PartyPanel", "TradeLayout", "HireMenuPanel", "ImbueItemsPanel", "ScrollOfInifuss",
+	"skorbis-safeguards-bundle/VaultPanel", "skorbis-safeguards-bundle/VaultPad"};   // the vault of the Safeguards Bundle, with its page grid
 constexpr const char* RightPanels[] = {"PlayerInventoryExpansionLayout", "PlayerInventoryOriginalLayout", "SkillsTreePanel"};
 constexpr int NumLeft = static_cast<int>(std::size(LeftPanels)), NumCover = NumLeft + static_cast<int>(std::size(RightPanels));
 using WH = D2RL::Widgets::WidgetHandle;
@@ -172,7 +201,7 @@ auto UsableRect(const D2RL::PluginContext* context, WH h, D2RL::Widgets::ScreenR
 }
 auto ReadCovers(const D2RL::PluginContext* context) -> Covers {
 	if (CoverRetry-- <= 0) {
-		CoverRetry = 30;   // ~1.5 s
+		CoverRetry = 1;   // every second look, ~0.1 s: a window that opens for the first time must not have numbers on it
 		for (int i = 0; i < NumCover; ++i) {
 			auto& h = CoverHandles[static_cast<std::size_t>(i)];
 			const char* n = i < NumLeft ? LeftPanels[i] : RightPanels[i - NumLeft];
@@ -198,10 +227,10 @@ auto ReadCovers(const D2RL::PluginContext* context) -> Covers {
 
 // ---- events (any thread) -> state (overlay thread draws) ------------------------------------------------------------------
 struct Pop { int kind; std::int64_t value; double born; float ax, ay; bool big = false; std::uint32_t unit = 0; float wx = 0, wy = 0;
-	bool crit = false; float spread = 0; };
+	bool crit = false; float spread = 0, side = 0; int line = -1; bool crush = false; };   // side: thrown left / right (-1 .. 1); line: how far up it starts, -1 = not placed yet
 struct Merge { std::int64_t sum = 0; double start = 0; float wx = 0, wy = 0; };
 struct Total { std::uint32_t unit = 0; std::int64_t sum = 0; double lastHit = -100, pulse = -100; bool dead = false; float ax = -1, ay = -1;
-	double flash = -100; float wx = 0, wy = 0; bool real = false; double born = 0; };   // real: at least one hit above the small limit
+	double flash = -100, crit = -100; float wx = 0, wy = 0; bool real = false; double born = 0; double crush = -100; };   // real: at least one hit above the small limit
 
 std::mutex                                 Lock;
 std::unordered_map<std::uint32_t, Merge>   Merges;   // small hits per monster, flushed every 1.0 s
@@ -215,12 +244,21 @@ std::uint64_t                              Hits = 0, CritHits = 0, Deaths = 0;
 double BigRecord = 0, BigRecordAt = 0, BigLastDamage = -100;
 int    BigCalib = 0;
 std::uint64_t BigCount = 0;
-auto IsBigHit(std::int64_t v, std::int64_t maxLife, double now) -> bool {
+// what a hit is worth right now: the best one lately (6 % less every second), so the small limit fits your damage on a boss too
+double Usual = 0, UsualAt = 0;
+auto TinyFor(std::int64_t v, double now) -> bool {
+	Usual *= std::pow(0.94, now - UsualAt);
+	UsualAt = now;
+	const bool tiny = static_cast<double>(v) < Usual * Cfg.smallHit / 100.0;
+	Usual = (std::max)(Usual, static_cast<double>(v));
+	return tiny;
+}
+auto IsBigHit(std::int64_t v, bool tiny, double now) -> bool {
 	if (now - BigLastDamage > 10.0) { BigRecord = 0; BigCalib = 0; }
 	BigLastDamage = now;
 	BigRecord *= std::pow(0.97, now - BigRecordAt);
 	BigRecordAt = now;
-	if (maxLife > 0 && static_cast<double>(v) < static_cast<double>(maxLife) * 0.01) return false;
+	if (tiny) return false;
 	if (static_cast<double>(v) <= BigRecord) { ++BigCalib; return false; }
 	BigRecord = static_cast<double>(v);
 	if (BigCalib++ < 10) return false;
@@ -228,11 +266,12 @@ auto IsBigHit(std::int64_t v, std::int64_t maxLife, double now) -> bool {
 	return true;
 }
 
-void AddPop(int kind, std::int64_t v, bool big = false, std::uint32_t unit = 0, float wx = 0, float wy = 0, bool crit = false) {
+void AddPop(int kind, std::int64_t v, bool big = false, std::uint32_t unit = 0, float wx = 0, float wy = 0, bool crit = false, bool crush = false) {
 	if (v <= 0) return;
 	if (kind == KHit && !Cfg.perHit && unit != TestUnit) return;
 	const float spread = static_cast<float>(std::rand() % 161 - 80);   // -80 .. +80 layout units
-	Pops.push_back({kind, v, Secs(), CurX.load(), CurY.load(), big, unit, wx, wy, crit, spread});
+	const float side = static_cast<float>(std::rand() % 201 - 100) / 100.0f;
+	Pops.push_back({kind, v, Secs(), CurX.load(), CurY.load(), big, unit, wx, wy, crit, spread, side, -1, crush});
 	if (Pops.size() > 160) Pops.pop_front();
 }
 
@@ -248,14 +287,17 @@ void OnHit(const SkF2Hit& h) noexcept {
 		t = Total {};
 		t.unit = h.id; t.lastHit = t.pulse = t.born = now; t.wx = h.worldX; t.wy = h.worldY;
 	}
-	const bool big = IsBigHit(h.value, h.maxLife, now);
-	const bool small = !big && h.maxLife > 0 && static_cast<double>(h.value) < static_cast<double>(h.maxLife) * Cfg.smallPct / 100.0;
+	const bool tiny = !h.crush && TinyFor(h.value, now);
+	const bool big = !h.crush && IsBigHit(h.value, tiny, now);   // a Crushing Blow is a share of the life, not a hit to beat
+	const bool small = tiny && !big && !h.crit && h.maxLife > 0 && static_cast<double>(h.value) < static_cast<double>(h.maxLife) * Cfg.smallPct / 100.0;
 	t.sum += h.value;
 	if (!small || !Cfg.hideSmall) { t.lastHit = now; t.pulse = now; }   // hidden small hits don't keep a total alive
 	if (!small) t.real = true;
 	t.wx = h.worldX; t.wy = h.worldY;
 	if (h.kill) t.dead = true;
 	if (big) t.flash = now;
+	if (h.crit && (!small || !Cfg.hideSmall)) t.crit = now;
+	if (h.crush && (!small || !Cfg.hideSmall)) t.crush = now;
 	DpsWindow.push_back({now, h.value});
 	if (Tots.size() > 200)
 		for (auto it = Tots.begin(); it != Tots.end();) it = now - it->second.lastHit > 3.0 ? Tots.erase(it) : std::next(it);
@@ -266,7 +308,7 @@ void OnHit(const SkF2Hit& h) noexcept {
 		m.sum += h.value; m.wx = h.worldX; m.wy = h.worldY;
 		return;
 	}
-	AddPop(KHit, h.value, big, h.id, h.worldX, h.worldY, h.crit);
+	AddPop(KHit, h.value, big, h.id, h.worldX, h.worldY, h.crit, h.crush);
 }
 
 void FlushMerges(double now) {   // under Lock; merged small hits never show as crits
@@ -296,6 +338,70 @@ void __cdecl OnDeath(const D2RL::PluginContext*, const D2RL::Lifecycle::MonsterD
 	if (it != Tots.end() && !it->second.dead) { it->second.dead = true; it->second.lastHit = Secs(); }
 }
 
+// one of the game's own fonts (setting "font"); Invalid = the loader's plain font
+D2RL::Overlay::FontHandle NumberFont = D2RL::Overlay::InvalidFontHandle;
+int    NumberFontIs = 0;   // which of Fonts it is
+double FontTry = -100;
+void PickFont(const D2RL::PluginContext* context) {
+	if (NumberFontIs == Cfg.font) return;
+	const double now = Secs();
+	if (now - FontTry < 5) return;
+	FontTry = now;
+	if (NumberFont != D2RL::Overlay::InvalidFontHandle) (void)Overlay->releaseFont(context, NumberFont);
+	NumberFont = D2RL::Overlay::InvalidFontHandle;
+	NumberFontIs = 0;
+	if (Fonts[Cfg.font].file == nullptr || !D2RL::HasOverlayServiceField(Overlay, D2RL::OverlayServiceMeasureStyledTextFieldEnd)) return;
+	const D2RL::Overlay::FontDescription f {D2RL::Overlay::FontDescriptionSize, D2RL::Overlay::FontFlags::None, D2RL::Overlay::FontSource::ResourceFile, 0, Fonts[Cfg.font].file};
+	const auto result = Overlay->createFont(context, &f, &NumberFont);
+	if (result == D2RL::Overlay::Result::Success) NumberFontIs = Cfg.font;
+	else { NumberFont = D2RL::Overlay::InvalidFontHandle; context->LogInfo(("Floating Numbers: font " + std::string(Fonts[Cfg.font].file) + " not loaded (result " + std::to_string(static_cast<unsigned>(result)) + ").").c_str()); }
+}
+auto NumberStyle(float size) -> D2RL::Overlay::TextStyle {
+	D2RL::Overlay::TextStyle t {};
+	t.structSize = D2RL::Overlay::TextStyleSize;
+	t.size = size;
+	t.alignment = D2RL::Overlay::TextAlignment::Left;
+	t.color = SkDraw::Rgba(255, 255, 255);   // measuring counts only what can be seen
+	return t;
+}
+// The loader measures styled text only on the UI thread, so every character is measured once there (at size 100) and the drawing adds them up.
+struct Widths { D2RL::Overlay::FontHandle font = D2RL::Overlay::InvalidFontHandle; float wide[128] {}; float top = 0, bottom = 0; bool ok = false; } Glyphs;   // under Lock
+void MeasureGlyphs(const D2RL::PluginContext* context) {   // UI thread, under Lock
+	if (NumberFont == D2RL::Overlay::InvalidFontHandle || Glyphs.font == NumberFont) return;
+	Glyphs = {};
+	Glyphs.font = NumberFont;
+	const auto style = NumberStyle(100);
+	const auto bounds = [&](const char* text, D2RL::Overlay::Rect& b) {
+		return Overlay->measureStyledText(context, NumberFont, text, static_cast<std::uint32_t>(std::strlen(text)), &style, &b) == D2RL::Overlay::Result::Success;
+	};
+	D2RL::Overlay::Rect zero {};
+	Glyphs.ok = bounds("0", zero) && zero.bottom > zero.top;
+	for (const char* c = "0123456789+-,.KMB"; *c != 0 && Glyphs.ok; ++c) {
+		const char two[3] {*c, '0', 0};
+		D2RL::Overlay::Rect b {};
+		Glyphs.ok = bounds(two, b);
+		Glyphs.wide[static_cast<int>(*c)] = b.right - zero.right;   // the step to the next character
+	}
+	Glyphs.top = zero.top;
+	Glyphs.bottom = zero.bottom;
+	char line[160];
+	std::snprintf(line, sizeof(line), "Floating Numbers: font %s, digit 0 at size 100: %.1f - %.1f high, step %.1f%s", Fonts[NumberFontIs].key, zero.top, zero.bottom, Glyphs.wide[48], Glyphs.ok ? "." : " - not usable, plain font instead.");
+	context->LogInfo(line);
+}
+auto NumberBounds(const char* text, float size, D2RL::Overlay::Rect& b) -> bool {   // false = plain font (none chosen, or not measured yet)
+	if (NumberFont == D2RL::Overlay::InvalidFontHandle || Glyphs.font != NumberFont || !Glyphs.ok) return false;
+	float w = 0;
+	for (const char* c = text; *c != 0; ++c) w += Glyphs.wide[static_cast<unsigned char>(*c) & 127];
+	b = {0, Glyphs.top * size / 100, w * size / 100, Glyphs.bottom * size / 100};
+	return w > 0;
+}
+auto MeasureNumber(const SkDraw::Canvas& k, const char* text, float size, float& w, float& h) -> bool {
+	D2RL::Overlay::Rect b {};
+	if (!NumberBounds(text, size, b)) return SkDraw::Measure(k, text, size, w, h);
+	w = b.right - b.left; h = b.bottom - b.top;
+	return true;
+}
+
 // ---- player life + open windows (UI thread, every 50 ms) -------------------------------------------------------------------
 struct PlayerState { bool valid = false; std::int32_t life = 0, maxLife = 0; };
 PlayerState Prev;
@@ -316,6 +422,7 @@ void __cdecl PollUi(const D2RL::PluginContext* context, void*) noexcept {
 	p.valid = ReadPlayerStat(6, p.life) && ReadPlayerStat(7, p.maxLife);
 	std::lock_guard<std::mutex> g(Lock);
 	OpenWindows = std::move(c);
+	MeasureGlyphs(context);
 	if (!p.valid) { Prev = {}; return; }
 	p.life >>= 8; p.maxLife >>= 8;
 	const double now = Secs();
@@ -355,6 +462,18 @@ auto Fmt(std::int64_t v, const char* prefix) -> std::string {
 // Soft dark halo (two rings of faint black copies), black outline (8 copies), bold = the colour drawn twice 1 px apart.
 void Number(const SkDraw::Canvas& k, float cx, float cy, const std::string& text, float size, std::uint32_t rgb, float a, float u) {
 	if (a <= 0.01f) return;
+	if (D2RL::Overlay::Rect b {}; NumberBounds(text.c_str(), size, b)) {
+		const D2RL::Overlay::Point at {cx - (b.left + b.right) / 2, cy - (b.top + b.bottom) / 2};
+		const float px = (std::max)(1.0f, 3.0f * u);
+		auto t = NumberStyle(size);
+		const auto draw = [&](D2RL::Overlay::Color c, float edge, float edgeAlpha) {
+			t.color = c; t.outlineWidth = edge; t.outlineColor = SkDraw::Rgba(0, 0, 0, edgeAlpha);
+			(void)k.ov->drawStyledText(k.ctx, k.c, NumberFont, text.c_str(), static_cast<std::uint32_t>(text.size()), &at, &t);
+		};
+		draw(SkDraw::Rgba(0, 0, 0, a * 0.25f), 3.0f * px, a * 0.25f);   // the soft dark halo
+		draw(SkDraw::Rgb(rgb, a), 1.3f * px, a);
+		return;
+	}
 	float w = 0, h = 0;
 	if (!SkDraw::Measure(k, text.c_str(), size, w, h)) { w = size * 0.55f * static_cast<float>(text.size()); h = size; }
 	const float x = cx - w / 2, y = cy - h / 2;
@@ -391,6 +510,7 @@ void __cdecl OnFrame(const D2RL::PluginContext* context, const D2RL::Overlay::Fr
 	const float uu = Hh / 2160.0f;   // layout unit -> pixels
 	const float size = NumberU * uu * Cfg.scale;
 	std::lock_guard<std::mutex> g(Lock);
+	PickFont(context);
 	auto covered = [&](float x, float y) {
 		if ((OpenWindows.leftHalf && x < W / 2) || (OpenWindows.rightHalf && x >= W / 2)) return true;
 		for (const auto& r : OpenWindows.rects)
@@ -411,7 +531,7 @@ void __cdecl OnFrame(const D2RL::PluginContext* context, const D2RL::Overlay::Fr
 	auto place = [&](float x, float& y, const std::string& text, float sz) -> bool {
 		if (covered(x, y)) return false;
 		float w = 0, h = 0;
-		if (!SkDraw::Measure(k, text.c_str(), sz, w, h)) { w = sz * 0.55f * static_cast<float>(text.size()); h = sz; }
+		if (!MeasureNumber(k, text.c_str(), sz, w, h)) { w = sz * 0.55f * static_cast<float>(text.size()); h = sz; }
 		const float padX = 6.0f * uu, line = h * 0.95f;
 		for (int tries = 0; tries < 7; ++tries) {
 			const Box b {x - w / 2 - padX, y - h / 2, x + w / 2 + padX, y + h / 2};
@@ -427,11 +547,14 @@ void __cdecl OnFrame(const D2RL::PluginContext* context, const D2RL::Overlay::Fr
 		const double since = now - t.lastHit;
 		const float fade = since < Cfg.totalFade ? 1.0f : static_cast<float>(1.0 - (since - Cfg.totalFade) / 0.35);
 		if (fade <= 0) return;
-		const float pulse = 1.0f + 0.15f * static_cast<float>(std::exp(-(now - t.pulse) / 0.12));
 		const bool flash = now - t.flash < 0.4;   // a new best hit: bigger + orange for 0.4 s
-		const std::string txt = Fmt(t.sum, "+");
-		if (!place(x, y, txt, size * 1.3f)) return;   // box at the largest pulse size, so nothing jumps
-		Number(k, x, y, txt, size * pulse * (flash ? 1.15f : 1.0f), flash ? BigRgb : KindRgb[KHit], fade, uu);
+		const bool crush = !flash && now - t.crush < 0.4 && t.crush >= t.crit - 0.02;   // a Crushing Blow: gold for 0.4 s, also with a crit in the same hit
+		const bool crit = !flash && !crush && now - t.crit < 0.4;   // a crit: yellow for 0.4 s
+		const float pulse = (std::max)(1.0f + 0.15f * static_cast<float>(std::exp(-(now - t.pulse) / 0.12)),
+			1.0f + 0.70f * static_cast<float>(std::exp(-(now - (std::max)({t.flash, t.crit, t.crush})) / 0.12)));   // both start with a big jump
+		const std::string txt = Fmt(t.sum, "");   // no sign on damage: + and - are for what happens to you
+		if (!place(x, y, txt, size * 1.3f)) return;   // always the same box size, so nothing hops; a big jump may cover a neighbour for a moment
+		Number(k, x, y, txt, size * pulse * (flash ? 1.15f : 1.0f), Cfg.rgb[flash ? CBig : crush ? CCrush : crit ? CCrit : CHit], fade, uu);
 	};
 	if (!Cfg.perHit) {
 		// oldest total first: an older total keeps its place and the newcomer moves
@@ -450,37 +573,71 @@ void __cdecl OnFrame(const D2RL::PluginContext* context, const D2RL::Overlay::Fr
 		drawTotal(TestTot, std::clamp(TestTot.ax, 140.0f * uu, W - 140.0f * uu), (std::max)(TestTot.ay - 90.0f * uu, 70.0f * uu));
 	FlushMerges(now);
 	// single numbers
-	const float plX = W / 2, plY = Hh * Cfg.playerY;
+	static SkOwn::Side own;   // this thread only
+	float ownX = 0, ownY = 0;
+	const bool  ownSeen = F2Player(ownX, ownY) && F2Project(ownX, ownY, ownX, ownY);
+	const float plX = W / 2 + own.Follow(ownSeen, ownX, W, uu, now), plY = Hh * Cfg.playerY;   // beside the character, also when a window moves him aside
 	int laneTaken = 0, laneGain = 0;
+	// one number per hit: where it is (without its line) t s after it started; false = not on the screen
+	auto hitAt = [&](const Pop& p, double t, float& x, float& y) -> bool {
+		if (p.unit == TestUnit) { x = p.ax; y = p.ay - 90.0f * uu; }
+		else if (!above(p.unit, p.wx, p.wy, x, y)) return false;
+		const float s = static_cast<float>(t) / Cfg.duration * 0.65f;   // the path is the same for every hit time
+		x += (p.spread * 0.6f + p.side * 150.0f * s) * uu;
+		y -= (280.0f * s - 625.0f * s * s) * uu;   // up about 30 units, then it falls
+		return true;
+	};
+	auto hitSize = [&](const Pop& p) { return size * (p.big || p.crit || p.crush ? 1.4f : 1.0f); };
+	auto hitBox = [&](const Pop& p, float x, float y) -> Box {
+		const std::string text = Fmt(p.value, "");
+		const float sz = hitSize(p);
+		float w = 0, h = 0;
+		if (!MeasureNumber(k, text.c_str(), sz, w, h)) { w = sz * 0.55f * static_cast<float>(text.size()); h = sz; }
+		return {x - w / 2 - 6.0f * uu, y - h / 2, x + w / 2 + 6.0f * uu, y + h / 2};
+	};
+	auto lineOf = [&](const Pop& p) { return static_cast<float>((std::max)(p.line, 0)) * size * 0.95f; };
+	std::vector<Box> live;   // the numbers that are on the screen, only read when a new one looks for its line
+	if (std::any_of(Pops.begin(), Pops.end(), [](const Pop& p) { return p.kind == KHit && p.line < 0; }))
+		for (const auto& p : Pops) {
+			float x = 0, y = 0;
+			if (p.kind == KHit && p.line >= 0 && now - p.born < Cfg.duration * 0.8 && hitAt(p, now - p.born, x, y)) live.push_back(hitBox(p, x, y - lineOf(p)));
+		}
 	for (auto it = Pops.begin(); it != Pops.end();) {
-		const float t = static_cast<float>((now - it->born) / Cfg.duration);
+		const float t = static_cast<float>((now - it->born) / (it->kind == KHit ? Cfg.duration : 0.85f));
 		if (t >= 1.0f) { it = Pops.erase(it); continue; }
-		const float a = t < 0.7f ? 1.0f : 1.0f - (t - 0.7f) / 0.3f;
-		float x = 0, y = 0;
-		if (it->kind == KHit) {   // Diablo III motion: pop, shrink, rise, random spread
-			if (it->unit == TestUnit) { x = it->ax; y = it->ay - 90.0f * uu; }
-			else if (!above(it->unit, it->wx, it->wy, x, y)) { ++it; continue; }
-			x += it->spread * uu; y -= 160.0f * t * uu;
-			const std::string text = Fmt(it->value, "+");
-			const float pop = t < 0.12f ? 1.35f - 0.35f * (t / 0.12f) : 1.0f - 0.15f * (t - 0.12f) / 0.88f;
-			const float mul = it->big ? 1.2f : (it->crit ? 1.15f : 1.0f);
-			if (place(x, y, text, size * mul * 1.2f))
-				Number(k, x, y, text, size * mul * pop, it->big ? BigRgb : (it->crit ? CritRgb : KindRgb[KHit]), a, uu);
+		if (it->kind == KHit) {   // Diablo III motion
+			const double since = now - it->born;
+			float x = 0, y = 0;
+			if (!hitAt(*it, since, x, y)) { ++it; continue; }
+			if (it->line < 0) {   // new: the first free line, up to 6 up
+				for (it->line = 0; it->line < 6; ++it->line) {
+					const Box b = hitBox(*it, x, y - lineOf(*it));
+					if (std::none_of(live.begin(), live.end(), [&](const Box& d) { return b.x0 < d.x1 && d.x0 < b.x1 && b.y0 < d.y1 && d.y0 < b.y1; })) break;
+				}
+				live.push_back(hitBox(*it, x, y - lineOf(*it)));
+			}
+			y -= lineOf(*it);
+			const float s = static_cast<float>(since);
+			const float jump = s < 0.11f ? 2.0f - 1.1f * (s / 0.11f) : (s < 0.20f ? 0.9f + 0.1f * ((s - 0.11f) / 0.09f) : 1.0f);   // a bit too small, then right
+			const float alpha = t < 0.385f ? 1.0f : 1.0f - (t - 0.385f) / 0.615f;
+			if (!covered(x, y)) Number(k, x, y, Fmt(it->value, ""), hitSize(*it) * jump, Cfg.rgb[it->big ? CBig : it->crush ? CCrush : it->crit ? CCrit : CHit], alpha, uu);
 			++it;
 			continue;
 		}
+		const float a = t < 0.7f ? 1.0f : 1.0f - (t - 0.7f) / 0.3f;
+		float x = 0, y = 0;
 		std::string text;
 		if (it->kind == KTaken) { x = plX - 80.0f * uu; y = plY - 90.0f * t * uu - (laneTaken++ % 3) * size * 0.9f; text = Fmt(it->value, "-"); }
 		else { x = plX + 80.0f * uu; y = plY - 90.0f * t * uu - (laneGain++ % 3) * size * 0.9f; text = Fmt(it->value, "+"); }
-		if (!covered(x, y)) Number(k, x, y, text, size, KindRgb[it->kind], a, uu);
+		if (!covered(x, y)) Number(k, x, y, text, size, Cfg.rgb[it->kind], a, uu);
 		++it;
 	}
 	// DPS counter (rolling 5 s)
 	while (!DpsWindow.empty() && now - DpsWindow.front().first > 5.0) DpsWindow.pop_front();
-	if (Cfg.dps) {
+	if (Cfg.dps && Prev.valid) {   // only in a game, not over the main menu
 		std::int64_t sum = 0;
 		for (const auto& d : DpsWindow) sum += d.second;
-		SkDraw::ShadowText(k, Cfg.dpsX, Cfg.dpsY, Fmt(sum / 5, "DPS ").c_str(), 34.0f * uu * Cfg.scale, SkDraw::Rgba(255, 255, 255), (std::max)(1.0f, 1.5f * uu));
+		SkDraw::ShadowText(k, Cfg.dpsX, Cfg.dpsY, Fmt(sum / 5, "DPS ").c_str(), 34.0f * uu * Cfg.scale, SkDraw::Rgb(Cfg.rgb[CDps]), (std::max)(1.0f, 1.5f * uu));
 	}
 }
 
@@ -507,9 +664,9 @@ auto SkfloatCommand(D2R::Game::Client*, const D2RL::ConsoleCommandContext* comma
 		const double now = Secs();
 		TestTot = Total {};
 		TestTot.unit = TestUnit; TestTot.pulse = TestTot.born = now; TestTot.ax = CurX.load(); TestTot.ay = CurY.load(); TestTot.real = true;
-		for (std::int64_t v : {420, 828, 1200}) {
+		for (std::int64_t v : {420, 828, 1650, 1200}) {   // white, yellow (crit), gold (Crushing Blow), orange (best hit)
 			TestTot.sum += v;
-			if (Cfg.perHit) AddPop(KHit, v, v == 1200, TestUnit);
+			if (Cfg.perHit) AddPop(KHit, v, v == 1200, TestUnit, 0, 0, v == 828, v == 1650);
 			DpsWindow.push_back({now, v});
 		}
 		if (Cfg.perHit) TestTot.sum = 0;
@@ -581,6 +738,9 @@ auto FloatingNumbersInit(const D2RL::PluginContext* context) noexcept -> bool {
 void FloatingNumbersUnload() noexcept {
 	F2SetSink(nullptr);
 	F2SetPlayer(0, false);
+	if (Overlay != nullptr && Ctx != nullptr && NumberFont != D2RL::Overlay::InvalidFontHandle) (void)Overlay->releaseFont(Ctx, NumberFont);
+	NumberFont = D2RL::Overlay::InvalidFontHandle;
+	NumberFontIs = 0;
 	if (Overlay != nullptr && FrameCb != D2RL::Overlay::InvalidCallbackHandle && Ctx != nullptr) {
 		Overlay->unregisterFrameCallback(Ctx, FrameCb);
 		FrameCb = D2RL::Overlay::InvalidCallbackHandle;

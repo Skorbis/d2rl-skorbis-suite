@@ -14,6 +14,18 @@ const GOLD = '$FontColorGold', WHITE = '$FontColorWhite', GREY = '$FontColorGrey
 const ORANGE = '$FontColorOrange', GREEN = '$FontColorGreen', YELLOW = '$FontColorYellow';
 const XL = '$ExtraLargeFontSize', LG = '$LargeFontSize', MD = '$MediumFontSize';
 const TXT = 30, LH = 46;
+// the page text is large already; only the sub tabs grow with the game's Large Font Mode (26 -> 32) and "Unique Equipment" would leave its tab
+const TAB_LARGE = 29, TAB_SIZE = SkorbisLargeFont.key('WikiTab', '$MediumFontSize', TAB_LARGE);
+// With a controller the option has a profile of its own, and '$MediumFontSize' is 32 there as well: "Unique Equipment" broke into two lines.
+// So that profile gets our size too (as text, like in SkorbisLargeFont.finish). Not readable or a name is missing = the tabs stay as they were.
+function tabs_with_controller() {
+  const file = 'global\\ui\\layouts\\controller\\_profilelv.json', name = TAB_SIZE.slice(1);
+  if (TAB_SIZE === '$MediumFontSize') return;
+  try {
+    const text = D2RMM.readTxt(file), at = text.indexOf('{') + 1;
+    if (at > 0 && text.indexOf('"' + name + '"') < 0) D2RMM.writeTxt(file, text.slice(0, at) + '\n    "' + name + '": ' + TAB_LARGE + ',' + text.slice(at));
+  } catch (e) { console.log('Skorbis Ingame Wiki: ' + file + ' can not be read, the tabs keep the size of the game with a controller and Large Font Mode.'); }
+}
 
 function second_row(active, sub) {
   sub = sub || SUB;
@@ -23,11 +35,11 @@ function second_row(active, sub) {
     if (label === active) {
       kids.push({ type: 'ImageWidget', name: `Active${i}`, fields: { rect: { x: x, y: 136 }, filename: 'PANEL\\SkorbisWiki\\SubTab2Active' } });
       kids.push({ type: 'TextBoxWidget', name: `Label${i}`, fields: { rect: { x: x, y: 136, width: 400, height: 64 }, text: label,
-        style: { fontColor: '$FontColorGold', pointSize: '$MediumFontSize', alignment: { h: 'center', v: 'center' }, options: { lineWrap: false } } } });
+        style: { fontColor: '$FontColorGold', pointSize: TAB_SIZE, alignment: { h: 'center', v: 'center' }, options: { lineWrap: false } } } });
     } else {
       kids.push({ type: 'ButtonWidget', name: `Tab${i}`, fields: { rect: { x: x, y: 136 }, filename: 'PANEL\\SkorbisWiki\\SubTab2',
         hoveredFrame: 3, textString: label, textColor: '$FontColorGrey',
-        'text/style': { pointSize: '$MediumFontSize', alignment: { h: 'center', v: 'center' }, options: { lineWrap: false } },
+        'text/style': { pointSize: TAB_SIZE, alignment: { h: 'center', v: 'center' }, options: { lineWrap: false } },
         onClickMessage: `SettingsPanelMessage:CheckChanges:${panel}`, sound: 'select' } });
     }
   });
@@ -152,6 +164,7 @@ function split_widgets(items, x, y, label, value) {
 
 // ---- scroll bar of a page: sections = [[name, y on the page], ...], total = page height, view = height of its ScrollView ----
 const HANDLES_USED = {};
+let PAD_BAR = null;                                           // of the page that is made now, for its line in PAD_PAGES
 function scroll_bar(sections, total, view) {
   const h = handle_height(total, view); HANDLES_USED[h] = 1;
   const marks = [], ys = sections.map(([, sy]) => mark_y(sy, total, view)), names = place_names(ys);
@@ -161,6 +174,7 @@ function scroll_bar(sections, total, view) {
     marks.push({ type: 'TextBoxWidget', name: 'NotchLabel' + id, fields: { rect: { x: BAR_X + 45, y: names[i] }, text: label,
       style: { fontColor: '$FontColorGold', pointSize: label.length <= 29 ? 28 : 24, alignment: { h: 'left', v: 'center' } } } });
   });
+  PAD_BAR = { total: total, view: view, ys: sections.map(([, sy]) => pyRound(sy)) };
   // the marks come after the scroll controller, so they stay visible on the handle
   return { type: 'Widget', name: 'ScrollBarSection', fields: { anchor: { x: 0.5 } }, children: [
     { type: 'ImageWidget', name: 'ScrollBarBackground', fields: { rect: { x: BAR_X, y: 350 },
@@ -184,7 +198,41 @@ function _convert(v) {
   return v;
 }
 const WRITTEN = [];
+// ---- the list of pages for a controller ----
+// With a controller the Skorbis UI Bundle's plugin turns the pages and scrolls (its wiki_pad.cpp). It cannot ask a page for its tabs, so each page
+// gets a line: name | height in view | height | main tab before | after | half width of the row | the same three for the sub tabs | the same for
+// the third row | next mercenary level | y of the sections. Names without "SkorbisWiki".
+const PAD_DIR = 'global\\ui\\layouts\\controller\\' + NS + '\\';
+const PAD_PAGES = [];
+const _padShort = (panel) => panel.replace(/^.*SkorbisWiki/, '');
+const _padTarget = (w) => { const m = /CheckChanges:(.*)$/.exec((w.fields && w.fields.onClickMessage) || ''); return m ? _padShort(m[1]) : null; };
+function _padRow(obj, name, widths) {
+  const row = obj.children.find((c) => c.name === name);
+  if (!row) return ['', '', 0];
+  const tabs = row.children.filter((c) => c.type !== 'TextBoxWidget').map((c) => _padTarget(c));   // null = the page's own tab
+  const n = tabs.length, at = tabs.indexOf(null);
+  if (n < 2 || at < 0) return ['', '', 0];
+  return [tabs[(at + n - 1) % n], tabs[(at + 1) % n], widths(n)];
+}
+// the bars of the mercenary pages: closed > first level > second > ... > closed
+function _padLevel(obj) {
+  const links = [], walk = (w) => { if (/^Band/.test(w.name || '')) links.push(_padTarget(w)); (w.children || []).forEach(walk); };
+  walk(obj.children.find((c) => c.name === 'CenterSection') || {});
+  if (!links.length) return '';
+  const base = _padShort(obj.name).replace(/L\d+$/, ''), bars = links.slice(0, links.indexOf(links[0], 1) < 0 ? links.length : links.indexOf(links[0], 1));
+  const open = bars.indexOf(base);
+  return open + 1 < bars.length ? bars[open + 1] : base;
+}
+function pad_page(obj) {
+  if (!PAD_BAR) return;
+  const line = [_padShort(obj.name), PAD_BAR.view, pyRound(PAD_BAR.total)]
+    .concat(_padRow(obj, 'TopRow', (n) => (n * 460 - 20) / 2), _padRow(obj, 'SecondRow', (n) => (n * 410 - 10) / 2),
+      _padRow(obj, 'ThirdRow', (n) => (n <= 10 ? n * 330 - 10 : n * 258 - 8) / 2), _padLevel(obj), PAD_BAR.ys.join(','));
+  PAD_PAGES.push(line.join('|'));
+  PAD_BAR = null;
+}
 function save(name, obj) {
+  pad_page(obj);
   const L = _convert(obj);
   if (!L.name.startsWith(NS + '/')) L.name = NS + '/' + L.name;
   // read first (D2RMM warns about a write over an existing file without a read); a new page has nothing to read

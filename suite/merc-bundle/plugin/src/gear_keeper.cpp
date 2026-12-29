@@ -31,7 +31,6 @@ const D2RL::ItemService*        ItemSvc = nullptr;
 const D2RL::ChatCommandService* Chat    = nullptr;
 
 bool             Ready = false, HireReady = false;
-std::atomic_bool Queued {false};
 std::atomic_bool ToldNoRoom {false};   // once per game
 
 auto On(const char* key) -> bool { return Ready && CfgBool("bundle", "enabled", true) && CfgBool("gear_keeper", "enabled", true) && CfgBool("gear_keeper", key, true); }
@@ -116,7 +115,6 @@ void LogRefused(int bodyLocation, Itm::Result r) {
 // ---- a slot that is switched off ------------------------------------------------------------------------------------------------
 
 void __cdecl ReturnGear(const D2RL::PluginContext*, void*) noexcept {
-	Queued.store(false);
 	try {
 		if (!On("return_gear") || !AloneInGame(Ctx)) return;
 		D2RL::UnitHandle local = D2RL::InvalidUnitHandle;
@@ -137,9 +135,8 @@ void __cdecl ReturnGear(const D2RL::PluginContext*, void*) noexcept {
 	}
 }
 
-void QueueReturn() noexcept {
-	if (!Queued.exchange(true) && Threads->runOnGameThread(Ctx, ReturnGear, nullptr) != D2RL::Threads::Result::Success) Queued.store(false);
-}
+// One call for each reason and no "queued" flag: the loader throws the call away when the game ends, and the flag would stay.
+void QueueReturn() noexcept { (void)Threads->runOnGameThread(Ctx, ReturnGear, nullptr); }
 
 // a mercenary appears: game entered, resurrected, hired, act changed
 void __cdecl OnUnitAppeared(const D2RL::PluginContext* context, const D2RL::Lifecycle::UnitAppearedEvent* event, void*) noexcept {
@@ -338,6 +335,8 @@ void KeeperCountItems() {
 void KeeperRefresh() noexcept {
 	if (Ready) QueueReturn();
 }
+
+auto KeeperHires() -> bool { return HireReady && On("hire_to_inventory") && AloneInGame(Ctx); }
 
 auto KeeperStatus() -> std::string {
 	if (!Ready) return "Gear keeper: off - this D2RLoader lacks a service it needs (1.4.2 or newer)";

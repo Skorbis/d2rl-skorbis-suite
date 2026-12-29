@@ -16,6 +16,13 @@ inline constexpr char OptionsTitle[]     = "Choose a mercenary option";
 inline constexpr char OptionResurrect[]  = "resurrect mercenary";
 inline constexpr char OptionHire[]       = "hire mercenary";
 inline constexpr char OptionDismiss[]    = "dismiss mercenary";
+// the same lists as menus of the game, with a controller
+inline constexpr char PadRow[]           = "%1, level %2 %3";             // name, level, type
+inline constexpr char PadRowDead[]       = "%1, level %2 %3, dead";
+inline constexpr char PadResurrect[]     = "%1: %2";                      // name, price
+inline constexpr char PadGearFalls[]     = "The gear goes to your inventory or to the ground.";
+inline constexpr char PadWhoLeaves[]     = "Who leaves for the new one?";
+inline constexpr char PadBack[]          = "back";
 
 // the lists and the question (several_ui.cpp); a title has room for about 30 letters, a line below the rows for about 45
 inline constexpr char ResurrectTitle[]   = "Resurrect Mercenary";
@@ -38,6 +45,7 @@ inline constexpr char No[]               = "No";
 // what happens to the gear of one who leaves (gear_keeper.cpp), two lines each
 inline constexpr char GearToInventory[]  = "The gear goes to your inventory.";
 inline constexpr char GearRestFalls[]    = "What does not fit falls to the ground.";
+inline constexpr char HireKeepsGear[]    = "Its gear goes into your inventory. What does not fit falls to the ground.";   // 119 letters at most
 inline constexpr char GearFalls[]        = "The gear falls to the ground";
 inline constexpr char GearNextToYou[]    = "next to you.";
 inline constexpr char GearIsDeleted[]    = "Careful: the game deletes the gear.";
@@ -49,6 +57,7 @@ inline constexpr char DeadLocked[]       = "Resurrect to change gear";   // ther
 inline constexpr char DeadLife[]         = "0 / %1";
 inline constexpr char BarNumber[]        = "Merc %1 / %2";               // which one the window shows (his number in the list), how many he may have
 inline constexpr char BarNumberName[]    = "Merc %1 / %2 - %3";
+inline constexpr char BarNumberDead[]    = "Merc %1 / %2 - %3 (dead)";   // with a controller
 inline constexpr char NotHired[]         = "Not hired";                  // a free place in the list
 inline constexpr char LevelType[]        = "Level %1 %2";
 inline constexpr char Life[]             = "Life: %1 / %2";

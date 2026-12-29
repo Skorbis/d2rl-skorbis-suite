@@ -4,7 +4,7 @@
 // loads first) and this one - the "Extensions" tab in the game's Options window for every plugin: the Skorbis UI Bundle through
 // its service (ext_link.cpp), the other Skorbis bundles and any other plugin from their own toml (other_plugins.cpp), profiles,
 // Apply / Discard / Default (options_tab.cpp). The page comes from the D2RMM data part "Skorbis Safeguards Bundle".
-// The vault (vault.h): items the game could not keep, the window "Safeguarded Items" and the automatic rescue.
+// The vault (vault.h): items the game could not keep, the window "Vault" and the automatic rescue.
 // Needs D2RLoader 1.4.2+ (SDK input listener + text session); on older loaders the page says so in one line and the vault is off.
 // No game hooks, no window hook.
 
@@ -32,6 +32,7 @@ static bool tabOn = false;
 static auto __cdecl OnUiMessage(const D2RL::PluginContext* context, const D2RL::SharedEvents::UiMessageEvent* event, void*) noexcept -> D2RL::SharedEvents::UiMessageAction {
 	// the tab may consume Apply / Default / Discard and its own buttons while it is open
 	if (tabOn && OptionsTabOnUiMessage(context, event)) return D2RL::SharedEvents::UiMessageAction::Consume;
+	if (VaultButtonOnUiMessage(event)) return D2RL::SharedEvents::UiMessageAction::Consume;
 	return D2RL::SharedEvents::UiMessageAction::Continue;
 }
 
@@ -59,10 +60,12 @@ D2RL_PLUGIN_EXPORT auto D2RLoaderLoadPlugin(const D2RL::PluginContext* context) 
 #endif
 	VaultInit(context);        // the vault and the rescue; stays off with one log line when the game or the loader is another one
 	ExtLinkInit(context);      // our own toml (profile in use); the UI Bundle's service is looked for when the tab is first needed
+	SharedPagesInit(context);
 	OtherPluginsInit(context);  // the other plugins' pages are built when the tab first opens
 	const bool inputOk = SkInputInit(context, false);   // D2RLoader 1.4.2+ only: no window hook in this bundle
 	tabOn = OptionsTabInit(context, inputOk);
 	VaultWindowInit(context, inputOk);
+	VaultButtonInit(context);  // looks for the UI Bundle's button slots once every plugin is loaded
 
 	const D2RL::SharedEvents::UiMessageListener listener {
 		.structSize = D2RL::SharedEvents::UiMessageListenerSize,
@@ -79,6 +82,8 @@ D2RL_PLUGIN_EXPORT auto D2RLoaderLoadPlugin(const D2RL::PluginContext* context) 
 }
 
 D2RL_PLUGIN_EXPORT void D2RLoaderUnloadPlugin() noexcept {
+	VaultArmoryUnload();
+	VaultButtonUnload();
 	VaultWindowUnload();
 	OptionsTabUnload();
 	SkWndUnload();

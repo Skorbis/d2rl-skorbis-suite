@@ -23,6 +23,9 @@ _tab('Characters tab', build_character_pages);
 _tab('World tab', build_world_pages);
 _tab('Mercenaries tab', build_mercenary_pages);
 report_pictures();
+if (padPlugin()) _tab('Page list for a controller', () => D2RMM.writeTxt(PAD_DIR + 'pages.txt', PAD_PAGES.join('\n') + '\n'));
+SkorbisLargeFont.finish();
+tabs_with_controller();
 // the handle pictures the pages use (made by tools/make_scrollhandle_sprites.py, shipped with this mod)
 const HANDLE_ART = ART_DIR + 'scrollhandle';
 _tab('Scroll bar handles', () => { for (const h of Object.keys(HANDLES_USED)) for (const e of ['.sprite', '.lowend.sprite']) D2RMM.copyFile(HANDLE_ART + h + e, HANDLE_ART + h + e, true); });

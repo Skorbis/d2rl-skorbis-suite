@@ -1,12 +1,12 @@
-// Skorbis UI Bundle - our settings pages for Options > Extensions.
+// Skorbis shared code (shared/plugin, copied into each bundle by tools/sync_shared.py - edit it in shared/ only).
+// Our settings pages for Options > Extensions.
 //
-// The tab belongs to the Skorbis Safeguards Bundle. Our modules still describe their settings here (SkModel::RegisterSection in
-// each Init, settings_model.h); this file publishes them as the plugin service "extensions-settings" v1 (extensions_api.h):
-// sections, rows (built anew on every call: Inventory Buttons lists the buttons of other plugins, Charm Inventory's rows depend
-// on the loader), stand-down notes, and "applied" - the tab wrote our toml, so we re-read it and call the module's apply.
-// Without the Safeguards Bundle nobody asks: the settings are in skorbis-ui-bundle.toml only.
+// The tab belongs to the Skorbis Safeguards Bundle. The modules describe their settings in their own bundle (SkModel::RegisterSection,
+// settings_model.h); this file publishes them as the plugin service "extensions-settings" v1 (extensions_api.h): sections, rows (built
+// anew on every call: some lists depend on other plugins or on the loader), stand-down notes, and "applied" - the tab wrote our toml, so
+// we re-read it and call the module's apply. Without the Safeguards Bundle nobody asks: the settings are in the bundle's toml only.
 
-#include "bundle.h"
+#include "extensions_service.h"
 #include "extensions_api.h"
 #include "settings_model.h"
 
@@ -14,23 +14,18 @@
 #include <string>
 #include <vector>
 
-// settings_model.h: our sections only read our own toml
-auto SkModelCfg(const char*, const char* section, const char* key, const char* fallback) noexcept -> std::string {
-	return SkorbisCfg(section, key, fallback);
-}
-
 namespace {
 
 const D2RL::PluginCommunicationService* Comm = nullptr;
-bool Published = false;
+SkExtBundle Bundle {};
 
 // the last items() answer: its pointers stay valid until the next call
 std::vector<SkModel::Item>             LastItems;
 std::vector<std::vector<SkExt::Opt>>   LastOpts;
 std::vector<SkExt::Item>               LastOut;
 
-auto __cdecl BundleName() noexcept -> const char* { return "Skorbis UI Bundle"; }
-auto __cdecl BundleVersion() noexcept -> const char* { return SKORBIS_BUNDLE_VERSION; }
+auto __cdecl BundleName() noexcept -> const char* { return Bundle.name; }
+auto __cdecl BundleVersion() noexcept -> const char* { return Bundle.version; }
 auto __cdecl SectionCountFn() noexcept -> std::int32_t { return SkModel::SectionCount(); }
 
 auto __cdecl SectionFn(std::int32_t i, SkExt::Section* out) noexcept -> bool {
@@ -68,7 +63,7 @@ auto __cdecl NoteFn(std::int32_t i) noexcept -> const char* {
 
 auto __cdecl AppliedFn(std::int32_t i) noexcept -> void {
 	try {
-		SkorbisCfgReload();
+		Bundle.reload();
 		SkModel::Applied(i);
 	} catch (...) {}
 }
@@ -77,7 +72,9 @@ const SkExt::Table Api {sizeof(SkExt::Table), BundleName, BundleVersion, Section
 
 }  // namespace
 
-auto ExtensionsServiceInit(const D2RL::PluginContext* context) noexcept -> bool {
+auto SkExtPublish(const D2RL::PluginContext* context, const SkExtBundle& bundle) noexcept -> bool {
+	Bundle = bundle;
+	bool published = false;
 	if (context->QueryService(&Comm) == D2RL::ServiceQueryResult::Success && D2RL::HasPluginCommunicationServiceField(Comm, D2RL::PluginCommunicationServiceRequiredSize)) {
 		D2RL::PluginCommunication::PublishServiceRequest rq {};
 		rq.structSize     = D2RL::PluginCommunication::PublishServiceRequestSize;
@@ -85,15 +82,9 @@ auto ExtensionsServiceInit(const D2RL::PluginContext* context) noexcept -> bool 
 		rq.serviceVersion = SkExt::Version;
 		rq.tableSize      = sizeof(SkExt::Table);
 		rq.table          = &Api;
-		Published = Comm->publishService(context, &rq) == D2RL::PluginCommunication::Result::Success;
+		published = Comm->publishService(context, &rq) == D2RL::PluginCommunication::Result::Success;
 	}
-	context->LogInfo(Published ? "Skorbis UI Bundle: settings published for Options > Extensions (service extensions-settings, needs the Skorbis Safeguards Bundle)."
-	                           : "Skorbis UI Bundle: service extensions-settings NOT published - no UI pages in Options > Extensions.");
-	return Published;
-}
-
-void ExtensionsApplyAll() noexcept {
-	for (int s = 0; s < SkModel::SectionCount(); ++s) {
-		try { SkModel::Applied(s); } catch (...) {}
-	}
+	context->LogInfo(published ? "Settings published for Options > Extensions (service extensions-settings, needs the Skorbis Safeguards Bundle)."
+	                           : "Service extensions-settings NOT published - no own pages in Options > Extensions.");
+	return published;
 }

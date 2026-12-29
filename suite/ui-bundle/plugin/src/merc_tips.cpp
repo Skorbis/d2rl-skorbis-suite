@@ -126,7 +126,9 @@ static auto CountSkills(const D2RL::PluginContext* context, D2RL::Widgets::Widge
 }
 
 static void CentreSkills(const D2RL::PluginContext* context, D2RL::Widgets::WidgetHandle panel) {
-	if (!canMove) {
+	// Skill5 stands only in our window (also in the one for a controller): the row and its middle are ours, the game's windows keep their own places
+	D2RL::Widgets::WidgetHandle title = D2RL::Widgets::InvalidHandle;
+	if (!canMove || (widgets->findWidget(context, panel, "Skill5", &title) != D2RL::Widgets::Result::Success && widgets->findWidget(context, panel, "Title", &title) != D2RL::Widgets::Result::Success)) {
 		return;
 	}
 	D2RL::Widgets::WidgetHandle skill[MaxSkills] {};
@@ -272,8 +274,8 @@ static void FillSkillTips(const D2RL::PluginContext* context, D2RL::Widgets::Wid
 	}
 }
 
-// The Physical Resistance row (title + value) of the tall merc window stands outside the screen (data mod, shared block, so the Merc
-// Bundle alone shows no empty row): it comes in under Fire's title and value.
+// The Physical Resistance row (title + value) of the tall merc window stands outside the screen (data mod, shared block): it comes in under
+// Fire's title and value. Without this bundle the Merc Bundle's plugin does it (merc_window.cpp).
 static void PlacePdrRow(const D2RL::PluginContext* context, D2RL::Widgets::WidgetHandle panel) {
 	static const char* const Row[2][2] = { { "SkorbisMercPhysResistTitle", "FireResistanceTitle" }, { "SkorbisMercPhysResistText", "FireText" } };
 	if (!canMove) return;

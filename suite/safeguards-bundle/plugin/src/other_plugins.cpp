@@ -21,13 +21,15 @@
 // Skorbis' own other bundles (author Skorbis, a [bundle] section in their toml) are no "other plugins": each gets its own group like
 // the UI Bundle - [bundle] enabled = the group's box, every other section = a module (enabled = its box, the comment above the
 // section = its short text, "# default x" behind a value = what the Default profile sets). They read their toml live, so only a
-// key whose comment says "restart" gets the red *. The UI Bundle itself hands its pages over through its service (ext_link.cpp).
+// key whose comment says "restart" gets the red *. A bundle that hands its pages over through the settings service gets them from there
+// (ext_link.cpp), like the UI Bundle.
 //
 // Toml copies (SkConfigCopy, sk_toml.cpp): every config we write is also copied to Saved Games\Diablo II Resurrected\mods\<mod>\
 // Skorbis\config-copies\ - the aaa-plugin-settings-guard plugin (loads first, A-Z) puts a copy back when a D2RMM Install wiped it.
 
 #include "safeguards.h"
 #include "settings_model.h"
+#include "statbook_fontw.inc"   // ExocetW
 
 #ifdef _WIN32
 #include <windows.h>
@@ -165,19 +167,24 @@ auto Pretty(const std::string& key) -> std::string {   // "inject_inventory_butt
 	if (!s.empty()) s[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(s[0])));
 	return s;
 }
-// text wrapped at 58 characters (more runs off the page), at most 4 rows
+// text in rows that end before the scroll bar (1035 units = the box in mod.js, measured as in options_tab.cpp), at most 5 of them
+auto TooWide(const std::string& row) -> bool {
+	int em = 0;
+	for (const char c : row) em += ExocetW[c >= 32 && c <= 126 ? c - 32 : 0];
+	return em * 0.0335 > 1030;
+}
 auto WrapRows(const std::string& all) -> std::vector<std::string> {
 	std::vector<std::string> out;
 	std::string cur;
 	std::size_t at = 0;
-	while (at < all.size() && out.size() < 4) {
+	while (at < all.size() && out.size() < 5) {
 		std::size_t sp = all.find(' ', at);
 		const std::string word = all.substr(at, sp == std::string::npos ? std::string::npos : sp - at);
 		at = sp == std::string::npos ? all.size() : sp + 1;
-		if (!cur.empty() && cur.size() + 1 + word.size() > 58) { out.push_back(cur); cur.clear(); }
+		if (!cur.empty() && TooWide(cur + " " + word)) { out.push_back(cur); cur.clear(); }
 		cur += (cur.empty() ? "" : " ") + word;
 	}
-	if (!cur.empty() && out.size() < 4) out.push_back(cur);
+	if (!cur.empty() && out.size() < 5) out.push_back(cur);
 	return out;
 }
 // notes: the comment lines (without "#")
@@ -386,6 +393,12 @@ auto OtherPluginsScan() noexcept -> bool {
 			for (const auto& p : Plugins) {
 				const std::string text = ReadFile(CfgPath(p.id));
 				ParseInto(p.id, text);
+				// a Skorbis bundle with the settings service: its own group, whatever its toml looks like (an old one may have no [bundle] section)
+				if (p.author == "Skorbis" && ExtLinkOtherBundle(p.id.c_str(), static_cast<int>(SkModel::Groups().size()))) {
+					SkModel::Groups().push_back({p.name, p.id});
+					names += " " + p.id + " (own group, through its service)";
+					continue;
+				}
 				if (IsOwnBundle(p, text)) {
 					const int group = static_cast<int>(SkModel::Groups().size());
 					SkModel::Groups().push_back({p.name, p.id});
@@ -418,15 +431,19 @@ auto OtherPluginsScan() noexcept -> bool {
 				SkModel::RegisterSection(s);
 				names += " " + p.id;
 			}
+			SharedPagesReload();
+			SharedPagesRegister();
 			Log(std::to_string(Plugins.size()) + " found:" + names);
-			return !Plugins.empty();
+			return true;
 		}
+		SharedPagesReload();
 		for (const auto& p : Plugins) ParseInto(p.id, ReadFile(CfgPath(p.id)));   // the values may have changed (other tools, his own writes)
 	} catch (...) {}
 	return false;
 }
 
 auto OtherCfg(const char* file, const char* section, const char* key, const char* fallback) noexcept -> std::string {
+	if (SharedPagesIs(file)) return SharedPagesValue(fallback);
 	try {
 		std::lock_guard<std::mutex> g(Lock);
 		if (auto f = Cache.find(file); f != Cache.end())
@@ -437,11 +454,13 @@ auto OtherCfg(const char* file, const char* section, const char* key, const char
 }
 
 auto OtherCfgSet(const char* file, const char* section, const char* key, const std::string& value, bool quoted) noexcept -> bool {
+	if (SharedPagesIs(file)) return false;   // the loader's own file: only SharedPagesSet writes it
 	try {
 		std::lock_guard<std::mutex> g(Lock);
 		const auto path = CfgPath(file);
 		if (path.empty()) return false;
-		const std::string text = ReadFile(path);
+		std::string text;
+		if (SkTomlFile(path, text) == SkFile::Unreadable) { Log(std::string(file) + ".toml could not be read, so [" + section + "] " + key + " was not written"); return false; }
 		std::error_code ec;
 		if (!text.empty()) std::filesystem::copy_file(path, std::filesystem::path(path).concat(L".bak"), std::filesystem::copy_options::overwrite_existing, ec);
 		const std::string out = SkTomlSet(text, section, key, value, quoted ? 1 : 0);

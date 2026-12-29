@@ -15,6 +15,8 @@ struct ServiceRegistry final {
     const D2RL::WidgetService* widgets{};
     const D2RL::DataTableService* dataTables{};
     const D2RL::LocalizationService* localization{};
+    const D2RL::UnitService* units{};
+    const D2RL::CombatService* combat{};
 };
 
 [[nodiscard]] bool InitializeServices(const D2RL::PluginContext* context) noexcept;

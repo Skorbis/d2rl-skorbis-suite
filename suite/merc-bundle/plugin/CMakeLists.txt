@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.29)
-project(SkorbisMercBundle VERSION 0.9.0 LANGUAGES CXX RC)
+project(SkorbisMercBundle VERSION 0.5.0 LANGUAGES CXX RC)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -20,11 +20,14 @@ add_library(SkorbisMercBundle SHARED
 	src/merc_skills.cpp
 	src/merc_auras.cpp
 	src/merc_distance.cpp
+	src/merc_town.cpp
 	src/merc_warcries.cpp
 	src/merc_weapons.cpp
+	src/merc_window.cpp
 	src/several_mercs.cpp
 	src/several_ui.cpp
 	src/several_menu.cpp
+	src/several_pad.cpp
 	src/merc_store.cpp
 	src/sk_item_bytes.cpp
 	src/skill_icons.cpp

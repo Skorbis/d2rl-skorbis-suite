@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.29)
-project(SkorbisSafeguardsBundle VERSION 0.3.0 LANGUAGES CXX RC)
+project(SkorbisSafeguardsBundle VERSION 0.4.0 LANGUAGES CXX RC)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -25,16 +25,22 @@ endif()
 
 # Options > Extensions - the settings of every plugin in the game's Options window (needs D2RLoader 1.4.2+).
 # sk_*.cpp, settings_model.h, settings_palette.inc, statbook_fontw.inc, extensions_api.h,
-# merc_list_api.h, item_art.inc = copies of shared/plugin (tools/sync_shared.py).
+# merc_list_api.h, inventory_slots_api.h, item_art.inc = copies of shared/plugin (tools/sync_shared.py).
 add_library(SkorbisSafeguards SHARED
 	src/main.cpp
 	src/ext_link.cpp
 	src/options_tab.cpp
 	src/other_plugins.cpp
+	src/shared_pages.cpp
 	src/sk_input.cpp
 	src/sk_toml.cpp
 	src/sk_item_bytes.cpp
 	src/vault.cpp
+	src/vault_in.cpp
+	src/vault_disk.cpp
+	src/vault_armory.cpp
+	src/vault_button.cpp
+	src/vault_row.cpp
 	src/vault_rescue.cpp
 	src/vault_window.cpp
 	src/skorbis_safeguards.rc

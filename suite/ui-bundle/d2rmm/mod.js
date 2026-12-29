@@ -2,6 +2,10 @@
 // Every feature EDITS the game files it needs (read -> change -> write), so it also works on top of other D2RMM mods.
 // Each feature has its own on/off option in mod.json.
 
+// The plugin: in the release its DLL is in this mod's folder (d2rloader\plugins), so one folder is the whole bundle. D2RMM installs it
+// with the mod. No such folder here (a build from source, the DLL is on D2RMM's Plugins tab) = nothing is copied.
+D2RMM.copyFile('d2rloader\\plugins', '..\\..\\d2rloader\\plugins', true);
+
 // Top-level child of a layout by name (first match).
 function findChild(layout, name) {
   return (layout.children || []).find((c) => c && c.name === name);
@@ -13,6 +17,9 @@ function copyArt(name) {
   D2RMM.copyFile(ART + name + '.sprite', ART + name + '.sprite', true);
   D2RMM.copyFile(ART + name + '.lowend.sprite', ART + name + '.lowend.sprite', true);
 }
+
+// the red lines, rows and arrow the plugin colours for a search colour of one's own (tools/gen_note_letters.py)
+function copyOwnLines() { [4, 8, 16, 32, 64, 128, 256, 512].map((w) => 'sl_ln_' + w).concat(['sl_row_256', 'sl_row_512']).forEach(copyArt); }
 
 // Move a widget down by dy (only when its rect is a plain {x, y} object, not a $variable).
 function shiftY(widget, dy) {
@@ -214,7 +221,7 @@ function mercSkillTips(L) {
     const w = findChild(L, 'Skill' + i);
     const r = w && w.fields && w.fields.rect;
     if (!r || typeof r.y !== 'number' || findChild(L, 'SkorbisMercSkill' + i + 'Tip')) continue;
-    L.children.splice(L.children.indexOf(w) + 1, 0, hoverArea('SkorbisMercSkill' + i + 'Tip', { x: -6000, y: r.y, width: 78, height: 78 }, 'Skill'));
+    L.children.splice(L.children.indexOf(w) + 1, 0, hoverArea('SkorbisMercSkill' + i + 'Tip', { x: -6000, y: r.y, width: Math.round(130 * (r.scale || 1)), height: Math.round(130 * (r.scale || 1)) }, 'Skill'));
   }
 }
 
@@ -305,16 +312,16 @@ function characterWindow() {
   const box = [];
   ['Fire', 'Cold', 'Lightning', 'Poison'].forEach((e, row) => {
     const t = res[e + 'ResistanceTitle'], v = res[e + 'Text'];
-    if (t) { t.fields.rect = { x: COL.left.title, y: ROWS[row], width: 319, height: 58 }; box.push(t); }
-    if (v) { v.fields.rect = { x: COL.left.value, y: ROWS[row], width: 153, height: 58 }; box.push(v); }
+    if (t) { t.fields.rect = { x: COL.right.title, y: ROWS[row], width: 319, height: 58 }; box.push(t); }
+    if (v) { v.fields.rect = { x: COL.right.value, y: ROWS[row], width: 153, height: 58 }; box.push(v); }
   });
   // names stay as Stat Tooltips expects them
-  [['PhysResist', 'skPhysicalResist', 'skTipPhysicalResist', 'left', 4],
-    ['MoveSpeed', 'skMovementSpeed', 'skTipMovementSpeed', 'right', 0],
-    ['AttackSpeed', 'skAttackSpeed', 'skTipAttackSpeed', 'right', 1],
-    ['CastRate', 'skCastSpeed', 'skTipCastRate', 'right', 2],
-    ['HitRecovery', 'skHitRecovery', 'skTipHitRecovery', 'right', 3],
-    ['BlockRate', 'skBlockRecovery', 'skTipBlockRate', 'right', 4],
+  [['PhysResist', 'skPhysicalResist', 'skTipPhysicalResist', 'right', 4],
+    ['MoveSpeed', 'skMovementSpeed', 'skTipMovementSpeed', 'left', 0],
+    ['AttackSpeed', 'skAttackSpeed', 'skTipAttackSpeed', 'left', 1],
+    ['CastRate', 'skCastSpeed', 'skTipCastRate', 'left', 2],
+    ['HitRecovery', 'skHitRecovery', 'skTipHitRecovery', 'left', 3],
+    ['BlockRate', 'skBlockRecovery', 'skTipBlockRate', 'left', 4],
   ].forEach(([base, key, tip, col, row]) => {
     box.push(fieldTitle('Skorbis' + base + 'Title', p + key, p + tip, COL[col].title, ROWS[row]));
     box.push(valueWidget('Skorbis' + base + 'Text', CHAR_STRINGS[key], COL[col].value, ROWS[row]));   // Stat Tooltips fills it
@@ -409,7 +416,7 @@ const SkorbisMercWindow = (() => {
         if (w && rowY[i] !== null && w.fields.rect && typeof w.fields.rect === 'object') w.fields.rect.y = rowY[i];
       });
     });
-    // Physical Resistance: title + value, outside the screen (x) until the UI Bundle plugin moves them under Fire's x
+    // Physical Resistance: title + value, outside the screen (x) until the plugin (UI Bundle, else Merc Bundle) moves them under Fire's x
     const fireT = findChild(L, 'FireResistanceTitle');
     if (fireT && rowY[4] !== null) {
       const t = JSON.parse(JSON.stringify(fireT));
@@ -447,10 +454,60 @@ const SkorbisMercWindow = (() => {
     D2RMM.writeJson(PATH, L);
     copyArt('merc_panel_ui');
     copyArt('merc_sidebartop');
+    buildPad();
     return true;
   }
 
-  return { PATH, SKILLS, build };
+  // The game's window for a controller keeps its place, width, letters and skill icons. New: the slots stand as in the window above (closer
+  // together, room for the other gear), the bar with the name is lower, five rows of values on both sides, room for the Merc Bundle's bar below.
+  // Picture pad_merc and its numbers: merc-bundle/tools/make_controller_doll.py. Slots, bar and hover areas come from the two mods.
+  const PAD_FILES = ['controller\\hirelinginventorypanelhd.json', 'controller\\pc\\handheld\\hirelinginventorypanelhd.json'];
+  const PAD_SLOTS = { head: { x: 553, y: 26 }, torso: { x: 553, y: 246 }, right_arm: { x: 179, y: 50 }, left_arm: { x: 931, y: 50 } };
+  const PAD_Y = { CharacterName: 665, XpProgress: 774, HireTypeText: 770, Skill0: 713, Skill1: 713, Skill2: 713 };
+  const PAD_ROWS = { top: 876, step: 88 };
+  const PAD_LINES = [['HPTitle', 'HPStat', 'FireResistanceTitle', 'FireText'], ['StrengthTitle', 'StrengthStat', 'ColdResistanceTitle', 'ColdText'],
+    ['DexTitle', 'DexStat', 'LightningResistanceTitle', 'LightningText'], ['DamageTitle', 'Damage', 'PoisonResistanceTitle', 'PoisonText'], ['ArmorClassTitle', 'ArmorClass']];
+  function buildPad() {
+    const M = D2RMM.readJson(PATH), copy = (w) => JSON.parse(JSON.stringify(w));
+    let done = 0;
+    PAD_FILES.forEach((file) => {
+      const path = 'global\\ui\\layouts\\' + file, L = D2RMM.readJson(path);
+      const names = ['Background', ...Object.keys(PAD_SLOTS).map((n) => 'slot_' + n), ...Object.keys(PAD_Y), ...PAD_LINES.reduce((all, line) => all.concat(line), [])];
+      const rectOf = (n) => ((findChild(L, n) || {}).fields || {}).rect;
+      if (!L.fields || L.fields.rect !== '$ConsoleLeftPanelRect' || !findChild(L, 'Background') || names.slice(1).some((n) => !rectOf(n) || typeof rectOf(n).y !== 'number')) {
+        console.warn('Mercenary window: another mod changed ' + file + ', left as it is.');
+        return;
+      }
+      findChild(L, 'Background').fields.filename = 'PANEL\\Skorbis\\Pad_Merc';
+      Object.keys(PAD_SLOTS).forEach((n) => Object.assign(rectOf('slot_' + n), PAD_SLOTS[n]));
+      Object.keys(PAD_Y).forEach((n) => { rectOf(n).y = PAD_Y[n]; });
+      PAD_LINES.forEach((line, i) => line.forEach((n) => { rectOf(n).y = PAD_ROWS.top + PAD_ROWS.step * i + (i < 4 && line.indexOf(n) > 1 ? 11 : 8); }));
+      // two weapons = two values of Damage. The game puts them at the upper and the lower edge of 65, so larger letters come closer together and lie on
+      // each other. Here the middle of each line stands where it is with the normal letters, whatever their size.
+      [['DamageStatTop', -21], ['DamageStatBottom', 11]].forEach(([n, y]) => {
+        const w = findChild(findChild(L, 'Damage'), n), f = (w && w.fields) || {};
+        if (!f.rect || f.rect.y !== -5 || f.rect.height !== 65 || !f.style || typeof f.style !== 'object') return;
+        f.rect.y = y;
+        f.style.alignment = Object.assign({}, f.style.alignment, { v: 'center' });
+      });
+      // Physical Resistance: the fifth row on the right, outside the screen until the UI Bundle plugin brings it in
+      [['SkorbisMercPhysResistTitle', 'FireResistanceTitle'], ['SkorbisMercPhysResistText', 'FireText']].forEach(([name, like]) => {
+        const from = findChild(M, name);
+        if (!from || findChild(L, name)) return;
+        const w = copy(findChild(L, like));
+        w.name = name;
+        w.children = copy(from.children || []);
+        w.fields.text = from.fields.text;
+        Object.assign(w.fields.rect, { x: OUTSIDE, y: PAD_ROWS.top + PAD_ROWS.step * 4 + 11 });
+        L.children.push(w);
+      });
+      D2RMM.writeJson(path, L);
+      done += 1;
+    });
+    if (done) copyArt('pad_merc');
+  }
+
+  return { PATH, SKILLS, PAD_FILES, build, buildPad };
 })();
 // ==== end shared ====
 
@@ -531,6 +588,8 @@ function statBook() {
   c.push(text('SbSearchTextO', X0 + 16, 276, X1 - X0 - 32, 50, '', st(LBL, '$FontColorOrange', 'left', 'Formal')));   // typed text
   c.push(text('SbSearchTextB', X0 + 16, 276, X1 - X0 - 32, 50, '', st(LBL, HLB, 'left', 'Formal')));   // typed text, blue
   c.push(text('SbSearchTextP', X0 + 16, 276, X1 - X0 - 32, 50, '', st(LBL, HLP, 'left', 'Formal')));   // typed text, purple
+  const own = (name, n, file) => { for (let i = 0; i < n; i++) c.push({ type: 'ImageWidget', name: name + i, fields: { rect: { x: 0, y: 0 }, filename: 'PANEL\\Skorbis\\' + file, visible: false } }); };
+  own('SbK', 48, 'nf26_41');   // typed text in an own colour: letters that are pictures
   c.push(rectW('SbDivider', X0, 340, X1 - X0, 2, [80 / 255, 68 / 255, 40 / 255, 1]));
   for (let i = 0; i < SLOTS; i++) {
     const y = Y0 + i * PITCH;
@@ -558,6 +617,10 @@ function statBook() {
     c.push({ type: 'FocusableWidget', name: 'SbTip' + i, fields: { rect: { x: X0, y: y, width: X1 - X0, height: ROWH }, tooltipString: ' ',
       tooltipStyle: { showAfterDelay: true, fontStyle: { options: { newlineHandling: 'standard' } } }, visible: false } });
   }
+  own('SbMK', 400, 'nf24_41');   // the matches in an own colour + their lines
+  own('SbUK', 75, 'sl_ln_4');
+  for (let code = 33; code < 127; code++) ['nf26_', 'nf24_'].forEach((name) => copyArt(name + code.toString(16)));
+  copyOwnLines();
   c.push(text('SbMsg', X0, Y0, X1 - X0, ROWH * 2, '', Object.assign(st(LBL, '$FontColorGray', 'center', 'Formal'), { options: { lineWrap: true } })));
   c.push({ type: 'ImageWidget', name: 'SbKnob', fields: { rect: { x: 770, y: 175 },   // 765 + (36 - 26) / 2 = centred in the groove like the game's
     filename: 'PANEL\\AdvancedCharacterSheet\\AdvancedCharacterSheet_ScrollIndicator', visible: false } });
@@ -650,6 +713,25 @@ function inventoryGrid() {
   // class rows, low + high resolution ("Amazon" and "Amazon2")
   INVENTORY_TABLES.forEach((t) => growGrid(t, 'Inventory 10x6', (r) => CLASSES.indexOf(String(r.class || '').replace(/2$/, '')) >= 0, 10, 6));
   ['inventory_background', 'inventory_classic_background', 'inventory_sidebartop'].forEach(copyArt);
+}
+
+// The four frames behind the buttons of the plugins (Stash Buttons, Inventory Buttons, inventory_slots.cpp): the plugin puts one behind a used
+// slot. The buttons themselves are the plugins' own child layouts; the inventory has room for four under its grid (98 x 98 at y 1526, x 126 / 256 / 812 / 942,
+// the outer two 8 further out with frames; the gold box stays free). They stand in the window itself and not in a child layout, because those are drawn in the order the plugins load.
+const slotFrames = (name, y) => [1, 2, 3, 4].map((n) => ({ type: 'ImageWidget', name: name + n,
+  fields: { rect: { x: -5000, y: y, width: 137, height: 98 }, filename: 'PANEL\\Skorbis\\Stash_SlotFrame', visible: false } }));
+
+// The ones in the inventory, always there (the slots are too): with or without "Inventory 10x6". Above the background and the side bar, below all
+// the rest. In both layouts: the expansion one is "basedOn" the other, but shows only the widgets it lists itself.
+function inventoryFrames() {
+  copyArt('stash_slotframe');
+  [INV_ORIG, INV_EXP].forEach((path) => {
+    const L = D2RMM.readJson(path);
+    if (findChild(L, 'SkInvFrame1')) return;
+    const at = ['SkorbisSideBarTop', 'RightHinge', 'background'].map((n) => L.children.indexOf(findChild(L, n))).find((i) => i >= 0);
+    L.children.splice(at === undefined ? 0 : at + 1, 0, ...slotFrames('SkInvFrame', 1526));
+    D2RMM.writeJson(path, L);
+  });
 }
 
 // ---- Horadric Cube 6x6 (3x4 -> 6x6, wider redrawn window). Needs Stash 16x12: its Socketables/Materials tabs show the same cube grid.
@@ -755,7 +837,7 @@ function stashGrid() {
 
   if (tabs && tabs.fields) tabs.fields.textStrings = [p + 'personal', p + 'shared', p + 'tabSocketables', p + 'materials'];
   const hinge = findChild(L, 'LeftHinge');
-  L.children.splice(hinge ? L.children.indexOf(hinge) + 1 : 3, 0, JSON.parse(JSON.stringify(SIDEBAR_TOP)));
+  L.children.splice(hinge ? L.children.indexOf(hinge) + 1 : 3, 0, JSON.parse(JSON.stringify(SIDEBAR_TOP)), ...slotFrames('SkSlotFrame', 1488));
 
   // Socketables: rune slots in the gems container (left 7x5 block), column by column like the gems (El, Eld, Tir, Nef, Eth down
   // the first column ... Jah, Cham, Zod in the 7th). Slots belong to item codes, not tabs.
@@ -788,11 +870,7 @@ function stashGrid() {
 const DIM_ALPHA = [40, 50, 103, 175];   // dimming layers (stash_search.cpp DimAlpha)
 // result list (stash_search.cpp LRowsN, LHeadN, LUN, XPoolN): 16 rows, 16 headings, 32 underlines; pools per list colour
 const SL = { ROWS: 16, HEADS: 16, U: 32, POOL: [48, 24, 40, 24, 24, 32, 48, 48, 24, 96, 96, 24, 40, 96] };   // orange 48 (16 rune rows = 32 pieces)
-const SS_PALETTE = [[215, 215, 215], [199, 179, 119], [0, 255, 0], [255, 255, 100], [110, 110, 255], [255, 168, 0], [220, 90, 70], [110, 110, 110],
-  [255, 140, 140], [255, 190, 120], [255, 235, 160], [180, 240, 140], [140, 230, 200], [150, 215, 255], [180, 170, 255], [230, 160, 255],
-  [230, 60, 60], [240, 130, 30], [230, 200, 40], [90, 200, 60], [40, 190, 160], [60, 150, 240], [120, 100, 240], [200, 80, 220],
-  [150, 30, 30], [160, 80, 20], [150, 130, 30], [40, 120, 40], [20, 110, 100], [30, 80, 160], [70, 50, 150], [120, 40, 130],
-  [255, 255, 255], [170, 170, 170], [120, 120, 120], [80, 80, 80], [160, 130, 90], [120, 95, 60], [196, 156, 100], [240, 220, 180]];
+let stashSearchParts = null;   // the same widgets go into the stash of the controller (padStashSearch)
 function stashSearch() {
   const L = D2RMM.readJson(STASH_PATH);
   if (findChild(L, 'SsBar')) {
@@ -832,10 +910,13 @@ function stashSearch() {
   const exb = (size, color, h) => ({ pointSize: size, fontColor: color, fontFace: 'Exocet', alignment: { h: h || 'left', v: 'center' },
     dropShadow: '$DefaultDropShadow', options: { lineWrap: false } });
   const HLB = rgb([130, 197, 255]), HLP = rgb([190, 100, 255]);
+  // an own search colour (not orange, blue or purple): letters, lines and the marked row are pictures too, pools ending in K
+  const letters = (name, n, file) => { for (let i = 0; i < n; i++) c.push(img(name + i, 0, 0, file || 'nl26_41')); };
   c.push(text('SsBarG', 585, 1433, 540, 58, 'Search Items...', exb(26, PH)));
   c.push(text('SsBarTO', 585, 1433, 540, 58, '', exb(26, ORANGE)));
   c.push(text('SsBarTB', 585, 1433, 540, 58, '', exb(26, HLB)));
   c.push(text('SsBarTP', 585, 1433, 540, 58, '', exb(26, HLP)));
+  letters('SsBarK', 32);
   c.push(text('SsBarX', 1136, 1433, 40, 58, 'x', exb(26, rgb([200, 200, 200]), 'center')));
   // Shared tab pop-up: search box
   // 663 x 70 right above the page bar (sp_box = the grid box look); typed = the result list (Sl*) grows up from it; nothing typed =
@@ -846,22 +927,24 @@ function stashSearch() {
   c.push(text('SsPInTO', 562, 1335, 585, 70, '', exb(26, ORANGE)));
   c.push(text('SsPInTB', 562, 1335, 585, 70, '', exb(26, HLB)));
   c.push(text('SsPInTP', 562, 1335, 585, 70, '', exb(26, HLP)));
+  letters('SsPInK', 32);
   c.push(text('SsPInX', 1157, 1335, 40, 70, 'x', exb(26, rgb([200, 200, 200]), 'center')));
   // Stash Navigation > Shared Page Grid: the gap
   // between Stash and Inventory. Search box 465 x 70 at 1745,190; cells 150 x 131, pitch 151 x 132, 3 x 11 from 1745,262 (last row
   // flush with the stash bottom 1713; all 6 units UP = box 184, cells from 256, bottom 1707 =
   // the stash frame's bottom line, measured in game); thin scroll bar at 2200 (all 8 units left, even gaps to both windows). All text Exocet pointSize 26
-  // = the page bar "Page 36 / 99". Text has no colour codes -> a pool of text widgets per note colour (number + note in the page
-  // colour, default page-bar gold). Design: Unique OC's Stash Page Grid (look only, none of his code or art).
+  // = the page bar "Page 36 / 99". A text box has one colour -> gold and grey as text, other colours in letters (number + note in
+  // the page colour, default page-bar gold). Design: Unique OC's Stash Page Grid (look only, none of his code or art).
   const SG = { X: 1745, Y: 256, CW: 150, CH: 131, PX: 151, PY: 132, N: 33, ROWS: 12 };
   const ex = (size, color, h) => ({ pointSize: size, fontColor: color, fontFace: 'Exocet', alignment: { h: h || 'center', v: 'center' },
     dropShadow: '$DefaultDropShadow', options: { lineWrap: false } });
-  c.push({ type: 'FocusableWidget', name: 'SgCatch', fields: { rect: { x: 1742, y: 180, width: 471, height: 1527 }, visible: false } });
+  c.push({ type: 'FocusableWidget', name: 'SgCatch', fields: { rect: { x: -6000, y: 180, width: 471, height: 1527 }, visible: false } });   // the plugin puts it under the grid; hidden it would still take clicks
   c.push(img('SgBox', 1745, 184, 'sg_box'));
   c.push(text('SgBoxG', 1763, 184, 420, 70, 'Search Pages...', ex(26, PH, 'left')));
   c.push(text('SgBoxTO', 1763, 184, 400, 70, '', ex(26, ORANGE, 'left')));
   c.push(text('SgBoxTB', 1763, 184, 400, 70, '', ex(26, HLB, 'left')));
   c.push(text('SgBoxTP', 1763, 184, 400, 70, '', ex(26, HLP, 'left')));
+  letters('SgBoxK', 32);
   c.push(text('SgBoxX', 2164, 184, 40, 70, 'x', ex(26, rgb([200, 200, 200]), 'center')));
   for (let i = 0; i < SG.N; i++) c.push(img('SgCell' + i, 0, 0, 'sg_cell'));
   // a page with no items and no note fades out (black over the cell)
@@ -872,12 +955,11 @@ function stashSearch() {
   c.push(img('SgCurB', 0, 0, 'sg_cur'));
   c.push(rect('SgGr', 2200, 256, 10, 1451, [20, 18, 14]));
   c.push(rect('SgKn', 2202, 256, 6, 100, [199, 179, 119]));
-  // colour pools: N = numbers + notes (26, centred), S = long notes (21, centred), L = result notes (26, left)
-  SS_PALETTE.forEach((col, k) => {
-    const gold = k === 1;
-    for (let i = 0; i < (gold ? 48 : k === 7 ? 36 : 10); i++) c.push(text('SgN' + k + '_' + i, 0, 0, 150, 44, '', ex(26, rgb(col), 'center')));
-    for (let i = 0; i < (gold ? 16 : 6); i++) c.push(text('SgS' + k + '_' + i, 0, 0, 150, 40, '', ex(21, rgb(col), 'center')));
-  });
+  // numbers + notes in gold and grey are text; every other colour is written with letters that are pictures (plugin LetterText, tools/gen_note_letters.py)
+  for (let i = 0; i < 48; i++) c.push(text('SgNG' + i, 0, 0, 150, 44, '', ex(26, GOLD, 'center')));
+  for (let i = 0; i < 36; i++) c.push(text('SgNY' + i, 0, 0, 150, 44, '', ex(26, rgb([110, 110, 110]), 'center')));
+  for (let i = 0; i < 16; i++) c.push(text('SgSG' + i, 0, 0, 150, 40, '', ex(21, GOLD, 'center')));
+  letters('SgK', 440);
   for (let i = 0; i < SG.N; i++) c.push(text('SgCnt' + i, 0, 0, 150, 28, '', ex(18, rgb([150, 150, 150]), 'center')));   // grey item count
   // result list (one for the grid box, the Personal bar and the pop-up):
   // black 75 % background, game item-hover green (fill 9,28,6 + lines 20,38,16, measured in game), headings + dividers,
@@ -894,12 +976,8 @@ function stashSearch() {
   c.push(img('SpCur', 0, 0, 'sp_cur'));
   c.push(rect('SpGr', 0, 0, 6, 100, [40, 36, 28]));
   c.push(rect('SpKn', 0, 0, 6, 40, [199, 179, 119]));
-  SS_PALETTE.forEach((col, k) => {
-    for (let i = 0; i < (k === 1 ? 16 : 4); i++) {
-      c.push(text('SpN' + k + '_' + i, 0, 0, 208, 40, '', ex(26, rgb(col), 'center')));
-      c.push(text('SpS' + k + '_' + i, 0, 0, 208, 36, '', ex(21, rgb(col), 'center')));
-    }
-  });
+  for (let i = 0; i < 16; i++) c.push(text('SpNG' + i, 0, 0, 208, 40, '', ex(26, GOLD, 'center')), text('SpSG' + i, 0, 0, 208, 36, '', ex(21, GOLD, 'center')));
+  letters('SpK', 272);
   c.push(text('SsPHint', 0, 0, 190, 38, '', ex(21, PH, 'right')));   // "16 of 99" beside the heading
   for (let i = 0; i < 16; i++) c.push(text('SpCnt' + i, 0, 0, 208, 32, '', ex(18, rgb([150, 150, 150]), 'center')));
   c.push(rect('SlHov', 0, 0, 880, 51, [9, 28, 6]));
@@ -910,6 +988,7 @@ function stashSearch() {
     ['T', 'B', 'L', 'R'].forEach((k) => c.push(rect('SlSel' + key + k, 0, 0, 2, 2, line)));
     c.push(img('SlSel' + key + 'A', 0, 0, arrow));
   });
+  letters('SlSelK', 12, 'sl_row_512');
   c.push(rect('SlGr', 0, 0, 6, 100, [40, 36, 28]));
   c.push(rect('SlKn', 0, 0, 6, 40, [199, 179, 119]));
   for (let i = 0; i < SL.HEADS; i++) {
@@ -917,14 +996,15 @@ function stashSearch() {
     c.push(rect('SlDiv' + i, 0, 0, 600, 2, [110, 92, 52], 150));
   }
   c.push(text('SlNone', 0, 0, 600, 51, '', ex(21, PH, 'left')));
-  SS_PALETTE.forEach((col, k) => {
-    for (let i = 0; i < (k === 1 ? 20 : 6); i++) c.push(text('SgL' + k + '_' + i, 0, 0, 300, 51, '', ex(26, rgb(col), 'left')));
-  });
+  for (let i = 0; i < 20; i++) c.push(text('SgLG' + i, 0, 0, 300, 51, '', ex(26, GOLD, 'left')));
+  letters('SgLK', 288);
   // list text pools (plugin XPoolN): quality colours, detail grey, separator, match blue / orange, red, gold, match purple
   SL_COLOURS.forEach((col, k) => {
     for (let i = 0; i < SL.POOL[k]; i++) c.push(text('SlX' + k + '_' + i, 0, 0, 300, 51, '', ex(26, col, 'left')));
   });
   SEARCH.forEach(([key, line]) => { for (let i = 0; i < SL.U; i++) c.push(rect('SlU' + key + '_' + i, 0, 0, 40, 2, line)); });
+  letters('SlMK', 480);
+  letters('SlUK', 96, 'sl_ln_4');
   for (let i = 0; i < SL.ROWS; i++) c.push(tip('SlTip' + i, 0, 0, 880, 51));
   // preview box: the hovered item's tooltip text (colour codes kept), black 75 %, beside the list (sized by the plugin)
   c.push(rect('SlPvBg', 0, 0, 600, 400, [0, 0, 0], 230));
@@ -937,32 +1017,36 @@ function stashSearch() {
     for (let i = 0; i < 48; i++) c.push(text('SlPvH' + key + '_' + i, 0, 0, 300, 51, '', ex(26, rgb(line), 'left')));
     for (let i = 0; i < 24; i++) c.push(rect('SlPvU' + key + '_' + i, 0, 0, 40, 2, line));
   });
+  letters('SlPvK', 288);
+  letters('SlPvUK', 72, 'sl_ln_4');
   c.push(text('SlPv', 0, 0, 600, 400, '', { pointSize: 26, fontColor: WHITE, fontFace: 'Exocet', alignment: { h: 'center', v: 'center' },
     dropShadow: '$DefaultDropShadow', options: { lineWrap: false, newlineHandling: 'standard' } }));
-  // note editor (panel art has the field + the 40 swatches)
-  // note editor, design B (Skorbis' pick): page-cell look - a live page cell (number +
-  // note in the picked colour) top left, title + input box beside it, the 40 swatches (in the panel art), Save / Clear cell tiles
-  c.push(img('SsNote', 0, 0, 'sn_panel'));
-  c.push(img('SsNCell', 0, 0, 'sg_cell'));
-  c.push(img('SsNCur', 0, 0, 'sg_cur'));
-  c.push(img('SsNBox', 0, 0, 'sn_box'));
-  c.push(text('SsNTitle', 0, 0, 272, 40, '', ex(21, GOLD, 'left')));
-  c.push(text('SsNHint', 0, 0, 244, 70, 'Type a note...', ex(26, PH, 'left')));
-  c.push(img('SsNSel', 0, 0, 'sn_sel'));
-  c.push(img('SsNSave', 0, 0, 'sn_btn_lit'));
-  c.push(img('SsNClear', 0, 0, 'sn_btn'));
-  c.push(text('SsNSaveL', 0, 0, 212, 66, 'Save', ex(26, GOLD, 'center')));
-  c.push(text('SsNClearL', 0, 0, 212, 66, 'Clear', ex(26, rgb([200, 200, 200]), 'center')));
-  SS_PALETTE.forEach((col, k) => {
-    c.push(text('SsNT' + k, 0, 0, 244, 70, '', ex(26, rgb(col), 'left')));     // typed text in the input box
-    c.push(text('SsNPN' + k, 0, 0, 150, 44, '', ex(26, rgb(col), 'center')));  // live cell: page number
-    c.push(text('SsNPT' + k, 0, 0, 150, 44, '', ex(26, rgb(col), 'center')));  // live cell: note
+  // page notes: the colour window (shared/plugin/colour_window.h, the same as in Options > Extensions) with the page cell and the note where that one
+  // has before / now. It waits far left; the red pictures get their colour from the plugin.
+  const NX = -6000, small = (name, x, y, t) => text(name, NX + x, y, 440, 42, t, ex(21, GOLD, 'left')), mid = (name, x, y, w, h, color, align) => text(name, NX + x, y, w, h, '', ex(26, color, align));
+  c.push(img('CpBg', NX, 0, 'set_cp_bg'));
+  c.push(text('CpTitle', NX + 20, 8, 1020, 66, '', ex(34, GOLD, 'center')));
+  c.push(small('CpGame', 34, 84, "The game's colours"), small('CpMore', 34, 284, 'More colours'), small('CpOwn', 500, 84, 'Own colour'), mid('CpName', 34, 488, 440, 50, WHITE, 'left'));
+  ['R', 'G', 'B'].forEach((t, k) => {
+    const cy = 163 + k * 66;
+    c.push(text('CpCh' + k, NX + 500, cy - 24, 40, 48, t, ex(26, GOLD, 'left')));
+    c.push(img('CpBase' + k, NX + 566, cy - 11, 'set_cp_bar'), img('CpRamp' + k, NX + 566, cy - 11, 'set_cp_ramp'), img('CpKnob' + k, NX + 566, cy - 20, 'set_cp_knob'));
+    c.push(mid('CpNum' + k, 940, cy - 21, 98, 42, WHITE, 'center'));
   });
+  c.push(img('SsNCell', 0, 0, 'sg_cell'), img('SsNCur', 0, 0, 'sg_cur'), img('SsNBox', 0, 0, 'set_cp_field'));
+  c.push(text('SsNLabel', 0, 0, 300, 42, 'Note', ex(21, GOLD, 'left')), text('SsNHint', 0, 0, 328, 70, 'Type a note...', ex(26, PH, 'left')));
+  c.push(img('CpBtnHi', NX + 500, 490, 'set_cp_btn'));
+  ['Clear', 'Cancel', 'Save'].forEach((t, i) => c.push(text('CpBtn' + i, NX + 500 + i * 180, 490, 166, 46, t, ex(26, WHITE, 'center'))));
+  c.push(img('CpSel', NX, 0, 'set_cp_sel'), img('CpHov', NX, 0, 'set_cp_hov'));
+  letters('SsNK', 44);
   L.children.push(...c);
+  stashSearchParts = c;
   D2RMM.writeJson(STASH_PATH, L);
   [1116, 880].forEach((w) => [100, 64, 32, 16, 8, 4, 2, 1].forEach((h) => copyArt('sl_bg_' + w + '_' + h)));
-  ['sn_panel', 'sn_box', 'sn_btn', 'sn_btn_lit', 'sn_sel', 'sl_sel_arrow', 'sl_sel_arrow_o', 'sl_sel_arrow_p', 'ss_bar', 'ss_belt', 'sg_box', 'sg_cell', 'sg_cur', 'sg_match',
+  ['set_cp_bg', 'set_cp_sel', 'set_cp_hov', 'set_cp_bar', 'set_cp_ramp', 'set_cp_knob', 'set_cp_btn', 'set_cp_field', 'sl_sel_arrow', 'sl_sel_arrow_o', 'sl_sel_arrow_p', 'sl_sel_arrow_r', 'sl_ln_v', 'ss_bar', 'ss_belt', 'sg_box', 'sg_cell', 'sg_cur', 'sg_match',
     'sp_box', 'sp_cell', 'sp_cur'].forEach(copyArt);
+  for (let code = 33; code < 127; code++) ['nl26_', 'nl21_'].forEach((name) => copyArt(name + code.toString(16)));
+  copyOwnLines();
 }
 
 // ---------------------------------------------------------------------------------------
@@ -981,7 +1065,7 @@ function findDeep(node, name) {
   return null;
 }
 
-// Belt Notches: 16 image widgets SkNotch00-15 right after the Belt; sprites notch_<dot|barh|barv>_<c|h><nn> / _other / _empty
+// Belt Notches: 16 image widgets SkNotch00-15 right after the Belt; sprites notch_<dot|barh|barv>_<fill|ring> / _other / _empty
 // (tools/gen_notch_sprites.py), the plugin picks one per slot.
 // Feature: skill key bar, 6 per row. With "Display Active Skill Bindings" on, the game draws the bound skills in a row above
 // the HUD (HUDPanelHD: skillsOnRow per row, more rows go UP; SkillBindTemplate = where the row starts, x 690, 0.9 scale =
@@ -1001,11 +1085,8 @@ function beltNotches() {
   for (const s of ['dot', 'barh', 'barv']) {
     copyArt('notch_' + s + '_other');
     copyArt('notch_' + s + '_empty');
-    for (let i = 0; i < 40; i++) {
-      const n = String(i).padStart(2, '0');
-      copyArt('notch_' + s + '_c' + n);
-      copyArt('notch_' + s + '_h' + n);
-    }
+    copyArt('notch_' + s + '_fill');   // red: the plugin gives them the colour of the setting
+    copyArt('notch_' + s + '_ring');
   }
   const L = D2RMM.readJson(HUD_PANEL_PATH);
   L.children = (L.children || []).filter((w) => !(w.name || '').startsWith('SkNotch'));
@@ -1020,6 +1101,103 @@ function beltNotches() {
   }
   if (at < 0) console.warn('Belt notches: no Belt in hudpanelhd.json - notches added at the end.');
   L.children.splice(at < 0 ? L.children.length : at + 1, 0, ...notches);
+  D2RMM.writeJson(HUD_PANEL_PATH, L);
+}
+
+// Game Timer: one more line in the map text (HUDWarnings stacks its children): below the game's gold text, above the terror zone
+// lines. Same look as InfoText. Hidden until the plugin fills it.
+const HUD_WARNINGS_PATH = 'global\\ui\\layouts\\hudwarningshd.json';
+
+function gameTimer() {
+  const L = D2RMM.readJson(HUD_WARNINGS_PATH);
+  L.children = (L.children || []).filter((w) => w.name !== 'SkGameTimerWrapper');
+  const at = L.children.findIndex((w) => w.name === 'InfoTextWrapper');
+  if (at < 0) { console.warn('Game timer: InfoTextWrapper not found in hudwarningshd.json - left out.'); return; }
+  L.children.splice(at + 1, 0, {
+    type: 'LayoutItemWidget', name: 'SkGameTimerWrapper',
+    // the game leaves one empty line (39) below its gold text: the timer stands in it, the empty line comes after the timer
+    fields: { minHeight: 38, marginRight: 12, marginTop: -51, marginBottom: 51 },
+    children: [{
+      type: 'TextBoxWidget', name: 'SkGameTimer',
+      fields: {
+        fitToText: true, visible: false,
+        style: {
+          pointSize: '$MediumFontSize', fontColor: '$FontColorGoldYellow',
+          alignment: { v: 'top', h: 'right' }, options: { newlineHandling: 'standard' }, spacing: { kerning: 0.9 },
+        },
+      },
+    }],
+  });
+  D2RMM.writeJson(HUD_WARNINGS_PATH, L);
+}
+
+// Automap + Game Info: room for the map in the map text (the panel stacks its children by their height; invisible ones take no
+// room) and two text boxes: SkMapInfo above the map, SkMapBelow for the rest. They are invisible until the plugin fills them.
+// The game's own text box goes into a plain widget: the plugin reads it and hides that widget (the game shows the box itself again
+// in every frame).
+function smallMap() {
+  const L = D2RMM.readJson(HUD_WARNINGS_PATH);
+  L.children = (L.children || []).filter((w) => !['SkMapSpaceTop', 'SkMapSpaceMid', 'SkMapInfoWrapper', 'SkMapBelowWrapper', 'SkMapSide'].includes(w.name));
+  const at = L.children.findIndex((w) => w.name === 'InfoTextWrapper');
+  if (at < 0) { console.warn('Automap: InfoTextWrapper not found in hudwarningshd.json - left out.'); return; }
+  const space = (name) => ({ type: 'Widget', name, fields: { visible: false, rect: { x: 0, y: 0, width: 600, height: 600 } } });
+  const text = (name, margins) => ({
+    type: 'LayoutItemWidget', name: `${name}Wrapper`,
+    fields: { visible: false, marginRight: 12, marginTop: -12, ...margins },
+    children: [{
+      type: 'TextBoxWidget', name,
+      fields: {
+        fitToText: true, visible: false,
+        style: {
+          pointSize: '$MediumFontSize', fontColor: '$FontColorGoldYellow',
+          alignment: { v: 'top', h: 'right' }, options: { newlineHandling: 'standard' }, spacing: { kerning: 0.9 },
+        },
+      },
+    }],
+  });
+  L.children.splice(at, 1, text('SkMapInfo'), space('SkMapSpaceMid'), text('SkMapBelow', { minHeight: 50, marginBottom: 12 }),
+    { type: 'Widget', name: 'SkMapGameText', fields: { rect: { x: 0, y: 0, width: 600, height: 156 } }, children: [L.children[at]] });
+  L.children.unshift(space('SkMapSpaceTop'));
+  const at0 = L.fields && L.fields.rect;   // the text ends where the map and the Mini Views end, 13 pixels (at 1440 high) from the right edge
+  if (at0 && typeof at0.x === 'number') at0.x = Math.max(at0.x, -7);
+  mapSide(L);
+  D2RMM.writeJson(HUD_WARNINGS_PATH, L);
+}
+
+// The terror zone lines and the warnings (hostile player, worn gear, low ammo): each one goes into a small holder that the plugin moves,
+// below the map text or to the left of the small map. The game stacks only the panel's own children, so it leaves these alone.
+// The places here are the ones without the plugin.
+function mapSide(L) {
+  const has = (w, name) => w.name === name || (w.children || []).some((c) => has(c, name));
+  const holders = [];
+  for (const [name, inside, y] of [['Zone', 'TerrorZoneInfoText', 0], ['Hostile', 'HostileWarning', 640], ['Gear', 'DurabilityWarning', 160], ['Ammo', 'QuantityWarning', 480]]) {
+    const at = L.children.findIndex((w) => has(w, inside));
+    if (at < 0) { console.warn(`Automap: ${inside} not found in hudwarningshd.json - it stays where it is.`); continue; }
+    holders.push({ type: 'Widget', name: `SkMapSide${name}`, fields: { rect: { x: -200, y, width: 1, height: 1 } }, children: L.children.splice(at, 1) });
+  }
+  if (holders.length > 0) L.children.push({ type: 'Widget', name: 'SkMapSide', fields: { rect: { x: 0, y: 0, width: 1, height: 1 } }, children: holders });
+}
+
+// XP Bar: marks + plates (one sprite, tools/gen_xp_marks.py), the numbers 10-90 over the knobs of the game's bar art and a hover
+// area with the plugin's tooltip. Everything starts hidden / outside the screen: without the plugin the bar is the game's own.
+function xpBar() {
+  copyArt('xp_marks');
+  const L = D2RMM.readJson(HUD_PANEL_PATH);
+  L.children = (L.children || []).filter((w) => !(w.name || '').startsWith('SkXp'));
+  const at = L.children.findIndex((w) => w.name === 'ExpBar');
+  if (at < 0) { console.warn('XP bar: ExpBar not found in hudpanelhd.json - left out.'); return; }
+  const add = [{ type: 'ImageWidget', name: 'SkXpMarks', fields: { rect: { x: 694, y: 205 }, filename: 'PANEL\\Skorbis\\Xp_Marks', visible: false } }];
+  for (let i = 1; i <= 9; i++) {
+    add.push({
+      type: 'TextBoxWidget', name: 'SkXpNum' + i,
+      fields: {
+        rect: { x: Math.round(694 + 148.5 + 153 * (i - 1)) - 40, y: 201, width: 80, height: 40 }, text: String(i * 10), visible: false,
+        style: { pointSize: 24, fontColor: '$FontColorGoldYellow', alignment: { h: 'center', v: 'center' }, dropShadow: '$DefaultDropShadow' },
+      },
+    });
+  }
+  add.push({ type: 'FocusableWidget', name: 'SkXpTip', fields: { rect: { x: -6000, y: 214, width: 1530, height: 56 }, tooltipString: ' ', tooltipStyle: TIP_STYLE } });
+  L.children.splice(at + 1, 0, ...add);
   D2RMM.writeJson(HUD_PANEL_PATH, L);
 }
 
@@ -1092,10 +1270,10 @@ function itemQuantity() {
   }
 }
 
-// Mini Views: see-through copies of the Charm Inventory (far left, its size = the module's size setting) + the Belt above it and of the Inventory + Horadric Cube
-// (far right) at the screen edges. Per view v = C charm, B belt, I inventory, X cube: SkMv<v>Fill / Grid / Veil images, SkMv<v>T##
+// Mini Views: see-through copies of the Charm Inventory of the QoL Bundle (far left, in the size picked there) + the Belt above it and of the Inventory + Horadric Cube
+// (far right) at the screen edges. Per view v = C charm, B belt, I inventory, X cube: SkMv<v>Fill / Grid / Frame / Veil images, SkMv<v>T##
 // item backgrounds (not the belt), SkMv<v>P## item pictures, SkMv<v>Lbl label; the plugin places them and picks the sprites
-// (tools/gen_miniview_sprites.py; the "Tiles" belt uses the Belt Notches dots). The pools go into HUDPanel (first children = under
+// (tools/gen_miniview_sprites.py; the "Tiles" belt: tools/gen_belt_signs.py). The pools go into HUDPanel (first children = under
 // every HUD part) and into our own loader panel skorbis-ui-bundle/MiniViews: priority -50 = above the automap (-110), below the
 // windows (0..10) and their side art (-1), root anchor + rect = HUDPanelHD's, so the plugin's HUD-unit rects fit both parents.
 const MINI_VIEWS = [['C', 120, true, 'left'], ['B', 16, false, 'left'], ['I', 60, true, 'right'], ['X', 36, true, 'right']];
@@ -1105,6 +1283,8 @@ const MINI_PANEL_PATH = 'global\\ui\\layouts\\skorbis-ui-bundle\\MiniViewshd.jso
 function miniViews() {
   MINI_SPRITE_VIEWS.forEach((v) => {
     copyArt('minigrid_' + v);
+    copyArt('minigrid_own_' + v);   // frame in an own colour: black frame here, a red one over it that gets the colour
+    copyArt('miniframe_' + v);
     copyArt('miniveil_' + v);
     [4, 6, 7, 8, 9, 10].forEach((a) => copyArt('minifill_' + v + '_' + a));
   });
@@ -1114,19 +1294,15 @@ function miniViews() {
       MINI_QUALITIES.forEach((q) => copyArt('minitile_' + q + '_' + w + 'x' + h));
     }
   }
-  if (!config.beltNotches) {   // the "Tiles" belt shows the Belt Notches dots
+  if (!config.beltNotches) {   // the "Tiles" belt: a grey dot for what is no potion and no scroll
     copyArt('notch_dot_other');
-    for (let i = 0; i < 40; i++) {
-      const n = String(i).padStart(2, '0');
-      copyArt('notch_dot_c' + n);
-      copyArt('notch_dot_h' + n);
-    }
   }
+  ['hp1', 'hp2', 'hp3', 'hp4', 'hp5', 'mp1', 'mp2', 'mp3', 'mp4', 'mp5', 'rvs', 'rvl', 'yps', 'wms', 'vps', 'tsc', 'isc'].forEach((code) => copyArt('belt_sign_' + code));
   const img = (name) => ({ type: 'ImageWidget', name: name, fields: { rect: { x: -4000, y: 0 }, filename: 'PANEL\\Skorbis\\MiniFill_cube_10' } });
   const two = (i) => String(i).padStart(2, '0');
   const mini = [];
   MINI_VIEWS.forEach(([v, count, tint, side]) => {
-    mini.push(img('SkMv' + v + 'Fill'), img('SkMv' + v + 'Grid'));
+    mini.push(img('SkMv' + v + 'Fill'), img('SkMv' + v + 'Grid'), img('SkMv' + v + 'Frame'));
     if (tint) for (let i = 0; i < count; i++) mini.push(img('SkMv' + v + 'T' + two(i)));
     for (let i = 0; i < count; i++) mini.push(img('SkMv' + v + 'P' + two(i)));
     mini.push(img('SkMv' + v + 'Veil'));   // ImageWidget ignores tint alpha -> a dark veil widget over the pictures
@@ -1154,78 +1330,6 @@ function miniViews() {
   });
 }
 
-// ---------------------------------------------------------------------------------------
-// Inventory Button Slots: 4 general button slots under the inventory grid (98 x 98 at y 1526, x 126 / 256 / 812 / 942; the gold
-// box stays free). Every button = its own child layout of the stock player inventory (the plugin registers it with
-// PanelService::registerChildLayout): root ImageWidget skorbis-ui-bundle/<id> (transparent skbtn_base, hidden), the 4-frame
-// ButtonWidget at {0,0}. The plugin moves the root into the slot picked in Options > Extensions and shows it. Always written
-// (tiny, hidden until a slot holds it). Sprites: tools/gen_slot_buttons.py (base), tools/gen_charm_art.py (charm button).
-// NO onClickMessage: the plugin binds the click (WidgetService::setWidgetEventMessage); a layout message with our own target
-// makes the game assert "Missing message value list registration". Hover frame + tooltip work without it.
-// ---------------------------------------------------------------------------------------
-const SLOT_BUTTONS = [
-  ['SkCharmBtn', 'CharmInv_Button', 'Charm Inventory'],
-];
-function inventorySlots() {
-  copyArt('skbtn_base');
-  SLOT_BUTTONS.forEach(([id, sprite, tooltip]) => {
-    copyArt(sprite.toLowerCase());
-    D2RMM.writeJson('global\\ui\\layouts\\skorbis-ui-bundle\\' + id + 'hd.json', {
-      type: 'ImageWidget', name: 'skorbis-ui-bundle/' + id,
-      fields: { rect: { x: 812, y: 1526, width: 98, height: 98 }, filename: 'PANEL\\Skorbis\\SkBtn_Base', visible: false },
-      children: [{
-        type: 'ButtonWidget', name: id + 'Btn',
-        fields: { rect: { x: 0, y: 0 }, filename: 'PANEL\\Skorbis\\' + sprite, normalFrame: 0, pressedFrame: 1, disabledFrame: 2,
-          hoveredFrame: 3, tooltipString: tooltip, sound: 'cursor_menu_select_hd' },
-      }],
-    });
-  });
-}
-
-// ---------------------------------------------------------------------------------------
-// Charm Inventory: the window of the plugin's own Charm Inventory module (charm_inventory.cpp). One layout per size,
-// always written: skorbis-ui-bundle/charmpanel_<size>hd.json, root skorbis-ui-bundle/CharmPanel_<size>, grid
-// skorbis-ui-bundle/CharmGrid. The plugin registers only the panel of the size picked in Options > Extensions > Charm
-// Inventory (restart). One look for all sizes (1162 x 1713, knot pattern, art from tools/gen_charm_art.py - built from Dimentio's
-// art with his permission). Title = game string skCharmInventory. Button: Inventory Buttons slot (SkCharmBtn, see above).
-// ---------------------------------------------------------------------------------------
-const CHARM_SIZES = {
-  half: { cells: { x: 5, y: 4 }, grid: { x: 336, y: 1103 } },
-  default: { cells: { x: 10, y: 4 }, grid: { x: 91, y: 1103 } },
-  double: { cells: { x: 10, y: 8 }, grid: { x: 91, y: 711 } },
-  triple: { cells: { x: 10, y: 12 }, grid: { x: 91, y: 319 } },
-  six: { cells: { x: 6, y: 6 }, grid: { x: 287, y: 907 } },
-  '10x6': { cells: { x: 10, y: 6 }, grid: { x: 91, y: 907 } },
-};
-
-function charmPanel(size) {
-  const s = CHARM_SIZES[size];
-  const W = 1162, H = 1713;
-  const root = 'skorbis-ui-bundle/CharmPanel_' + size;
-  const n = (name) => 'skorbis-ui-bundle/Charm' + name;
-  return {
-    type: 'Panel', name: root,
-    fields: { priority: 10, rect: { x: 236, y: -857, width: W, height: H }, anchor: '$LeftPanelAnchor' },
-    children: [
-      { type: 'ClickCatcherWidget', name: n('LeftClickCatcher'), fields: { rect: { x: -236, y: 0, width: 740, height: 2160 } } },
-      { type: 'ImageWidget', name: n('LeftBorderImage'), fields: { rect: { x: -236, y: 0 }, filename: '$LeftSideSprite' } },
-      { type: 'ClickCatcherWidget', name: n('PanelClickCatcher'), fields: { rect: { x: 0, y: 0, width: W, height: H } } },
-      { type: 'ImageWidget', name: n('Background'),
-        fields: { rect: { x: 0, y: 0, width: W, height: H }, filename: 'PANEL\\Skorbis\\CharmInv_Bg_' + size } },
-      { type: 'ImageWidget', name: n('LeftHinge'), fields: { rect: { x: -236, y: 836 }, filename: '$LeftHingeSprite' } },
-      { type: 'ImageWidget', name: n('SideBarTopL'),
-        fields: { rect: { x: -236, y: 0 }, filename: 'PANEL\\Skorbis\\Stash_SideBarTop' } },
-      { type: 'TextBoxWidget', name: n('Title'),
-        fields: { rect: '$InGamePanelTitleRect', style: '$StyleTitleBlock', text: '@skCharmInventory' } },
-      { type: 'ButtonWidget', name: n('CloseButton'),
-        fields: { rect: { x: 1075, y: 9 }, filename: 'PANEL\\closebtn_4x', hoveredFrame: 3, tooltipString: '@d2r:strClose',
-          sound: 'cursor_close_window_hd', onClickMessage: 'PanelManager:ClosePanel:' + root } },
-      { type: 'InventoryGridWidget', name: n('Grid'),
-        fields: { rect: { x: s.grid.x, y: s.grid.y }, cellCount: s.cells, cellSize: '$ItemCellSize', gemSocketFilename: 'PANEL\\gemsocket' } },
-    ],
-  };
-}
-
 // Feature: Status HUD - the plugin's own loader panel skorbis-ui-bundle/BuffHud (Buff HUD 1.1.0 by MindH1ve, MIT; same panel /
 // grid / slot names). 8 x 4 slots, slot 00 next to the mana orb, filling leftwards then upwards. Per slot: Frame (gold box, off
 // by default), Icon (the plugin sets the sprite), Sweep (animation timer: dark wedge over the icon, the plugin picks the step),
@@ -1236,7 +1340,7 @@ const SH_ART = 'd2rloader\\skorbis-ui-bundle\\buffhud\\';
 const SH_PATH = 'global\\ui\\layouts\\skorbis-ui-bundle\\BuffHudhd.json';
 const SH_SWEEP_STEPS = 60;
 const SH_ICON_SETS =[['am', 60], ['so', 60], ['ne', 60], ['pa', 60], ['ba', 60], ['dr', 60], ['as', 60], ['wa', 60], ['gl', 40],
-  ['st_gold', 26], ['st_goldcolour', 26], ['st_silver', 26], ['st_silvercolour', 26]];   // st_ = shrines + potions, one set per look
+  ['st_gold', 28], ['st_goldcolour', 28], ['st_silver', 28], ['st_silvercolour', 28]];   // st_ = shrines, potions, Delirium, one set per look
 function statusHud() {
   const copy = (name) => {
     const f = 'hd\\global\\ui\\' + SH_ART + name;
@@ -1261,7 +1365,7 @@ function statusHud() {
 
   const PX = 102, PY = 118, FRAME = 96, SLOT_H = 118, COLS = 8, ROWS = 4;
   const GRID_W = (COLS - 1) * PX + FRAME, GRID_H = (ROWS - 1) * PY + SLOT_H;
-  const RIGHT = 818, BOTTOM = -205;
+  const RIGHT = 818, BOTTOM = -213;   // the countdowns end above the numbers of the XP bar
   const BAR = { x: 12, y: 77, width: 72, height: 7 };
   const text = (name, colour) => ({ type: 'TextBoxWidget', name: name, fields: {
     visible: false, text: '', fontType: '16pt',
@@ -1312,16 +1416,17 @@ function statusHud() {
 // Feature: Monster HUD (layout for the bundle's monster display module)
 // ---------------------------------------------------------------------------------------
 // CelestialRayOne's Monster Display layout (MIT) - the bundle plugin's monster display
-// module (based on his plugin) fills these widgets by name: Health (bar, sized by the plugin), Name, the three
-// frames (shown by monster type; boss = monstats primeevil), HPValue + HPPercent, and the rows LevelType,
+// module (based on his plugin) fills these widgets by name: Health (bar, sized by the plugin), Name, the five
+// frames (shown by monster type: normal, champion, unique, super unique, boss = monstats primeevil; art: tools/gen_monster_frames.py), HPValue + HPPercent, and the rows LevelType,
 // Affixes, Aura, Resistances (+ its two lines), Immunities - stacked by the plugin, empty rows take no space.
 // Skorbis look: rows in the Formal font, frame art under PANEL\Skorbis\MonsterFrame_*.
-// Without the plugin the game shows only the name, the bar and the stock frame; the resistance lines and the
-// boss frame would then always be drawn, so this option needs the plugin.
+// Without the plugin the game shows the name and the bar, and draws every frame and line all the time ("visible": false in the layout does not
+// help); with its Monster HUD off the plugin takes them off the screen.
 const MONSTER_HUD_PATH = 'global\\ui\\layouts\\hudmonsterhealthhd.json';
 const MONSTER_FRAME_ART = 'monsterframe_';
 const MONSTER_FRAME_FILES = ['normal_left', 'normal_mid', 'normal_right', 'unique_left', 'unique_mid', 'unique_right',
-  'boss_left', 'boss_mid', 'boss_right', 'unique_skull',
+  'champion_left', 'champion_mid', 'champion_right', 'super_left', 'super_mid', 'super_right', 'bossgold_left', 'bossgold_mid', 'bossgold_right',
+  'skull_champion', 'skull_unique', 'skull_super', 'skull_boss',
   'resist_bar_left', 'resist_bar_mid', 'resist_bar_right', 'resist_bar_center'];
 const MONSTER_FRAME = 'PANEL\\Skorbis\\MonsterFrame_';
 
@@ -1356,6 +1461,20 @@ function hudImage(name, rect, file) {
   return { type: 'ImageWidget', name: name, fields: { anchor: { x: 0.5, y: 0.5 }, rect: rect, filename: MONSTER_FRAME + file } };
 }
 
+// With a controller the game fills two places: the plate over the monster (TargetAttached, stays the game's) and the lines at the top of the screen
+// (ScreenAnchored). The second one gets the same widgets as the mouse layout, at the same place: the plugin fills every box that holds them.
+const MONSTER_HUD_PAD_PATH = 'global\\ui\\layouts\\controller\\pc\\hudmonsterhealthhd.json';
+function monsterHudPad(children) {
+  const L = D2RMM.readJson(MONSTER_HUD_PAD_PATH);
+  const top = (L.children || []).find((c) => c.name === 'ScreenAnchored');
+  if (!top) return console.warn('Monster HUD: the controller layout has no ScreenAnchored - with a controller the lines at the top stay as the game has them.');
+  const base = D2RMM.readJson(MONSTER_HUD_PAD_PATH.replace('pc\\', ''));   // the one it is "basedOn": the place of the window
+  const y = (((L.fields || {}).rect || (base.fields || {}).rect) || {}).y || 0;
+  top.fields = { rect: { x: -500, y: 63 - y, width: 1000, height: 400 } };
+  top.children = JSON.parse(JSON.stringify(children));
+  D2RMM.writeJson(MONSTER_HUD_PAD_PATH, L);
+}
+
 function monsterHud() {
   const L = D2RMM.readJson(MONSTER_HUD_PATH);
   if (JSON.stringify(L).indexOf('MonsterFrame_') >= 0) {
@@ -1368,8 +1487,9 @@ function monsterHud() {
   L.name = 'HUDMonsterHealth';
   L.fields = { priority: -100, anchor: { x: 0.5 }, rect: { x: -500, y: 63, width: 1000, height: 400 } };
   L.children = [
+    // x: the game takes it as the middle of the bar, so with the plugin's Monster HUD off it is below the name; the plugin sets its own
     { type: 'HealthBarWidget', name: 'Health',
-      fields: { rect: { x: 100, y: 84, width: 800, height: 37 }, normalColor: { r: 0.31, g: 0, b: 0 },
+      fields: { rect: { x: 500, y: 84, width: 800, height: 37 }, normalColor: { r: 0.31, g: 0, b: 0 },
         transparency: 0.75, backgroundTransparency: 0.75, criticalHealthPercent: 0, warningHealthPercent: 0,
         drawWhenEmpty: true } },
     { type: 'TextBoxWidget', name: 'Name',
@@ -1378,9 +1498,13 @@ function monsterHud() {
           options: { pipeCharacterBehavior: 'handle' } } } },
     hudGrowable('NormalMonsterBackground', 'normal', { x: 100, y: 53, width: 800, height: 101 }),
     hudGrowable('UniqueMonsterBackground', 'unique', { x: 100, y: 53, width: 800, height: 101 },
-      hudImage('BottomCap', { x: -14, y: 14 }, 'unique_skull')),
-    hudGrowable('BossMonsterBackground', 'boss', { x: 100, y: 53, width: 800, height: 110 },
-      hudImage('BottomCap', { x: -14, y: 19 }, 'unique_skull')),
+      hudImage('BottomCap', { x: -18, y: 10 }, 'skull_unique')),
+    hudGrowable('ChampionMonsterBackground', 'champion', { x: 100, y: 53, width: 800, height: 101 },
+      hudImage('BottomCap', { x: -18, y: 10 }, 'skull_champion')),
+    hudGrowable('SuperUniqueMonsterBackground', 'super', { x: 100, y: 53, width: 800, height: 101 },
+      hudImage('BottomCap', { x: -18, y: 10 }, 'skull_super')),
+    hudGrowable('BossMonsterBackground', 'bossgold', { x: 100, y: 53, width: 800, height: 110 },
+      hudImage('BottomCap', { x: -50, y: -6 }, 'skull_boss')),
     hudBox('HPValue', { x: 0, y: 84, width: 700, height: 37 }, 'Exocet', 34, 'left'),
     hudBox('HPPercent', { x: 0, y: 84, width: 300, height: 37 }, 'Exocet', 26, 'left'),
     hudBox('LevelType', { x: 0, y: 158, width: 1000, height: 44 }, ROW_FONT, ROW_SIZE),
@@ -1394,16 +1518,567 @@ function monsterHud() {
     hudBox('Immunities', { x: 0, y: 338, width: 1000, height: 60 }, ROW_FONT, ROW_SIZE),  // 60 (his 38): room for the icons below the resistance line
   ];
   D2RMM.writeJson(MONSTER_HUD_PATH, L);
+  monsterHudPad(L.children);
   MONSTER_FRAME_FILES.forEach((f) => copyArt(MONSTER_FRAME_ART + f));
 }
 
-function charmInventory() {
-  Object.keys(CHARM_SIZES).forEach((size) => {
-    copyArt('charminv_bg_' + size);
-    D2RMM.writeJson('global\\ui\\layouts\\skorbis-ui-bundle\\charmpanel_' + size + 'hd.json', charmPanel(size));
-  });
-  addStrings({ skCharmInventory: 'Charm Inventory' });
+// ---- Chronicle tab = the third of five stash tabs. The game has five (its third Gems, fourth Materials, fifth Runes), "Stash 16x12"
+// uses four of them. Slots belong to item codes, not to tabs, so they move one on: Gems group empty = Chronicle, Materials group =
+// our Socketables slots, Runes group = our Materials slots. The plugin (chronicle_tab.cpp) shows, places and fills the widgets of ChTab;
+// sizes: chronicle_layout.h. ChTab lies BELOW the widgets of the stash search in the drawing order (its lists and note editor stay on top).
+// The game colours the picture of most uniques and sets when it draws an item. The tab does it with the game's own numbers (SpriteColoringHelper in
+// globaldatahd.json, read here): one hidden picture widget for each such item, "ChCo" + U or S + its id; the plugin shows it instead of ChPic.
+// The next line is made by tools/gen_chronicle_items.py: colour -> InvTrans of the base, or the picture when the game has numbers for it -> ids.
+const CHRONICLE_COLOURS = {"blac": {"2": "U9 U19 U25 U48 U142 U178 U207 U255 U258 U315 U321 U357 U380 U412", "8": "S17 S18 S59 S60 U199 U204 U222 U309 U376", "armor/armor/leather_armor": "S19", "armor/armor/light_plate": "S61", "armor/armor/quilted_armor": "U358", "armor/belt/light_belt": "U113", "armor/belt/sash_l": "U373", "armor/helmet/coif_of_glory": "U297", "armor/helmet/crown": "U77", "weapon/staff/skullcollector": "U187"}, "bwht": {"2": "U159 U167 U299 U387", "armor/pelt/wolf_head": "U310", "weapon/knife/warshrike": "U292"}, "cblu": {"2": "U22 U37 U129 U130 U171 U226 U333 U337 U365", "8": "U59 U102 U140 U186 U410", "armor/armor/light_plate": "U93", "armor/helmet/great_helm": "U343", "weapon/scepter/scepter": "U371"}, "cgrn": {"2": "U24 U49 U308 U320", "8": "U55", "armor/armor/field_plate": "U317", "armor/armor/scale_mail": "U84", "armor/armor/victors_silk": "U366", "armor/belt/sash_l": "U112", "armor/helmet/cap_hat": "U248", "armor/helmet/wormskull": "U208", "weapon/bow/pus_spiter": "U197"}, "cred": {"2": "U17 U132 U154 U157 U182 U289 U353", "8": "U189 U340 U408", "armor/armor/hard_leather_armor": "U81", "armor/boot/leather_boots": "U107"}, "dblu": {"2": "S21 S22 S112 U21 U42 U52 U150 U264 U338 U356 U386", "8": "S114 U11", "armor/armor/leather_armor": "U210", "armor/armor/splint_mail": "S113", "armor/armor/victors_silk": "S24 U311", "armor/boot/heavy_boots": "U108", "armor/helmet/crown": "S23"}, "dgld": {"2": "S30 S83 U143", "8": "S31 S82 U88 U206 U230 U265 U332", "armor/belt/heavy_belt": "U418", "armor/boot/leather_boots": "S32", "armor/helmet/crown": "S81 U344", "armor/helmet/wormskull": "S34 S85", "armor/pelt/falcon_mask": "U350", "weapon/staff/skullcollector": "U322"}, "dgrn": {"2": "S27 S115 S116 U34 U296", "8": "S25 U64 U111 U323", "armor/armor/chain_mail": "S26", "armor/armor/ring_mail": "U83"}, "dgry": {"2": "U4 U40 U164 U351 U360", "8": "S65 U110", "armor/armor/field_plate": "U89", "armor/armor/full_plate_mail": "U348", "armor/armor/ironpelt": "U212", "armor/armor/scale_mail": "S64", "armor/helmet/great_helm": "U76", "armor/helmet/wormskull": "S62", "weapon/h2h/natalyas_mark": "S63"}, "dpur": {"2": "S80 U6 U290 U306", "8": "S76 S78 U43", "armor/armor/gothic_plate": "S79 U90"}, "dred": {"2": "S46 U177 U254 U260 U304 U345 U414", "8": "S3 S5 U57 U61 U312 U331", "armor/armor/hard_leather_armor": "S133", "armor/armor/leather_armor": "U80", "armor/armor/splint_mail": "S45", "armor/belt/light_belt": "S134", "armor/glove/gaunlets_h": "U106", "armor/glove/heavy_gloves": "U364", "armor/helmet/coif_of_glory": "S44", "armor/shield/pelta_lunata": "S4", "weapon/scepter/scepter": "U15"}, "dyel": {"8": "S88 U58 U116 U266 U363", "armor/armor/breast_plate": "U86", "armor/armor/full_plate_mail": "S86", "armor/belt/heavy_belt": "S89"}, "lblu": {"2": "U13 U51 U78 U161 U257 U313", "8": "S96 S99 U184 U426", "armor/armor/quilted_armor": "S98", "armor/belt/heavy_belt": "U115", "armor/boot/leather_boots": "S97", "weapon/bow/whichwild_string": "U192"}, "lgld": {"2": "S13 S14 U16 U180", "8": "S16 S54", "armor/armor/breast_plate": "S15", "armor/armor/quilted_armor": "S55", "armor/armor/splint_mail": "U87", "armor/belt/light_belt": "S56", "armor/glove/light_gauntlets": "S57"}, "lgrn": {"8": "U54 U109 U293 U430", "armor/armor/studded_leather": "U82", "armor/shield/bverrit_keep": "U228"}, "lgry": {"2": "S50 S75 U2 U39 U227 U262", "5": "S107", "8": "S72 S74 U47 U176 U195 U218 U413 U432", "armor/armor/quilted_armor": "U79", "armor/armor/ring_mail": "S51", "armor/armor/studded_leather": "U250", "armor/armor/victors_silk": "S71", "armor/belt/heavy_belt": "S12 S105", "armor/glove/gaunlets_h": "S73", "armor/glove/heavy_gloves": "S106", "armor/glove/light_gauntlets": "S10 U105", "armor/helmet/avenger_guard": "S70", "armor/helmet/bone_helm": "U379", "armor/helmet/crown": "S11", "armor/helmet/great_helm": "S104 U249"}, "lpur": {"2": "S126 U5 U53", "8": "S123 U190", "armor/boot/heavy_boots": "S124", "armor/glove/heavy_gloves": "S125", "weapon/scepter/scepter": "U144"}, "lred": {"2": "S6 S49 U136 U256", "5": "S7", "8": "S8 S47 U46 U60 U104 U172 U428", "armor/armor/hard_leather_armor": "U211", "armor/armor/splint_mail": "U251", "armor/belt/sash_l": "S48", "armor/shield/bverrit_keep": "U349"}, "lyel": {"2": "S0 S2 S42 U261 U298", "8": "S41 U66 U114 U429", "armor/armor/chain_mail": "U85", "armor/belt/heavy_belt": "S43", "weapon/spear/soulfeast_tine": "U174"}, "oran": {"2": "S68", "8": "S69 U72", "armor/armor/breast_plate": "U216", "armor/armor/full_plate_mail": "S67", "armor/glove/heavy_gloves": "U103", "armor/pelt/antlers": "S66"}, "whit": {"2": "S90 U32 U134 U135 U324", "8": "S38 S39 S94 U45 U431", "armor/armor/field_plate": "S91 U219", "armor/armor/gothic_plate": "S37", "armor/belt/light_belt": "S93", "armor/glove/gaunlets_h": "S35", "armor/glove/light_gauntlets": "S92", "armor/helmet/great_helm": "S36", "armor/shield/bverrit_keep": "S40"}};
+function chronicleColours() {
+  const list = [];
+  let helper = null;
+  try { helper = findChild(D2RMM.readJson('global\\ui\\layouts\\globaldatahd.json'), 'SpriteColoringHelper'); } catch (e) { /* said below */ }
+  const f = helper && helper.fields;
+  if (!f || !Array.isArray(f.colorRange) || !Array.isArray(f.colorTransform)) {
+    console.warn('Chronicle tab: the colours of the game were not found, the pictures stay without them.');
+    return list;
+  }
+  const same = (path, picture) => String(path) === 'data/hd/global/ui/items/' + picture;
+  const codeOf = (t) => String(t.comment || '').trim().split(' ').pop();
+  Object.keys(CHRONICLE_COLOURS).forEach((code) => Object.keys(CHRONICLE_COLOURS[code]).forEach((part) => {
+    const range = isNaN(part) ? (f.colorRangeOverride || []).find((o) => same(o[0], part)) : [null, f.colorRange[Number(part)]];
+    const other = (f.colorTransformOverride || []).find((o) => same(o[0], part) && o[1] === code);
+    const change = other ? other[2] : f.colorTransform.find((t) => codeOf(t) === code);
+    if (!range || !range[1] || !change) { console.warn('Chronicle tab: no colour ' + code + ' for ' + part + ', these pictures stay without it.'); return; }
+    CHRONICLE_COLOURS[code][part].split(' ').forEach((id) => list.push({ name: 'ChCo' + id,
+      fields: { useAdvancedColoring: true, recolorRange: range[1], hsvTransform: change.hsvTransform, tint: change.tintTransform } }));   // the picture widget calls the helper's tintTransform "tint"
+  }));
+  return list;
 }
+
+function chronicleTab() {
+  const L = D2RMM.readJson(STASH_PATH);
+  const tabs = findChild(L, 'BankTabs');
+  const group = ['gems', 'materials', 'runes'].map((n) => findChild(L, 'advancedstash_' + n));
+  if (!tabs || group.some((g) => !g) || findChild(L, 'ChTab') || !Array.isArray(L.fields.backgroundFile) || (tabs.fields.textStrings || []).length < 4) {
+    console.warn('Chronicle tab: the stash layout is not the expected one - left out.');
+    return;
+  }
+  const p = keyPrefix(String(tabs.fields.textStrings[0])), names = tabs.fields.textStrings, back = L.fields.backgroundFile;
+  Object.assign(tabs.fields, { tabCount: 5, filename: 'PANEL\\Skorbis\\Stash_Tabs5', tabSize: { x: 312, y: 72 },
+    inactiveFrames: [0, 0, 0, 0, 0], activeFrames: [1, 1, 1, 1, 1], disabledFrames: [-1, 0, 0, 0, 0],
+    textStrings: [names[0], names[1], p + 'tabChronicle', names[2], names[3]],
+    notificationIconTemplate: Object.assign({}, tabs.fields.notificationIconTemplate, { filename: 'PANEL\\Skorbis\\Stash_TabNotification5' }) });
+  L.fields.backgroundFile = [back[0], back[1], back[0], back[2], back[3]];
+  addStrings({ tabChronicle: 'Chronicle' });
+
+  const style = (size, color, h, wrap) => ({ pointSize: size, fontColor: color, fontFace: 'Exocet', alignment: { h: h || 'center', v: 'center' },
+    dropShadow: '$DefaultDropShadow', options: { lineWrap: !!wrap, newlineHandling: 'standard' } });
+  // the game's own rune slots stay with the runes we show, out of sight
+  const runeSlots = group[2].children || [];
+  runeSlots.forEach((w) => { if (w && w.fields && w.fields.rect) w.fields.rect = { x: -9000, y: 0, width: 98, height: 98 }; });
+  group[2].children = group[1].children || [];
+  group[1].children = (group[0].children || []).concat(runeSlots);
+  // ONLY AdvancedStashSlotWidgets in these three groups: the game takes every child for a slot when a character loads (0x23B4D4) and crashes else
+  group[0].children = [];
+  // what the tab shows while the plugin's module is off (its default); the plugin shows it, on this tab only
+  const off = { type: 'TextBoxWidget', name: 'ChOff', fields: { rect: { x: 95, y: 400, width: 1560, height: 120 }, visible: false,
+    style: style(26, '$FontColorGoldYellow', 'center', true), text: 'Chronicle Tab is off. Turn it on in Options > Extensions.' } };
+
+  const GOLD = '$FontColorGoldYellow', WHITE = '$FontColorWhite', GREEN = '$FontColorGreen', GREY = { r: 120, g: 120, b: 120, a: 255 };
+  const c = [];
+  const text = (name, st) => c.push({ type: 'TextBoxWidget', name: name, fields: { rect: { x: 0, y: 0, width: 100, height: 40 }, style: st, visible: false } });
+  const img = (name, file) => c.push({ type: 'ImageWidget', name: name, fields: { rect: { x: 0, y: 0 }, filename: 'PANEL\\Skorbis\\' + file, visible: false } });
+  const rect = (name, r, g, b, a) => c.push({ type: 'RectangleWidget', name: name,
+    fields: { rect: { x: 0, y: 0, width: 10, height: 10 }, color: [r / 255, g / 255, b / 255, (a === undefined ? 255 : a) / 255], visible: false } });
+  img('ChPlate', 'Ch_Plate');
+  // buttons: K = Uniques / Sets / Runewords, F = filter, C = categories, T = types; o / g = edge (g = chosen), b / l = inside, t = text
+  [['K', 3, 26], ['F', 3, 22], ['C', 4, 24], ['T', 13, 20]].forEach(([k, n, size]) => {
+    for (let i = 0; i < n; i++) {
+      rect('ChB' + k + 'o' + i, 92, 82, 64);
+      rect('ChB' + k + 'g' + i, 214, 190, 120);
+      rect('ChB' + k + 'b' + i, 16, 15, 14);
+      rect('ChB' + k + 'l' + i, 66, 50, 26);
+      text('ChB' + k + 't' + i, style(size, GOLD));
+    }
+  });
+  for (let i = 0; i < 4; i++) {   // set boxes
+    rect('ChXo' + i, 92, 82, 64);
+    rect('ChXg' + i, 214, 190, 120);
+    rect('ChXb' + i, 20, 18, 16);
+    text('ChXn' + i, style(23, GREEN, 'left'));
+    text('ChXm' + i, style(23, GREY, 'left'));
+    text('ChXc' + i, style(20, GOLD, 'right'));
+  }
+  for (let i = 0; i < 12; i++) img('ChCell' + i, 'Ch_Cell');   // places; the plugin sets all pictures
+  chronicleColours().forEach((p) => {   // out of sight until the plugin places one: the game shows them all together with the tab
+    img(p.name, 'Ch_Cell');
+    Object.assign(c[c.length - 1].fields, { rect: { x: -9000, y: 0 } }, p.fields);
+  });
+  for (let i = 0; i < 12; i++) {
+    img('ChPic' + i, 'Ch_Cell');
+    for (let r = 6 * i; r < 6 * i + 6; r++) {   // a runeword's runes in their rings
+      img('ChSo' + r, 'Ch_Socket');
+      img('ChRu' + r, 'Ch_Socket');
+    }
+    rect('ChFade' + i, 0, 0, 0, 115);   // a runeword you do not have (gen_chronicle_art.py FADE)
+    rect('ChVeil' + i, 0, 0, 0, 190);   // filter "Missing": a set piece you have
+    const DIM = { r: 150, g: 105, b: 20, a: 255 };
+    text('ChU' + i, style(20, GOLD, 'center', true));   // 20, 16 (runes): NamePt, RunesPt of the plugin
+    text('ChS' + i, style(20, GREEN, 'center', true));
+    text('ChM' + i, style(20, GREY, 'center', true));
+    text('ChW' + i, style(20, GOLD, 'center', true));   // runewords
+    text('ChV' + i, style(20, GREY, 'center', true));
+    text('ChSmU' + i, style(16, GOLD, 'center', true));   // the same smaller, for a name that would not fit
+    text('ChSmS' + i, style(16, GREEN, 'center', true));
+    text('ChSmM' + i, style(16, GREY, 'center', true));
+    text('ChSmW' + i, style(16, GOLD, 'center', true));
+    text('ChSmV' + i, style(16, GREY, 'center', true));
+    text('ChR' + i, style(16, '$FontColorOrange'));   // its runes, one line
+    text('ChQ' + i, style(16, DIM));
+    text('ChSmR' + i, style(13, '$FontColorOrange'));
+    text('ChSmQ' + i, style(13, DIM));
+    text('ChCnt' + i, style(28, WHITE, 'right'));
+  }
+  rect('ChHovC', 255, 235, 190, 26);
+  img('ChSel', 'Ch_Sel');
+  rect('ChSrB', 16, 15, 14);
+  rect('ChSrL', 46, 38, 24);
+  text('ChSrH', style(25, GREY, 'left'));
+  text('ChSrT', style(25, { r: 130, g: 197, b: 255, a: 255 }, 'left'));
+  text('ChSrX', style(27, { r: 200, g: 200, b: 200, a: 255 }));
+  text('ChSum', style(25, GOLD, 'right'));
+  text('ChPage', style(27, GOLD));
+  text('ChPrev', style(30, GOLD));
+  text('ChNext', style(30, GOLD));
+  img('ChFoot', 'Ch_Foot');   // the stash's own art over the cube's two buttons
+  img('ChBox', 'Ch_Box');
+  text('ChNameU', style(29, GOLD));
+  text('ChNameS', style(29, GREEN));
+  text('ChInfo', style(20, { r: 200, g: 200, b: 200, a: 255 }));
+  text('ChHint', style(18, { r: 150, g: 150, b: 150, a: 255 }, 'center', true));
+  text('ChNote', style(18, GOLD, 'center', true));   // what just happened
+  rect('ChHov', 9, 28, 6);
+  for (let i = 0; i < 4; i++) text('ChRow' + i, style(20, WHITE, 'left'));
+  // the item text of a copy, drawn in pieces like the preview of the stash search (the same letters and colours)
+  rect('ChTipB', 0, 0, 0, 230);
+  [WHITE, { r: 170, g: 170, b: 170, a: 255 }, '$FontColorBlue', '$FontColorYellow', GREEN, GOLD, '$FontColorOrange', '$FontColorRed'].forEach((color, k) => {
+    for (let i = 0; i < 48; i++) text('ChTp' + k + '_' + i, style(26, color, 'left'));
+  });
+  for (let i = 0; i < 5; i++) if (i !== 2) rect('ChShut' + i, 0, 0, 0, 170);   // the other tabs grey: Stash Anywhere of the QoL Bundle opened this one alone
+  const own = { type: 'Widget', name: 'ChTab', fields: { rect: { x: 0, y: 0 }, visible: false }, children: c };
+  const search = L.children.findIndex((w) => w && w.name === 'SsDim0_0');
+  L.children.splice(search < 0 ? L.children.length : search, 0, off, own);
+  D2RMM.writeJson(STASH_PATH, L);
+  ['stash_tabs5', 'stash_tabnotification5', 'ch_plate', 'ch_cell', 'ch_cellstone', 'ch_sel', 'ch_socket', 'ch_foot', 'ch_box'].forEach(copyArt);
+  for (let i = 0; i < 4; i++) ['ch_slot', 'ch_slotdark'].forEach((n) => copyArt(n + i));
+  D2RMM.copyFile(ART + 'chronicle', ART + 'chronicle', true);   // the stone shapes, a folder of their own
+}
+
+// ==== with a controller: the bigger windows in the game's controller layouts ====
+// The controller layouts are based on the ones for mouse and keyboard, but have places and pictures of their own. Without this block the
+// inventory and the cube draw their new rows over the game's old picture, and the stash (its own 10 x 10 there) hides everything that lies
+// in the columns 11 to 16 and the rows 11 and 12. Made for 2560x1440; every number of it stands in PAD. The files for mouse and keyboard
+// never change by it. The game's two windows stand side by side on one plate 2880 wide, the inventory on the right. Place, width, letters and frame
+// stay the game's, the slots and cells are ours. Only the stash is wider than the game's left window: 16 columns do not fit in there.
+// Not here: the page grid beside the stash and the other parts that only listen to the mouse.
+// Art: tools/gen_controller_windows.py.
+const PAD = {
+  dir: 'global\\ui\\layouts\\controller\\',
+  left: { x: -1366, y: -582, width: 1305, height: 1421 },   // = $ConsoleLeftPanelRect
+  // the slots stand as in our window for the mouse, the gaps are the game's; below the cells the belt and the gold
+  inventory: { grid: { x: 272, y: 720 }, belt: { x: 270, y: 1316 }, gold: { x: 921, y: 1346 }, amount: { x: 975, y: 1346 },
+    slots: { head: { x: 661, y: 70 }, torso: { x: 661, y: 290 }, belt: { x: 661, y: 608 }, right_hand: { x: 523, y: 608 }, left_hand: { x: 897, y: 608 }, neck: { x: 897, y: 235 },
+      right_arm: { x: 287, y: 90 }, left_arm: { x: 1039, y: 90 }, gloves: { x: 287, y: 510 }, feet: { x: 1039, y: 510 } },
+    swap: { background_right_arm_selected: { x: 278, y: 38 }, background_right_arm: { x: 278, y: 38 }, background_left_arm_selected: { x: 1030, y: 38 }, background_left_arm: { x: 1030, y: 38 },
+      text_i_left: { x: 290, y: 35 }, text_ii_left: { x: 395, y: 35 }, text_i_right: { x: 1043, y: 35 }, text_ii_right: { x: 1149, y: 35 },
+      WeaponSwapRightLegend: { x: 497, y: 40, width: 150 }, WeaponSwapLeftLegend: { x: 874, y: 40, width: 150 } } },
+  cube: { up: 158, back: 164 },               // so much further up and left than in our window for the mouse
+  // rect = 75 above the game's window, the picture draws the frame there. Below the cells the page bar and the gold, or the two buttons
+  stash: { rect: { x: -1366, y: -657, width: 1660, height: 1545 }, up: 78, back: 86, pages: 1335, convert: { x: 528, y: 1345 }, withdraw: { x: 685, y: 1357 },
+    gold: { x: 490, y: 1422, width: 583, height: 48 }, max: { x: 742, y: 1422, width: 322, height: 48 }, season: { x: 1500, y: 90 },
+    prompts: { left: { x: -44, y: 4 }, right: { x: 1562, y: 4 } },
+    search: { x: 442, y: 1335, width: 694, height: 74 } },   // the button: the search field (Personal) and the page bar (Shared) lie there
+  // letters for the search: places as in our window for the mouse (stash_pad.inc, Pad*). Two places: above the field, above the pop-up's box
+  keys: { width: 880, height: 300, x: 15, y: 14, cell: 80, high: 52, stepX: 85, stepY: 57, rows: ['1234567890', 'qwertyuiop', "asdfghjkl'", 'zxcvbnm-+%'] },
+  // the Character window: the bar with the name is 136 lower (pad_character), so ten lines of the game's own boxes fit under it. first line, step,
+  // the new places in the bar, and what stands on which line: line, place of its box against the line, box, what moves with the box
+  character: { top: 235, step: 108,
+    bar: { CharacterName: -85, XpProgress: 104, FullClassInfo: 119, CombinedXP: 119 },
+    rows: [
+      [0, -12, 'StrengthBG', 'StrengthTitle', 'StrengthStat', 'LevelUpInfo/StrengthPointButton'], [3, -12, 'DexBG', 'DexTitle', 'DexStat', 'LevelUpInfo/DexPointButton'],
+      [7, -12, 'VitalityBG', 'VitalityTitle', 'VitalityStat', 'LevelUpInfo/VitalityPointButton'], [9, -12, 'EnergyBG', 'EnergyTitle', 'EnergyStat', 'LevelUpInfo/EnergyPointButton'],
+      [0, -1, 'DamageBG_L', 'Divider01', 'LeftSkillStats/Damage'], [1, -1, 'RatingBG_L', 'Divider02', 'LeftSkillStats/Rating'],
+      [3, -1, 'DamageBG_R', 'Divider03', 'RightSkillStats/Damage'], [4, -1, 'RatingBG_R', 'Divider04', 'RightSkillStats/Rating'],
+      [5, -1, 'Row05', 'Divider05', 'ArmorClassTitle', 'ArmorClass'], [7, -1, 'Row06', 'Divider06', 'Divider07', 'StaminaTitle', 'MaxStamina', 'CurrentStamina'],
+      [8, -1, 'Row07', 'Divider08', 'Divider09', 'HPTitle', 'MaxHP', 'CurrentHP'], [9, -1, 'Row08', 'Divider10', 'Divider11', 'ManaTitle', 'MaxMana', 'CurrentMana'],
+      [5, 0, 'FireResistanceBG', 'FireResistanceTitle', 'FireText'], [6, 0, 'ColdResistanceBG', 'ColdResistanceTitle', 'ColdText'],
+      [7, 0, 'LightningResistanceBG', 'LightningResistanceTitle', 'LightningText'], [8, 0, 'PoisonResistanceBG', 'PoisonResistanceTitle', 'PoisonText'],
+    ] },
+  // the marks on the experience bar (tools/gen_xp_marks.py): the bar starts at 537, 206, a knob at every 10 %
+  hud: { xp: { x: 537, y: 180, first: 170, step: 191.5 } },
+};
+function padRead(file, wanted) {
+  const L = D2RMM.readJson(PAD.dir + file);
+  const gone = wanted.filter((path) => !findPath(L, path));
+  if (gone.length === 0) return L;
+  console.warn('With a controller: another mod changed ' + file + ' (' + gone.join(', ') + '), left as it is.');
+  return null;
+}
+// numbers only: a rect can be a list or a $name
+const padMove = (widget, dx, dy) => {
+  const r = widget && widget.fields && widget.fields.rect;
+  if (r && typeof r.x === 'number') r.x += dx;
+  if (r && typeof r.y === 'number') r.y += dy;
+};
+
+// a widget of the controller layout takes place, letters and number of cells of the one with the same name in our layout for mouse and keyboard
+function padLike(widget, from, up, back) {
+  const f = from && from.fields;
+  if (!f || !widget.fields) return;
+  if (f.rect && typeof f.rect === 'object' && typeof f.rect.y === 'number') widget.fields.rect = Object.assign(JSON.parse(JSON.stringify(f.rect)), { x: f.rect.x - back, y: f.rect.y - up });
+  ['style', 'cellCount'].forEach((n) => { if (f[n] !== undefined) widget.fields[n] = JSON.parse(JSON.stringify(f[n])); });
+}
+
+function padInventory() {
+  const P = PAD.inventory, slots = Object.keys(P.slots), swap = Object.keys(P.swap);
+  const L = padRead('playerinventoryoriginallayouthd.json', ['background', 'grid', 'gold_amount', 'gold_button', 'Belt', ...slots.map((n) => 'slot_' + n)]);
+  const E = padRead('playerinventoryexpansionlayouthd.json', ['background', 'grid', ...swap]);
+  if (!L || !E || L.fields.rect !== '$ConsoleRightPanelRect') return false;
+  const place = (w, rect) => { w.fields.rect = Object.assign({}, w.fields.rect, rect); };
+  slots.forEach((n) => place(findChild(L, 'slot_' + n), P.slots[n]));
+  swap.forEach((n) => place(findChild(E, n), P.swap[n]));
+  place(findChild(L, 'grid'), P.grid);
+  findChild(L, 'grid').fields.cellCount = JSON.parse(JSON.stringify(findChild(D2RMM.readJson(INV_ORIG), 'grid').fields.cellCount));
+  place(findChild(L, 'Belt'), P.belt);
+  place(findChild(L, 'gold_button'), P.gold);
+  place(findChild(L, 'gold_amount'), P.amount);
+  const bg = findChild(L, 'background');
+  bg.fields.rect = { x: 0, y: 0 };
+  delete bg.fields.anchor;
+  bg.fields.filename = 'PANEL\\Skorbis\\Pad_Inventory_Classic';
+  findChild(E, 'background').fields.filename = 'PANEL\\Skorbis\\Pad_Inventory';
+  D2RMM.writeJson(PAD.dir + 'playerinventoryoriginallayouthd.json', L);
+  D2RMM.writeJson(PAD.dir + 'playerinventoryexpansionlayouthd.json', E);
+  ['pad_inventory', 'pad_inventory_classic'].forEach(copyArt);
+  return true;
+}
+
+function padCube() {
+  const L = padRead('horadriccubelayouthd.json', ['background', 'grid', 'convert']);
+  if (!L || L.fields.rect !== '$ConsoleLeftPanelRect') return;
+  const M = D2RMM.readJson(CUBE_PATH);
+  ['grid', 'convert', 'flourish'].forEach((n) => { const w = findChild(L, n); if (w) padLike(w, findChild(M, n), PAD.cube.up, PAD.cube.back); });
+  Object.assign(findChild(L, 'background').fields, { rect: { x: 0, y: 0 }, filename: 'PANEL\\Skorbis\\Pad_Cube' });
+  D2RMM.writeJson(PAD.dir + 'horadriccubelayouthd.json', L);
+  copyArt('pad_cube');
+}
+
+// Our stash with our four tabs, slot by slot as with the mouse (the runes lie with the gems in "Socketables").
+function padStash() {
+  const P = PAD.stash, B = 'basicstash_container', C = 'advancedstash_horadriccube', N = B + '/SharedStashTabContainer/StashNavigation';
+  const L = padRead('bankexpansionlayouthd.json', ['background', 'BankTabs', B + '/grid', B + '/gold_amount', B + '/gold_withdraw', B + '/gold_max', N, 'advancedstash_gems',
+    'advancedstash_materials', 'advancedstash_runes', C + '/horadriccube_grid', C + '/convert', C + '/horadriccube_cover', C + '/withdraw_button', 'PreviousSeasonToggleDisplay']);
+  if (!L) return;
+  const M = D2RMM.readJson(STASH_PATH), copy = (w) => JSON.parse(JSON.stringify(w)), { up, back } = P;
+  const chronicle = findChild(M, 'ChTab');   // the Chronicle tab is the third of five
+  L.fields = Object.assign({}, L.fields, { rect: P.rect, backgroundFile: (chronicle ? ['Personal', 'Shared', 'Personal', 'Socketables', 'Materials'] : ['Personal', 'Shared', 'Socketables', 'Materials']).map((n) => 'PANEL\\Skorbis\\Pad_Stash_' + n) });
+  Object.assign(findPath(L, 'background').fields, { rect: { x: 0, y: 0 }, filename: 'PANEL\\Skorbis\\Pad_Stash_Personal' });
+  const tabs = findPath(L, 'BankTabs'), ours = findPath(M, 'BankTabs');
+  Object.assign(tabs.fields, copy(ours.fields), { tabLeftIndicatorPosition: P.prompts.left, tabRightIndicatorPosition: P.prompts.right });
+  padMove(tabs, -back, -up);
+  // the slots: ours, with the places of ours
+  ['advancedstash_gems', 'advancedstash_materials', 'advancedstash_runes'].forEach((n) => {
+    const to = findPath(L, n), from = findPath(M, n);
+    to.children = copy((from.children || []).filter((c) => c.type === 'AdvancedStashSlotWidget'));
+    to.children.forEach((c) => padMove(c, -back, -up));
+    if (from.fields && from.fields.rect) to.fields = Object.assign({}, to.fields, { rect: copy(from.fields.rect) });
+  });
+  if (chronicle) padChronicle(L, copy(findChild(M, 'ChOff')), copy(chronicle));
+  [B + '/grid', N, N + '/CurrentSharedStashText', C + '/horadriccube_grid', C + '/horadriccube_cover'].forEach((n) => {
+    const to = findPath(L, n), from = findPath(M, n);
+    if (to && from && n !== N + '/CurrentSharedStashText') padLike(to, from, up, back);
+    else if (to && from) padLike(to, from, 8, 0);
+  });
+  findPath(L, N).fields.rect.y = P.pages;
+  findPath(L, C + '/horadriccube_cover').fields.filename = findPath(M, C + '/horadriccube_cover').fields.filename;
+  [['StashLeftArrow', 28], ['StashRightArrow', 612]].forEach(([n, x]) => { const w = findPath(L, N + '/' + n); if (w) w.fields.rect = { x, y: 5, width: 64, height: 64 }; });
+  const box = findPath(L, C);
+  box.fields = Object.assign({}, box.fields, { rect: copy((findPath(M, C).fields || {}).rect || { x: 0, y: 0 }) });
+  findPath(L, C + '/convert').fields.rect = P.convert;
+  findPath(L, C + '/withdraw_button').fields.rect = P.withdraw;
+  padLike(findPath(L, B + '/gold_amount'), findPath(M, B + '/gold_amount'), 0, back);
+  findPath(L, B + '/gold_amount').fields.rect.y = P.gold.y;
+  findPath(L, B + '/gold_withdraw').fields.rect = P.gold;
+  // it shares the box with the amount: in Large Font Mode it would lie over that one, then it keeps the normal size
+  const most = (pointSize) => ({ pointSize, fontColor: '$FontColorGray', alignment: { h: 'right', v: 'center' }, spacing: '$MinimumSpacing' });
+  Object.assign(findPath(L, B + '/gold_max').fields, { rect: P.max, style: most('$SmallFontSize'), altStyle: most(22), useAltStyleIfDoesntFit: true });
+  if (stashSearchParts) padStashSearch(L, findPath(L, B));
+  const season = findPath(L, 'PreviousSeasonToggleDisplay/ShowPreviousLadderSeasonToggle');
+  if (season) season.fields.rect = P.season;
+  D2RMM.writeJson(PAD.dir + 'bankexpansionlayouthd.json', L);
+  ['personal', 'shared', 'socketables', 'materials'].forEach((name) => copyArt('pad_stash_' + name));
+}
+
+// The Chronicle tab with a controller: the same widgets in a box that stands where our stash for the mouse would begin, so the plugin's places stay
+// right. The buttons of the stash are not there, so the plate goes down to the frame and the box at the bottom is wide (chronicle_layout.h, Pad*).
+// New: ChPadGo = a button over the whole plate that shows nothing; while it has the game's focus, the buttons of the controller are the plugin's
+// (chronicle_pad.inc). ChPadOn = the light around the button row's focus, ChPadBar + ChPadHint = our line over the game's button line, ChPadKeys = letters.
+function padChronicle(L, off, tab) {
+  const { up, back } = PAD.stash, K = PAD.keys;
+  padMove(off, -back, -up);
+  tab.fields.rect = { x: -back, y: -up };
+  const c = tab.children, at = (name) => c.findIndex((w) => w.name === name), get = (name) => c[at(name)];
+  const box = (name, x, y, width, height, r, g, b, a) => ({ type: 'RectangleWidget', name, fields: { rect: { x, y, width, height }, color: [r / 255, g / 255, b / 255, a === undefined ? 1 : a], visible: false } });
+  const text = (name, x, y, width, height, t, pointSize, fontColor, h) => ({ type: 'TextBoxWidget', name, fields: { rect: { x, y, width, height }, text: t, visible: false,
+    style: { pointSize, fontColor, fontFace: 'Exocet', alignment: { h: h || 'center', v: 'center' }, dropShadow: '$DefaultDropShadow', options: { lineWrap: false } } } });
+  get('ChPlate').fields.filename = 'PANEL\\Skorbis\\Pad_Ch_Plate';
+  get('ChBox').fields.filename = 'PANEL\\Skorbis\\Pad_Ch_Box';
+  ['ChNameU', 'ChNameS', 'ChInfo', 'ChHint', 'ChNote'].forEach((n) => { get(n).fields.style.alignment.h = 'left'; });
+  ['ChHint', 'ChNote'].forEach((n) => { get(n).fields.style.pointSize = 20; });
+  get('ChHov').fields.color = [66 / 255, 50 / 255, 26 / 255, 1];
+  // right and left lead out to the inventory, the plugin takes the D-pad as long as there is something of ours that way
+  c.splice(at('ChPlate') + 1, 0, { type: 'ButtonWidget', name: 'ChPadGo', fields: { rect: { x: 95, y: 235, width: 1554, height: 1320 }, filename: 'PANEL\\Skorbis\\Pad_Empty',
+    focusIndicatorVisible: false, navigation: { right: { panelBoundary: true } }, visible: false } }, box('ChPadOn', 0, 0, 10, 10, 255, 236, 180));
+  c.splice(at('ChBox') + 1, 0, box('ChPadLine', 0, 0, 2, 10, 92, 82, 64));
+  const keys = [box('ChPadKeysLine', 0, 0, K.width, K.height, 126, 100, 48), box('ChPadKeysBack', 2, 2, K.width - 4, K.height - 4, 10, 10, 11)];
+  const each = (make) => K.rows.forEach((row, r) => row.split('').forEach((key, i) => keys.push(make(key, r * 10 + i, K.x + i * K.stepX, K.y + r * K.stepY))));
+  each((key, i, x, y) => box('ChPadKeyBox' + i, x, y, K.cell, K.high, 34, 32, 29));
+  keys.push(box('ChPadKeyOn', K.x, K.y, K.cell, K.high, 120, 92, 50));
+  each((key, i, x, y) => text('ChPadKey' + i, x, y, K.cell, K.high, key.toUpperCase(), 26, '$FontColorWhite'));
+  const end = K.y + K.rows.length * K.stepY;
+  keys.push(text('ChPadKeysHelp', 0, end, K.width, K.height - end - 6, 'Up from the numbers: to the items that were found', 21, '$FontColorGoldYellow'));
+  keys.forEach((w) => { w.fields.visible = true; });
+  c.push({ type: 'Widget', name: 'ChPadKeys', fields: { rect: { x: 435, y: 1042, width: K.width, height: K.height }, visible: false }, children: keys },
+    { type: 'ImageWidget', name: 'ChPadBar', fields: { rect: { x: 12, y: 1639 }, filename: 'PANEL\\Skorbis\\Pad_Ch_Bar', visible: false } },
+    text('ChPadHint', 12, 1639, 2880, 103, '', '$MediumFontSize', '$FontColorLightGray'));
+  L.children.push(off, tab);
+  ['pad_ch_plate', 'pad_ch_box', 'pad_ch_bar', 'pad_empty'].forEach(copyArt);
+}
+
+// The Character window of the controller (it fills the plate): a lower bar with the name, all three columns on the same ten lines, our hover areas on
+// the game's values, and the six values that the game does not show, in the game's boxes: the speeds above its four resistances, Physical
+// Resistance below them. The plugin finds everything by name, as in the window for mouse and keyboard. The stick moves the pointer over the values, that shows the tooltips.
+function padCharacter() {
+  const P = PAD.character;
+  const L = padRead('characterstatspanelhd.json', ['Background', ...Object.keys(P.bar), ...P.rows.reduce((all, row) => all.concat(row.slice(2)), [])]);
+  if (!L) return;
+  const copyOf = (name) => JSON.parse(JSON.stringify(findChild(L, name)));
+  findChild(L, 'Background').fields.filename = 'PANEL\\Skorbis\\Pad_Character';
+  Object.keys(P.bar).forEach((name) => { findChild(L, name).fields.rect.y = P.bar[name]; });
+  P.rows.forEach(([line, dy, box, ...rest]) => {
+    const by = P.top + P.step * line + dy - findPath(L, box).fields.rect.y;
+    [box, ...rest].forEach((path) => shiftY(findPath(L, path), by));
+  });
+  const rows = [];
+  [['PhysResist', 'skPhysicalResist', 'skTipPhysicalResist', 9], ['MoveSpeed', 'skMovementSpeed', 'skTipMovementSpeed', 0], ['AttackSpeed', 'skAttackSpeed', 'skTipAttackSpeed', 1],
+    ['CastRate', 'skCastSpeed', 'skTipCastRate', 2], ['HitRecovery', 'skHitRecovery', 'skTipHitRecovery', 3], ['BlockRate', 'skBlockRecovery', 'skTipBlockRate', 4],
+  ].forEach(([base, key, tip, line], i) => {
+    const box = copyOf('PoisonResistanceBG'), title = copyOf('PoisonResistanceTitle'), value = copyOf('PoisonText');
+    [box, title, value].forEach((w) => shiftY(w, P.step * (line - 8)));
+    box.name = 'SkorbisPadRow' + i;
+    Object.assign(title, { name: 'Skorbis' + base + 'Title', children: [{ type: 'FocusableWidget', name: 'Tooltip', fields: { fitToParent: true, tooltipString: '@' + tip, tooltipStyle: TIP_STYLE } }] });
+    title.fields.text = '@' + key;
+    Object.assign(value, { name: 'Skorbis' + base + 'Text',
+      children: [{ type: 'FocusableWidget', name: 'Skorbis' + base + 'Tip', fields: { fitToParent: true, tooltipString: CHAR_STRINGS[key] + ': needs the Skorbis UI Bundle plugin.', tooltipStyle: TIP_STYLE } }] });
+    value.fields.text = '--';
+    rows.push(box, title, value);
+  });
+  L.children.splice(L.children.indexOf(findChild(L, 'PoisonText')) + 1, 0, ...rows);
+  statTips(L);
+  poolTips(L);
+  attackTips(L);
+  padStatBook(L);
+  D2RMM.writeJson(PAD.dir + 'characterstatspanelhd.json', L);
+  copyArt('pad_character');
+  padAdvancedStats();
+}
+
+// The stat book in the Character window of the controller. Everything of it is hidden here: the plugin shows it and gives every widget its place
+// (character_pad.h has all of them, for both looks), so without the plugin the window stays as it is. Two looks: "pages" (the attributes stay, the rest
+// turns the pages) and "column" (the game's columns narrower, the book beside them). For the narrow look the game's boxes lie here a second time.
+// SbPadGo = a button over the marked row that shows nothing; it carries the row's tooltip. SbPadBar + SbPadHint = our line over the game's button line.
+// Two styles for each text: the plugin can not measure one, so what is too wide takes the second size.
+function padStatBook(L) {
+  const base = D2RMM.readJson(CHAR_PATH), GOLD = '$FontColorGoldYellow', GREY = { r: 125, g: 125, b: 125, a: 255 };
+  // the names and our own numbers: smaller letters where the narrow look has no room. The game's numbers without a height (flatten) stay as they are
+  const smaller = (path, size) => {
+    const w = findPath(L, path), f = (w && w.fields) || {}, from = ((findPath(base, path) || {}).fields || {}).style || {};
+    if (!f.rect || f.rect.height === 0 || f.useAltStyleIfDoesntFit || !f.style || typeof f.style !== 'object' || typeof from !== 'object') return;
+    f.altStyle = Object.assign({}, JSON.parse(JSON.stringify(from)), JSON.parse(JSON.stringify(f.style)), { pointSize: size });
+    f.useAltStyleIfDoesntFit = true;
+  };
+  [['Strength', 'Strength'], ['Dex', 'Dexterity'], ['Vitality', 'Vitality'], ['Energy', 'Energy']].forEach(([title, value]) => {
+    smaller(title + 'Title', 34);
+    ['', 'Blue', 'Red', 'Gold'].forEach((colour) => smaller('Skorbis' + value + 'Value' + colour, 32));
+  });
+  ['ArmorClassTitle', 'StaminaTitle', 'HPTitle', 'ManaTitle'].forEach((n) => smaller(n, 28));
+  ['Fire', 'Cold', 'Lightning', 'Poison'].forEach((e) => smaller(e + 'ResistanceTitle', 28));
+  ['PhysResist', 'MoveSpeed', 'AttackSpeed', 'CastRate', 'HitRecovery', 'BlockRate'].forEach((n) => { smaller('Skorbis' + n + 'Title', 28); smaller('Skorbis' + n + 'Text', 34); });
+
+  const none = () => ({ x: 0, y: 0, width: 10, height: 10 });
+  const picture = (name, file) => ({ type: 'ImageWidget', name, fields: { rect: { x: 0, y: 0 }, filename: 'PANEL\\' + file, visible: false } });
+  const box = (name, r, g, b) => ({ type: 'RectangleWidget', name, fields: { rect: none(), color: [r / 255, g / 255, b / 255, 1], visible: false } });
+  const text = (name, fontColor, size, small, more) => {
+    const style = (pointSize) => Object.assign({ pointSize, fontColor, fontFace: 'Exocet', alignment: { h: 'center', v: 'center' }, dropShadow: '$DefaultDropShadow', options: { lineWrap: false } }, more);
+    return { type: 'TextBoxWidget', name, fields: Object.assign({ rect: none(), text: '', style: style(size), visible: false }, small ? { altStyle: style(small), useAltStyleIfDoesntFit: true } : {}) };
+  };
+  const times = (n, make) => Array.from({ length: n }, (_, i) => make(i)).reduce((all, w) => all.concat(w), []);
+  const under = [picture('SbPadLine', 'Skorbis\\Pad_St_Line'), picture('SbPadEnd', 'Skorbis\\Pad_St_End'),
+    ...times(4, (i) => picture('SbPadAttr' + i, 'Skorbis\\Pad_St_Attr')), ...times(5, (i) => picture('SbPadOne' + i, 'Skorbis\\Pad_St_One')),
+    ...times(3, (i) => picture('SbPadTwo' + i, 'Skorbis\\Pad_St_Two')), ...times(10, (i) => picture('SbPadRes' + i, 'Skorbis\\Pad_St_Res'))];
+  const LABEL = { fontFace: 'Formal', alignment: { h: 'left', v: 'center' } };
+  const VALUES = [['W', '$FontColorWhite'], ['R', '$FontColorRed'], ['B', '$FontColorBlue'], ['Y', '$FontColorYellow'], ['G', '$FontColorGreen'], ['M', '$FontColorLightPurple'],
+    ['O', GOLD], ['Gr', GREY]];   // plugin Col order
+  const over = [
+    // the names of the pages, or the filter
+    text('SbPadLT', '$FontColorWhite', '$MediumFontSize', 32), text('SbPadRT', '$FontColorWhite', '$MediumFontSize', 32),
+    picture('SbPadPick', 'Skorbis\\Pad_St_Pick'), text('SbPadPickText', GOLD, '$XMediumFontSize', 32),
+    ...times(7, (i) => [text('SbPadPage' + i, GREY, '$MediumFontSize', 32), text('SbPadPageOn' + i, '$FontColorWhite', '$MediumFontSize', 32)]), box('SbPadPageLine', 90, 190, 255),
+    picture('SbPadScroll', 'Skorbis\\Pad_St_Scroll'), picture('SbPadKnob', 'AdvancedCharacterSheet\\AdvancedCharacterSheet_ScrollIndicator'),
+    ...times(20, (i) => [picture('SbPadRow' + i, 'Skorbis\\Pad_St_Row'), picture('SbPadLow' + i, 'Skorbis\\Pad_St_Low'),
+      text('SbPadL' + i, '$FontColorWhite', '$XMediumFontSize', 32, LABEL), text('SbPadLg' + i, GREY, '$XMediumFontSize', 32, LABEL),
+      ...VALUES.map(([k, colour]) => text('SbPadV' + k + i, colour, '$XMediumFontSize', 30)),
+      text('SbPadH' + i, GOLD, '$MediumFontSize', 32), box('SbPadHl' + i, 110, 96, 60), box('SbPadHr' + i, 110, 96, 60)]),
+    text('SbPadMsg', GREY, '$XMediumFontSize', 0, { fontFace: 'Formal', options: { lineWrap: true } }),
+    { type: 'ButtonWidget', name: 'SbPadGo', fields: { rect: none(), filename: 'PANEL\\Skorbis\\Pad_Empty', focusIndicatorVisible: false, tooltipString: ' ', tooltipStyle: TIP_STYLE, visible: false } },
+    ...times(4, (i) => box('SbPadMark' + i, 214, 170, 80)),
+    picture('SbPadBar', 'Skorbis\\Pad_Ch_Bar'), text('SbPadHint', '$FontColorLightGray', '$MediumFontSize'),
+  ];
+  L.children.splice(L.children.indexOf(findChild(L, 'StrengthBG')), 0, ...under);
+  L.children.push(...over);
+  ['row', 'low', 'attr', 'one', 'two', 'res', 'pick', 'line', 'end', 'scroll'].forEach((n) => copyArt('pad_st_' + n));
+  ['pad_ch_bar', 'pad_empty'].forEach(copyArt);
+}
+
+// Advanced Stats of the controller: the same picture and bar as the Character window (its places are 12, -346 away from there), so the list gets the
+// 136 rows.
+function padAdvancedStats() {
+  const P = PAD.character, less = 136;
+  const parts = ['Divider', 'ClickCatcher', 'ScrollBackground', 'ScrollBar', 'Title', 'ListContainer'];
+  const L = padRead('advancedstatspanelhd.json', ['Background', ...Object.keys(P.bar), ...parts]);
+  if (!L) return;
+  const back = findChild(L, 'Background').fields;
+  back.filename = 'PANEL\\Skorbis\\Pad_Character';
+  Object.keys(P.bar).forEach((name) => { findChild(L, name).fields.rect.y = back.rect.y + P.bar[name]; });
+  parts.forEach((name) => {
+    const r = findChild(L, name).fields.rect;
+    r.y = (r.y || 0) - less;
+    if (typeof r.height === 'number' && name !== 'Title') r.height += less;
+  });
+  findChild(L, 'ScrollBackground').fields.filename = 'PANEL\\Skorbis\\Pad_Stats_Scroll';
+  D2RMM.writeJson(PAD.dir + 'advancedstatspanelhd.json', L);
+  copyArt('pad_stats_scroll');
+}
+
+// The stash search with a controller (plugin: stash_pad.inc). All parts of the search, in a box that stands where our stash for the mouse would
+// begin, so the plugin's places stay right. The page grid between stash and inventory stays away, there is no room for it. New: a button on the search
+// field (Personal) and on the page bar (Shared), the D-pad comes from the cells above, and letters to pick.
+function padStashSearch(L, basic) {
+  const P = PAD.stash, K = PAD.keys, NAME = 'SkorbisStashPad';
+  const parts = JSON.parse(JSON.stringify(stashSearchParts));
+  Object.assign(parts.find((w) => w.name === 'SsBar').fields, { filename: 'PANEL\\Skorbis\\Pad_Stash_Search' });
+  const box = (name, x, y, width, height, c, a) => ({ type: 'RectangleWidget', name, fields: { rect: { x, y, width, height }, color: [c[0] / 255, c[1] / 255, c[2] / 255, a] } });
+  const text = (name, x, y, width, height, t, size, fontColor) => ({ type: 'TextBoxWidget', name, fields: { rect: { x, y, width, height }, text: t,
+    style: { pointSize: size, fontColor, fontFace: 'Exocet', alignment: { h: 'center', v: 'center' }, dropShadow: '$DefaultDropShadow', options: { lineWrap: false } } } });
+  const each = (make) => K.rows.reduce((all, row, r) => all.concat(row.split('').map((key, c) => make(key, r * 10 + c, K.x + c * K.stepX, K.y + r * K.stepY))), []);
+  const letters = { type: 'Widget', name: NAME + 'Keys', fields: { rect: { x: 0, y: 0, width: K.width, height: K.height }, visible: false }, children: [
+    box(NAME + 'KeysLine', 0, 0, K.width, K.height, [126, 100, 48], 1), box(NAME + 'KeysBack', 2, 2, K.width - 4, K.height - 4, [10, 10, 11], 1),
+    ...each((key, i, x, y) => box(NAME + 'KeyBox' + i, x, y, K.cell, K.high, [34, 32, 29], 1)),
+    box(NAME + 'KeyOn', K.x, K.y, K.cell, K.high, [120, 92, 50], 1),
+    ...each((key, i, x, y) => text(NAME + 'Key' + i, x, y, K.cell, K.high, key.toUpperCase(), 26, '$FontColorWhite')),
+    text(NAME + 'KeysHelp', 0, K.y + K.rows.length * K.stepY, K.width, K.height - K.y - K.rows.length * K.stepY - 6, '', 21, '$FontColorGoldYellow'),
+  ] };
+  const next = { type: 'Widget', name: NAME + 'Next', fields: { rect: { x: 435, y: 1340, width: K.width, height: 60 }, visible: false }, children: [
+    box(NAME + 'NextLine', 0, 0, K.width, 60, [126, 100, 48], 1), box(NAME + 'NextBack', 2, 2, K.width - 4, 56, [10, 10, 11], 1),
+    text(NAME + 'NextText', 0, 0, K.width, 60, '', 26, '$FontColorGoldYellow')] };
+  // while the letters are open: what the buttons do, over the game's own line at the bottom, which still names the search field under them
+  const line = { type: 'Widget', name: NAME + 'Line', fields: { rect: { x: 12, y: 1639, width: 2880, height: 103 }, visible: false }, children: [
+    { type: 'ImageWidget', name: NAME + 'LineBar', fields: { rect: { x: 0, y: 0 }, filename: 'PANEL\\Skorbis\\Pad_Ch_Bar' } },
+    text(NAME + 'LineText', 0, 0, 2880, 103, '\uE013 Pick     \uE015 Delete     \uE016 Space     \uE014 Clear / Close', 26, '$FontColorLightGray')] };
+  L.children.push({ type: 'Widget', name: NAME, fields: { rect: { x: -P.back, y: -P.up } }, children: [...parts, letters, next, line] });
+  const gold = findChild(basic, 'gold_withdraw'), grid = findChild(basic, 'grid'), button = NAME + 'Open';
+  gold.fields.navigation = Object.assign({}, gold.fields.navigation, { up: { name: button } });
+  gold.fields.focusIndicatorPadding = Object.assign({}, gold.fields.focusIndicatorPadding, { top: 6, bottom: 14 });   // the game's 50 and 40 = over the search field
+  grid.fields.navigation = Object.assign({}, grid.fields.navigation, { down: { name: button } });
+  basic.children.push({ type: 'ButtonWidget', name: button, fields: { rect: P.search, filename: 'PANEL\\Skorbis\\Pad_Empty',
+    navigation: { right: { panelBoundary: true }, up: { name: 'grid' }, down: { name: 'gold_withdraw' } }, buttonLegendAction: 'select', buttonLegendString: '@skStashSearch' } });
+  ['pad_stash_search', 'pad_empty', 'pad_ch_bar'].forEach(copyArt);
+}
+
+// The same parts as in our window for the mouse, at the places of the controller's window.
+function padMercenary() {
+  SkorbisMercWindow.PAD_FILES.forEach((file) => {
+    const path = 'global\\ui\\layouts\\' + file, L = D2RMM.readJson(path);
+    if (!findChild(L, 'SkorbisMercPhysResistText') || findChild(L, 'SkorbisMercFireTip')) return;
+    mercTips(L, '@');
+    // the low title boxes of mercTips would switch to the small letters
+    ['Fire', 'Cold', 'Lightning', 'Poison'].forEach((e) => { delete findChild(L, e + 'ResistanceTitle').fields.useAltStyleIfDoesntFit; });
+    mercSkillTips(L);
+    D2RMM.writeJson(path, L);
+  });
+}
+
+function controllerWindows() {
+  if (config.characterWindow) padCharacter();
+  if (config.mercenaryWindow) padMercenary();
+  const beside = config.inventoryGrid === true && padInventory();
+  if (!config.stashGrid) return;
+  if (config.cubeGrid) padCube();
+  // 16 columns reach into the game's inventory, only ours leaves the room for them
+  if (beside) padStash();
+  else console.warn('With a controller: the stash keeps the look and size of the game, it needs "Inventory 10x6". Items in its new cells show only with the mouse.');
+}
+// The small parts of the HUD and the item grids: the same widgets as in the layouts for mouse and keyboard (whatever the options put there),
+// the plugin finds them by name. The orbs are as big as there. The experience bar is longer, so its marks have a picture and places of their
+// own; the belt stands elsewhere, the plugin knows where (belt_notches.cpp). Runs after everything that changes the HUD and the grids.
+function controllerHud() {
+  const copyOf = (widget) => JSON.parse(JSON.stringify(widget));
+  const ours = (widget, prefix) => ((widget && widget.children) || []).filter((c) => c && String(c.name || '').startsWith(prefix)).map(copyOf);
+  const from = D2RMM.readJson(HUD_PANEL_PATH), H = PAD.hud;
+  const L = padRead('hudpanelhd.json', ['HealthBall', 'ManaBall', 'ExpBar', 'Belt']);
+  if (L) {
+    let added = 0;
+    const put = (list, at, widgets) => { list.splice(at, 0, ...widgets); added += widgets.length; };
+    ['HealthBall', 'ManaBall'].forEach((name) => {
+      const ball = findChild(L, name);
+      ball.children = ball.children || [];
+      put(ball.children, ball.children.length, ours(findChild(from, name), 'SkorbisOrb'));
+    });
+    put(L.children, L.children.indexOf(findChild(L, 'Belt')) + 1, ours(from, 'SkNotch'));
+    const xp = ours(from, 'SkXp');
+    xp.forEach((w) => {
+      const number = /^SkXpNum(\d)$/.exec(w.name);
+      if (w.name === 'SkXpMarks') Object.assign(w.fields, { rect: { x: H.xp.x, y: H.xp.y }, filename: 'PANEL\\Skorbis\\Xp_Marks_Pad' });
+      else if (number) Object.assign(w.fields.rect, { x: Math.round(H.xp.x + H.xp.first + H.xp.step * (number[1] - 1)) - 40, y: H.xp.y - 4 });
+    });
+    if (xp.length) copyArt('xp_marks_pad');
+    put(L.children, L.children.indexOf(findChild(L, 'ExpBar')) + 1, xp);
+    // Mini Views: the same parts in the HUD, and the own panel at the place of this HUD (the plugin uses it only when both stand at the same place)
+    const views = ours(from, 'SkMv'), at = L.fields && L.fields.rect;
+    if (views.length && at && typeof at.x === 'number' && typeof at.y === 'number') {
+      put(L.children, 0, views);
+      D2RMM.writeJson(PAD.dir + 'skorbis-ui-bundle\\MiniViewshd.json', {
+        type: 'Panel', name: 'skorbis-ui-bundle/MiniViews',
+        fields: { priority: -50, anchor: { x: 0.5, y: 1 }, rect: { x: at.x, y: at.y, width: 2952, height: 764 } },
+        children: views.map(copyOf),
+      });
+    }
+    if (added) D2RMM.writeJson(PAD.dir + 'hudpanelhd.json', L);
+  }
+  // Item Quantity: [layout, grid in the controller layout, layout with the widgets, grid there]
+  if (!config.itemQuantity) return;
+  [['playerinventoryoriginallayouthd.json', INV_ORIG, [['grid', 'grid']]], ['playerinventoryexpansionlayouthd.json', INV_EXP, [['grid', 'grid']]],
+    ['bankexpansionlayouthd.json', STASH_PATH, [['basicstash_container/grid', 'grid'], ['advancedstash_horadriccube/horadriccube_grid', 'horadriccube_grid']]],
+    ['horadriccubelayouthd.json', CUBE_PATH, [['grid', 'grid']]]].forEach(([file, path, grids]) => {
+    const layout = padRead(file, grids.map(([to]) => to));
+    if (!layout) return;
+    const source = D2RMM.readJson(path);
+    grids.forEach(([to, name]) => {
+      const grid = findPath(layout, to);
+      grid.children = (grid.children || []).concat(ours(findDeep(source, name), 'SkQty'));
+    });
+    layout.children.push(...ours(source, 'SkQtyE'));   // beside the two hands
+    D2RMM.writeJson(PAD.dir + file, layout);
+  });
+}
+// ==== end: with a controller ====
 
 if (config.characterWindow) characterWindow();
 if (config.mercenaryWindow) mercenaryWindow();
@@ -1416,6 +2091,7 @@ if (config.advancedStatsWindow) {
   statBook();
 }
 if (config.inventoryGrid) inventoryGrid();
+inventoryFrames();
 if (config.stashGrid) stashGrid();
 if (config.cubeGrid) {
   if (config.stashGrid) cubeGrid();
@@ -1425,12 +2101,24 @@ if (config.stashSearch) {
   if (config.stashGrid) stashSearch();
   else console.warn('Stash search needs "Stash 16x12" (its positions are made for the 16x12 stash) - left out.');
 }
+if (config.chronicleTab) {   // after the stash search: goes below its widgets
+  if (config.stashGrid) chronicleTab();
+  else console.warn('Chronicle tab needs "Stash 16x12" - left out.');
+}
+controllerWindows();
 if (config.beltNotches) beltNotches();
 if (config.orbValues) orbValues();
 if (config.itemQuantity) itemQuantity();
+if (config.gameTimer) gameTimer();
+if (config.smallMap) smallMap();
+// the clock of the map text (game option Show Clock): the game has one format per language, mostly 12 hours
+if (config.clockFormat === '24h') addStrings({ HUDWarningsShowClockFormat: '%H:%M' });
+else if (config.clockFormat === '12h') addStrings({ HUDWarningsShowClockFormat: '%I:%M %p' });
 if (config.miniViews) miniViews();
 if (config.statusHud) statusHud();
 if (config.skillKeyBar) skillKeyBar();
+if (config.xpBar) xpBar();
+controllerHud();
 // Monster HUD: 'skorbis' = our layout for the plugin's Monster HUD; 'native' = write NO hudmonsterhealthhd.json (D2RLoader's
 // native monster HUD draws the full HUD only when the mod has no such file; the plugin module then stays off).
 if (config.monsterHudMode === 'native') {
@@ -1438,6 +2126,160 @@ if (config.monsterHudMode === 'native') {
 } else {
   monsterHud();
 }
-inventorySlots();
-charmInventory();   // always: the plugin module decides (Options > Extensions > Charm Inventory)
+if (stashSearchParts) addStrings({ skStashSearch: 'Search Stash' });   // the button of padStashSearch; last, so no other text gets another number
 flushStrings();
+
+// ==== shared: large-font v1 ====
+// The game's option Large Font Mode, made for 2560 x 1440. The SAME text in every Skorbis data mod: never edit it in a mod.js, edit
+// shared/d2rmm/large_font.js and run tools/sync_shared.py.
+// With the option on the game reads the layout profile _profilelv.json on top of _profilehd.json, the layout files stay the same. So a
+// value that must differ becomes a name ($SkorbisLf...) that both profiles know: _profilehd.json gets the value the layout had, so the
+// normal look can not change, _profilelv.json gets the large one. The controller profiles are based on the normal one and keep its values.
+// Runs last in a mod.js, on the finished layouts. A layout that another Skorbis mod has done already is left as it is.
+const SkorbisLargeFont = (() => {
+  // ---- all numbers of the large look ----
+  // The game makes its windows 1.16 times as large, at the screen edges, without side bars, on a strip of art. Ours are 206 taller: at 1.16 the
+  // orbs and statues would stand in front of the gold and the page bars, and the stash with its page grid would reach into the inventory. 1.0909 is
+  // the largest scale that covers nothing (tools/check_large_font.py) and 12 / 11 keeps every 11th unit on a whole pixel. The text makes up the rest.
+  const WINDOW = { scale: 1.0909, top: -857, height: 1713 };
+  const TEXT = 106;   // text in the scaled windows, percent: 1.0909 x 1.06 = 1.16 like the game's
+  const FREE = 115;   // text in boxes that are not scaled: Status HUD, mercenary lists in the middle of the screen
+  const PAGE = 108;   // Options > Extensions: not scaled, full lines
+  // Below every window (not Advanced Stats, it has none in the normal look either: Skorbis) stands a base in the window's own width: the game's strip, made shorter (suite/ui-bundle/tools/gen_large_font_art.py, sprites
+  // LfFoot_<width>). The UI Bundle's plugin hides the game's own strip there, it is wider than our windows (large_strip.cpp).
+  // the game's text sizes (_profilehd.json)
+  const SIZES = { $SmallFontSize: 22, $SmallPanelFontSize: 22, $MediumFontSize: 26, $MediumPanelFontSize: 26, $XMediumFontSize: 28, $XMediumPanelFontSize: 28,
+    $MediumLargeFontSize: 32, $XMediumLargeFontSize: 34, $LargeFontSize: 38, $XLargeFontSize: 40 };
+  const ENOUGH = 32;   // the game's own large size for normal text: nothing of ours grows above it, larger text (titles) stays
+
+  const LAYOUTS = 'global\\ui\\layouts\\', MARK = '$SkorbisLf';
+  const keys = {};
+  const PROFILES = ['_profilehd.json', '_profilelv.json'];
+  // without both profile files the names would mean nothing: then every layout stays as it is
+  const ready = PROFILES.every((file) => {
+    try { return D2RMM.readTxt(LAYOUTS + file).indexOf('{') >= 0; } catch (e) { console.log('Large Font Mode: ' + file + ' can not be read, its large look is left out.'); return false; }
+  });
+  const key = (name, normal, large) => { if (!ready) return normal; keys['SkorbisLf' + name] = [normal, large]; return MARK + name; };
+  const grow = (size, percent) => Math.min(Math.floor((size * percent + 50) / 100), Math.max(size, ENOUGH));   // = SkLargeFont::Pt in the plugins
+  const sizeKey = (value, percent) => {
+    const size = typeof value === 'number' ? value : SIZES[value];
+    if (!size || size >= ENOUGH) return value;
+    return key((typeof value === 'number' ? 'Text' + value : value.slice(1).replace('FontSize', '')) + (percent === TEXT ? '' : 'At' + percent), value, grow(size, percent));
+  };
+  const each = (node, fn) => { (node.children || []).forEach((c) => { if (c) { fn(c); each(c, fn); } }); };
+  // every text size in a widget, tooltips not (the game has its own large ones)
+  const sizes = (fields, percent, value) => Object.keys(fields || {}).forEach((f) => {
+    const v = fields[f];
+    if (f === 'pointSize') { if (!value || v === value) fields[f] = sizeKey(v, percent); }
+    else if (v && typeof v === 'object' && !Array.isArray(v) && !/tooltip/i.test(f)) sizes(v, percent, value);
+  });
+
+  // only = widget names to change (all), at = [[names, percent]] for a tight place, percent for the rest, size = change only this size
+  function text(L, { only, at, percent, size } = {}) {
+    each(L, (w) => {
+      const name = w.name || '';
+      if (!w.fields || (only && !only.test(name))) return;
+      const own = (at || []).find(([re]) => re.test(name));
+      sizes(w.fields, own ? own[1] : percent || TEXT, size);
+    });
+  }
+  // the window at the screen edge; the side bar piece (outside the screen there) becomes the art below the window
+  // (folder = the art folder of the bundle that builds the window, base = how wide the base is if the window is wider than its picture)
+  function place(L, name, side, folder, base) {
+    const r = L.fields && L.fields.rect;
+    if (!r || typeof r !== 'object' || r.y !== WINDOW.top || typeof r.width !== 'number') return typeof r === 'string' && r.indexOf(MARK) === 0;
+    const width = r.width;
+    L.fields.rect = key('Rect' + name, r, Object.assign({}, r, { scale: WINDOW.scale, x: side === 'left' ? 0 : -Math.round(width * WINDOW.scale) }));
+    const piece = (L.children || []).find((c) => c && c.fields && c.type === 'ImageWidget' && /SideBarTopL?$|^Sk[av]Side$/.test(c.name || ''));
+    if (piece) {
+      piece.fields.rect = key('FootRect' + name, piece.fields.rect, { x: 0, y: WINDOW.height });
+      piece.fields.filename = key('Foot' + name, piece.fields.filename, folder + '\\LfFoot_' + (base || width));
+    }
+    return true;
+  }
+  // the sprite for place(), from the bundle's own art folder
+  function art(folder, widths) {
+    if (ready) widths.forEach((w) => ['.sprite', '.lowend.sprite'].forEach((end) => D2RMM.copyFile(folder + 'lffoot_' + w + end, folder + 'lffoot_' + w + end, true)));
+  }
+  // rect of one widget: values that differ in the large look
+  function rect(w, name, large) {
+    if (w && w.fields && w.fields.rect && typeof w.fields.rect === 'object') w.fields.rect = key(name, w.fields.rect, Object.assign({}, w.fields.rect, large));
+  }
+  // number fields of one widget
+  function fields(w, name, large) {
+    if (w && w.fields) Object.keys(large).forEach((f) => { if (typeof w.fields[f] === 'number') w.fields[f] = key(name + f, w.fields[f], large[f]); });
+  }
+  // change one layout file; not there or not readable = nothing to do
+  function edit(file, fn) {
+    if (!ready) return;
+    let L;
+    try { L = D2RMM.readJson(LAYOUTS + file); } catch (e) { return; }
+    if (!L) return;
+    const before = JSON.stringify(L);
+    fn(L);
+    if (JSON.stringify(L) !== before) D2RMM.writeJson(LAYOUTS + file, L);
+  }
+  // the names go into both profiles as TEXT: the game's file has a field twice in one object, reading and writing it as JSON would lose one
+  function finish() {
+    if (!ready) return;
+    key('TextPercent', { pointSize: 100 }, { pointSize: TEXT });   // the plugins read these styles: the relation to TextBase = how much larger our text is
+    key('FreePercent', { pointSize: 100 }, { pointSize: FREE });
+    key('PagePercent', { pointSize: 100 }, { pointSize: PAGE });
+    key('TextBase', { pointSize: 100 }, { pointSize: 100 });
+    PROFILES.forEach((file, i) => {
+      const text = D2RMM.readTxt(LAYOUTS + file);
+      const at = text.indexOf('{') + 1;
+      const add = Object.keys(keys).filter((k) => text.indexOf('"' + k + '"') < 0).map((k) => '\n    "' + k + '": ' + JSON.stringify(keys[k][i]) + ',').join('');
+      if (at > 0 && add) D2RMM.writeTxt(LAYOUTS + file, text.slice(0, at) + add + text.slice(at));
+    });
+  }
+  return { WINDOW, FREE, PAGE, key, text, place, art, rect, fields, edit, finish, each };
+})();
+// ==== end shared ====
+
+// ---------------------------------------------------------------------------------------
+// Large Font Mode (the game's option): last step, on the finished layouts. How it works and all sizes: the shared block above.
+// ---------------------------------------------------------------------------------------
+function largeFont() {
+  const LF = SkorbisLargeFont;
+  // our tall windows are scaled at the screen edges and get larger text. A window that is not ours (option off) grows by itself in the game's
+  // large look, so only our own texts in it keep their size there.
+  const FOLDER = 'PANEL\\Skorbis', { scale } = LF.WINDOW;
+  LF.art(ART, [1162, 1633, 1750]);
+  const tall = (file, name, side, options) => LF.edit(file, (L) => {
+    if (LF.place(L, name, side, FOLDER)) LF.text(L, options);
+    else LF.text(L, { only: /^S[ks]/, percent: 100 });
+  });
+  tall('characterstatspanelhd.json', 'Character', 'left', { at: [[/^Skorbis(Strength|Dexterity|Vitality|Energy)Value/, 104]] });   // 4 digits in 80 units
+  tall('hirelinginventorypanelhd.json', 'Merc', 'left');
+  tall('bankexpansionlayouthd.json', 'Stash', 'left', { at: [[/^SsNHint$|^Ch(Sm)?[RQ]\d+$|^ChBKt|^ChRow/, 100]] });   // Ch...: one line without room for more
+  tall('horadriccubelayouthd.json', 'Cube', 'left');
+  tall('playerinventoryoriginallayouthd.json', 'Inventory', 'right');
+  LF.edit('playerinventoryexpansionlayouthd.json', (L) => LF.text(L, config.inventoryGrid ? {} : { only: /^Sk/, percent: 100 }));
+  // Advanced Stats stands beside the Character / Mercenary window: 1162 wide, or the game's own 1162 x 1.16
+  if (config.advancedStatsWindow) LF.edit('advancedstatspanelhd.json', (L) => {
+    const both = config.characterWindow && config.mercenaryWindow;
+    LF.rect(L, both ? 'RectAdvStats' : 'RectAdvStatsWide', { x: both ? Math.round(1162 * scale) : 1348, scale });
+    LF.text(L, { at: [[/^SbFilter$/, 104]] });
+    LF.each(L, (w) => { if (/^SbDdTile\d+$/.test(w.name)) LF.rect(w, w.name, { height: 54 }); });   // the list's rows overlap: no gaps where the scale ends between two pixels
+  });
+  // HUD: the game makes $MediumFontSize larger by itself (26 -> 32), so rows need more room and tight boxes a smaller step
+  if (config.orbValues) LF.edit('hudpanelhd.json', (L) => LF.each(L, (w) => {
+    if (w.name === 'SkorbisOrbValue') w.fields.style.pointSize = LF.key('OrbValue', '$XMediumLargeFontSize', 37);
+    if (w.name === 'SkorbisOrbPercent') w.fields.style.pointSize = LF.key('OrbPercent', '$XLargeFontSize', 44);
+  }));
+  LF.edit('skorbis-ui-bundle\\BuffHudhd.json', (L) => {
+    LF.text(L, { percent: LF.FREE });
+    LF.each(L, (w) => { if (w.name === 'Stacks') LF.rect(w, 'BuffStacks', { x: 22, width: 70 }); });
+  });
+  LF.edit('hudwarningshd.json', (L) => {   // one line of the map text is 39 high, large 48
+    LF.fields(findChild(L, 'SkGameTimerWrapper'), 'Timer', { minHeight: 47, marginTop: -60, marginBottom: 60 });
+    LF.rect(findChild(L, 'SkMapGameText'), 'MapGameText', { height: 192 });
+  });
+  if (config.monsterHudMode !== 'native') LF.edit('hudmonsterhealthhd.json', (L) => {
+    [['LevelType', 50], ['Affixes', 46], ['Aura', 46], ['Resistances', 66]].forEach(([name, height]) => LF.rect(findChild(L, name), 'Monster' + name, { height }));
+    LF.rect(findChild(L, 'ResistancesBottomLine'), 'MonsterResLine', { y: 341 });   // the numbers reach lower
+  });
+  LF.finish();
+}
+largeFont();

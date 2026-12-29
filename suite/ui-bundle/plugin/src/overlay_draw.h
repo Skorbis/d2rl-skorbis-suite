@@ -1,4 +1,5 @@
-// Skorbis UI Bundle - small drawing helpers on the D2RLoader overlay service (Perfect Items effects, Floating Numbers).
+// Skorbis shared code (shared/plugin, copied into each bundle by tools/sync_shared.py - edit it in shared/ only).
+// Small drawing helpers on the D2RLoader overlay service.
 // Overlay thread only.
 #pragma once
 #include <D2RLPlugin/overlay.h>

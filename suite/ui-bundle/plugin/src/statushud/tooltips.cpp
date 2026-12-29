@@ -1,4 +1,4 @@
-// Status HUD - hover text of a slot ([status_hud] tooltips, default off: a hover area over the world can catch clicks).
+// Status HUD - hover text of a slot ([status_hud] tooltips, on at first; can be switched off: a hover area over the world can catch clicks).
 // From Buff HUD 1.1.0 (MindH1ve, MIT, licenses/LICENSE-BuffHUD.txt); Skorbis look = the Character window's tooltips.
 //
 // Buffs: "Buff: <name> level N" + where the level comes from (BuffSkillSummary, spell_tooltips.inc), time left, stacks /
@@ -55,22 +55,22 @@ std::string FormatSeconds(std::uint32_t seconds) {
 struct StatLabel { std::int32_t id; const char* label; bool percent; };
 constexpr StatLabel StatLabels[] = {
 	{ 0, "Strength", false }, { 2, "Dexterity", false }, { 3, "Vitality", false }, { 1, "Energy", false },
-	{ 76, "Maximum life", true }, { 77, "Maximum mana", true }, { 162, "Maximum stamina", true },
+	{ 76, "Max Life", true }, { 77, "Max Mana", true }, { 162, "Max Stamina", true },   // the words of the game's skill texts
 	{ 171, "Defense", true }, { 16, "Defense", true }, { 31, "Defense", false },
-	{ 119, "Attack rating", true }, { 19, "Attack rating", false },
+	{ 119, "Attack Rating", true }, { 19, "Attack Rating", false },
 	{ 25, "Damage", true }, { 17, "Maximum damage", true }, { 18, "Minimum damage", true },
-	{ 36, "Physical resistance", true },
-	{ 39, "Fire resistance", true }, { 41, "Lightning resistance", true }, { 43, "Cold resistance", true },
-	{ 45, "Poison resistance", true }, { 37, "Magic resistance", true },
-	{ 40, "Maximum fire resistance", true }, { 42, "Maximum lightning resistance", true },
-	{ 44, "Maximum cold resistance", true }, { 46, "Maximum poison resistance", true },
-	{ 67, "Movement speed", true }, { 68, "Attack speed", true },
+	{ 36, "Physical Resistance", true },
+	{ 39, "Fire Resistance", true }, { 41, "Lightning Resistance", true }, { 43, "Cold Resistance", true },
+	{ 45, "Poison Resistance", true }, { 37, "Magic Resistance", true },
+	{ 40, "Maximum Fire Resistance", true }, { 42, "Maximum Lightning Resistance", true },
+	{ 44, "Maximum Cold Resistance", true }, { 46, "Maximum Poison Resistance", true },
+	{ 67, "Run/Walk Speed", true }, { 68, "Attack Speed", true },
 	{ 105, "Cast rate", true }, { 99, "Hit recovery", true }, { 102, "Block rate", true }, { 20, "Chance to block", true },
 	{ 27, "Mana regeneration", true }, { 28, "Stamina regeneration", true }, { 74, "Life replenish", false },
 	{ 60, "Life stolen per hit", true }, { 62, "Mana stolen per hit", true },
 	{ 127, "All skills", false }, { 85, "Experience gained", true },
 	{ 141, "Deadly strike", true }, { 136, "Crushing blow", true },
-	{ 78, "Damage returned", true }, { 131, "Thorns damage returned", true }, { 86, "Life after each kill", false },
+	{ 78, "Attacker Takes Damage", false }, { 131, "Thorns damage returned", true }, { 86, "Life after each kill", false },
 	{ 89, "Light radius", false },
 };
 
@@ -140,8 +140,9 @@ constexpr std::int32_t MaxLifePercentStat = 76;
 
 // Lines of one skill at the level the buff was cast at (item procs = the item's level).
 // False when the skill has no description lines or no level is known.
+// pool = an absorb pool: "Absorbs N more (of M)" stands there already with the game's own numbers.
 bool SkillDescLines(std::int32_t skill, std::int32_t state, std::int32_t castLevel, std::vector<std::string>& out,
-	const std::vector<std::pair<std::int32_t, std::int32_t>>* now) {
+	const std::vector<std::pair<std::int32_t, std::int32_t>>* now, bool pool) {
 	bool any = false;
 	std::int32_t level = 0;
 	const std::size_t first = out.size();
@@ -150,6 +151,10 @@ bool SkillDescLines(std::int32_t skill, std::int32_t state, std::int32_t castLev
 		if (level == 0) {
 			level = castLevel;
 			if (level <= 0) return false;
+		}
+		if (pool && std::strncmp(d.format, "Absorbs", 7) == 0) {
+			any = true;
+			continue;
 		}
 		const int at = (level > 60 ? 60 : level) - 1;
 		std::int32_t va = d.a[at];
@@ -197,7 +202,7 @@ bool SkillDescLines(std::int32_t skill, std::int32_t state, std::int32_t castLev
 // 0x10 minion, 0x02 superunique), name string ids +0x32/+0x34/+0x36 (prefix, suffix, appellation; 0xFFFF none; the merc's
 // name id sits at +0x32 too), superuniques.txt row +0x2A.
 struct MonsterNameKey { std::uint32_t id; const char* key; };
-#include "monster_names.inc"
+#include "../monster_names.inc"
 constexpr int MonsterFlagsOffset = 0x1A;
 constexpr int SuperUniqueOffset  = 0x2A;
 constexpr int UniqueNameOffset   = 0x32;
@@ -289,15 +294,11 @@ std::string MonsterOwnerName(std::uint32_t ownerId) {
 	return LocalizedKey(FindNameKey(MonsterNameKeys, classId));
 }
 
-bool IsMercOwner(const Core::BuffDisplayEntry& entry) {
-	std::uint32_t mercId = 0;
-	return entry.sourceKind == 2 && NativeMercUnitId(mercId) && mercId == entry.ownerId;
-}
-
-std::string OwnerName(const Core::BuffDisplayEntry& entry, bool merc) {
-	if (merc) {
-		std::uint8_t data[0x100] {};
-		if (!NativeMercUnitData(data, sizeof(data))) return {};
+std::string OwnerName(const Core::BuffDisplayEntry& entry) {
+	if (entry.ownerMerc != 0) {
+		std::uint32_t classId = 0;
+		std::uint8_t data[0x40] {};
+		if (!NativeMonsterUnit(entry.ownerId, classId, data, sizeof(data))) return {};
 		std::uint16_t id = 0;
 		std::memcpy(&id, data + MercNameOffset, sizeof(id));
 		return id != 0 ? LocalizedId(id) : std::string {};
@@ -393,8 +394,7 @@ std::string AuraTooltip(const Core::BuffDisplayEntry& entry, std::uint32_t now, 
 	std::vector<std::string> lines;
 	const int category = entry.category;
 	const bool debuff = category == Core::BuffCategoryDebuff;
-	const bool merc = IsMercOwner(entry);
-	BuffAuraHeader(entry.sourceSkillId, entry.skillLevel, category, entry.sourceKind, merc, OwnerName(entry, merc), lines);
+	BuffAuraHeader(entry.sourceSkillId, entry.skillLevel, category, entry.sourceKind, entry.ownerMerc != 0, OwnerName(entry), lines);
 	if (hasClock && entry.expireGameFrame != 0) lines.push_back(TimeLine(entry, now, total, true));
 	std::int32_t level = entry.skillLevel;
 	if (level <= 0 && !debuff && entry.sourceKind == 0) {
@@ -426,10 +426,12 @@ std::string AuraTooltip(const Core::BuffDisplayEntry& entry, std::uint32_t now, 
 std::string BuildTooltip(const Core::BuffDisplayEntry& entry, std::uint32_t now, bool hasClock, std::uint32_t total) {
 	if (entry.category != Core::BuffCategoryBuff) return AuraTooltip(entry, now, hasClock, total);
 	std::vector<std::string> lines;
+	const bool foreign = entry.sourceKind == 2 || entry.sourceKind == 3;   // cast by a mercenary, a summon or another player
 	const std::string effect = entry.iconAtlas == Core::BuffIconAtlas::State ? StateName(entry.stateId) : std::string {};
 	if (!effect.empty()) {   // a shrine or a potion
 		lines.push_back(CGold + "Buff: " + COrange + effect);
-	} else if (entry.sourceSkillId == Core::NoSourceSkillId || !BuffSkillSummary(entry.sourceSkillId, entry.skillLevel, entry.itemProc != 0, lines)) {
+	} else if (entry.sourceSkillId == Core::NoSourceSkillId || !BuffSkillSummary(entry.sourceSkillId, entry.skillLevel, entry.itemProc != 0,
+		entry.sourceKind, entry.ownerMerc != 0, foreign ? OwnerName(entry) : std::string {}, lines)) {
 		char name[128] {};
 		if (entry.sourceSkillId == Core::NoSourceSkillId || !Internal::TryResolveSkillName(entry.sourceSkillId, name, sizeof(name)))
 			std::snprintf(name, sizeof(name), "Buff");
@@ -456,8 +458,11 @@ std::string BuildTooltip(const Core::BuffDisplayEntry& entry, std::uint32_t now,
 		const int n = NativeStateStatList(static_cast<std::int32_t>(entry.stateId), ids.data(), values.data(), static_cast<int>(ids.size()));
 		for (int k = 0; k < n; ++k) current.emplace_back(ids[k], values[k]);
 	}
-	if (entry.sourceSkillId == Core::NoSourceSkillId
-		|| !SkillDescLines(entry.sourceSkillId, static_cast<std::int32_t>(entry.stateId), entry.skillLevel, lines, entry.showStacks != 0 ? &current : nullptr)) {
+	const std::size_t effects = lines.size();
+	if (foreign) StateStatLines(entry.stateId, false, lines);   // what it gives you: the skill's own lines count your synergies
+	if (lines.size() == effects && (entry.sourceSkillId == Core::NoSourceSkillId
+		|| !SkillDescLines(entry.sourceSkillId, static_cast<std::int32_t>(entry.stateId), entry.skillLevel, lines, entry.showStacks != 0 ? &current : nullptr,
+			entry.displayMode == Core::BuffDisplayMode::Resource))) {
 		const std::size_t before = lines.size();
 		StateStatLines(entry.stateId, false, lines);   // Battle Command, shrines, potions ...
 		if (entry.stateId == 134 && lines.size() == before) lines.push_back(ColourLine("All skills: +2"));   // the Skill Shrine's list has no stat
